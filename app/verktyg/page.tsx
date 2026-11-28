@@ -4,11 +4,11 @@ import Breadcrumbs from "./_components/Breadcrumbs";
 import { ToolCards } from "./_components/ToolCards";
 import ToolGraphic from "./_components/ToolGraphic";
 import ToolShare, { ToolResources, ToolView } from "./_components/ToolShare";
-import { publishedCategories, publishedTools, siteUrl, toolPath, toolsDescription, toolsHeading, toolsPath } from "./_lib/catalog";
+import { publishedCategories, publishedTools, siteUrl, toolPath, toolsDescription, toolsHeading, toolsPath, toolsTitle } from "./_lib/catalog";
 import { toolMetadata } from "./_lib/metadata";
 import styles from "./tools.module.css";
 
-export const metadata = toolMetadata(`${toolsHeading} | Relationsvarning`, toolsDescription, toolsPath);
+export const metadata = toolMetadata(`${toolsTitle} | Relationsvarning`, toolsDescription, toolsPath);
 
 export default function ToolsPage() {
   const schema = {
@@ -28,7 +28,7 @@ export default function ToolsPage() {
         <header className={styles.hero}>
           <div className={styles.heroCopy}>
             <h1>{toolsHeading}</h1>
-            <p>Se hur länge det är kvar, förbered dig inför ett byte eller växla mellan fokus och paus.</p>
+            <p>Se tiden som är kvar eller hör den på svenska. Välj röst och hur ofta du vill få tidsbesked eller lugna uppmuntringar.</p>
             <a className={styles.heroButton} href="#tid-och-fokus">Hitta ett verktyg</a>
             <p className={styles.heroMeta}>Alltid gratis · Ingen registrering</p>
           </div>
@@ -50,7 +50,7 @@ export default function ToolsPage() {
         </section>)}
 
         <div className={styles.detailGrid}>
-          <ToolShare id="verktyg" title={toolsHeading} path={toolsPath} />
+          <ToolShare id="verktyg" title={toolsTitle} description={toolsDescription} path={toolsPath} />
           <ToolResources tools={publishedTools} />
         </div>
         <div className={styles.privacy}><p>Verktygen körs i webbläsaren. Dina timerinställningar sparas på enheten.</p><AnalyticsSettings /></div>

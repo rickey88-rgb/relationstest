@@ -4,6 +4,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { MAX_SECONDS, type Schedule } from "./countdown";
 import type { ToolId } from "./catalog";
+import { voiceFrequencies, type VoiceFrequency } from "./voiceMessages";
 
 const defaultThemes = {
   "visuell-timer": "hav",
@@ -24,6 +25,7 @@ export const signals = [
   { id: "double", name: "Två toner" },
 ] as const;
 
+export const MAX_ACTIVITY_NAME = 80;
 export type Signal = typeof signals[number]["id"];
 type Theme = typeof themes[number]["id"];
 
@@ -32,40 +34,80 @@ export type Preferences = Schedule & {
   showDigital: boolean;
   theme: Theme;
   signal: Signal;
+  activityName: string;
 };
 
-function boundedNumber(value: unknown, max: number, fallback: number) {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= max ? value : fallback;
+export type VoicePreferences = {
+  enabled: boolean;
+  announceTime: boolean;
+  encourage: boolean;
+  frequency: VoiceFrequency;
+  voiceId: string;
+  volume: number;
+  rate: number;
+};
+
+function between(value: unknown, min: number, max: number, fallback: number) {
+  return typeof value === "number" && value >= min && value <= max ? value : fallback;
+}
+
+function integer(value: unknown, max: number, fallback: number) {
+  return Number.isInteger(value) ? between(value, 1, max, fallback) : fallback;
+}
+
+function parseSettings<T>(raw: string): Partial<T> {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") return parsed;
+  } catch { /* Preferences can be cleared or changed by the browser. */ }
+  return {};
 }
 
 function readPreferences(raw: string, id: ToolId): Preferences {
-  let data: Partial<Preferences> = {};
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === "object") data = parsed;
-  } catch { /* Preferences can be cleared or changed by the browser. */ }
+  const data = parseSettings<Preferences>(raw);
   return {
-    durationSeconds: boundedNumber(data.durationSeconds, MAX_SECONDS, 600),
-    focusMinutes: boundedNumber(data.focusMinutes, 180, 25),
-    shortMinutes: boundedNumber(data.shortMinutes, 180, 5),
-    longMinutes: boundedNumber(data.longMinutes, 180, 15),
+    durationSeconds: integer(data.durationSeconds, MAX_SECONDS, 600),
+    focusMinutes: integer(data.focusMinutes, 180, 25),
+    shortMinutes: integer(data.shortMinutes, 180, 5),
+    longMinutes: integer(data.longMinutes, 180, 15),
     showDigital: data.showDigital !== false,
     theme: themes.find((theme) => theme.id === data.theme)?.id ?? defaultThemes[id],
     signal: signals.find((signal) => signal.id === data.signal)?.id ?? "silent",
     autoBreaks: data.autoBreaks === true,
     autoFocus: data.autoFocus === true,
+    activityName: typeof data.activityName === "string" ? data.activityName.slice(0, MAX_ACTIVITY_NAME) : "",
   };
 }
 
-function preferencesStore(id: ToolId) {
-  const key = `rv_tool_preferences_v1:${id}`;
+function readVoicePreferences(raw: string): VoicePreferences {
+  const data = parseSettings<VoicePreferences>(raw);
+  return {
+    enabled: data.enabled === true,
+    announceTime: data.announceTime !== false,
+    encourage: data.encourage === true,
+    frequency: voiceFrequencies.find(({ id }) => id === data.frequency)?.id ?? "balanced",
+    voiceId: typeof data.voiceId === "string" ? data.voiceId.slice(0, 512) : "",
+    volume: between(data.volume, 0, 1, .75),
+    rate: between(data.rate, .7, 1.3, 1),
+  };
+}
+
+function preferencesStore<T extends object>(key: string, read: (raw: string) => T) {
   const listeners = new Set<() => void>();
-  let memory = "";
+  let memory: string | undefined;
+
+  function getSnapshot() {
+    if (memory !== undefined) return memory;
+    try { return localStorage.getItem(key) ?? ""; } catch { return ""; }
+  }
 
   return {
     subscribe(listener: () => void) {
       const onStorage = (event: StorageEvent) => {
-        if (event.key === key || event.key === null) listener();
+        if (event.key === key || event.key === null) {
+          memory = undefined;
+          listener();
+        }
       };
       listeners.add(listener);
       window.addEventListener("storage", onStorage);
@@ -74,22 +116,31 @@ function preferencesStore(id: ToolId) {
         listeners.delete(listener);
       };
     },
-    getSnapshot() {
-      try { return localStorage.getItem(key) ?? memory; } catch { return memory; }
-    },
+    getSnapshot,
     getServerSnapshot: () => "",
-    save(values: Partial<Preferences>) {
-      const next = { ...readPreferences(this.getSnapshot(), id), ...values };
-      memory = JSON.stringify(next);
-      try { localStorage.setItem(key, memory); } catch { /* Keep preferences for this tab. */ }
+    read,
+    save(values: Partial<T>) {
+      const next = JSON.stringify({ ...read(getSnapshot()), ...values });
+      try { localStorage.setItem(key, next); memory = undefined; }
+      catch { memory = next; }
       for (const listener of listeners) listener();
     },
   };
 }
 
-export function usePreferences(id: ToolId) {
-  const store = useMemo(() => preferencesStore(id), [id]);
+function useStore<T extends object>(store: ReturnType<typeof preferencesStore<T>>) {
   const raw = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
-  const preferences = useMemo(() => readPreferences(raw, id), [raw, id]);
-  return { preferences, save: (values: Partial<Preferences>) => store.save(values) };
+  const preferences = useMemo(() => store.read(raw), [raw, store]);
+  return { preferences, save: store.save };
+}
+
+export function usePreferences(id: ToolId) {
+  const store = useMemo(() => preferencesStore(`rv_tool_preferences_v1:${id}`, (raw) => readPreferences(raw, id)), [id]);
+  return useStore(store);
+}
+
+const voiceStore = preferencesStore("rv_tool_voice_v1", readVoicePreferences);
+
+export function useVoicePreferences() {
+  return useStore(voiceStore);
 }

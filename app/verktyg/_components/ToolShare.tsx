@@ -23,10 +23,11 @@ export function ToolView({ id }: { id: ShareId }) {
   return null;
 }
 
-export default function ToolShare({ id, title, path }: { id: ShareId; title: string; path: string }) {
+export default function ToolShare({ id, title, description, path }: { id: ShareId; title: string; description: string; path: string }) {
   const [notice, setNotice] = useState("");
   const url = siteUrl + path;
-  const shareData = { title, url };
+  const shareData = { title, text: description, url };
+  const emailBody = `${description}\r\n\r\n${url}`;
   const canShare = useSyncExternalStore(noSubscription, () => {
     try { return typeof navigator.share === "function" && (navigator.canShare?.(shareData) ?? true); }
     catch { return false; }
@@ -51,7 +52,7 @@ export default function ToolShare({ id, title, path }: { id: ShareId; title: str
       <div className={styles.shareActions}>
         <CopyButton id={id} value={url} kind="link" />
         {canShare && <button type="button" className={styles.button} onClick={() => void nativeShare()}>Dela</button>}
-        <a className={styles.button} href={`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(url)}`}
+        <a className={styles.button} href={`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(emailBody)}`}
           onClick={() => trackEvent("tool_share", { tool_id: id, share_method: "email" })}>Dela via e-post</a>
       </div>
       <p role="status" className={notice ? styles.feedback : styles.srOnly}>{notice}</p>

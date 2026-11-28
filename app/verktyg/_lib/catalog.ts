@@ -2,7 +2,13 @@
 export const siteUrl = "https://www.relationsvarning.se";
 export const toolsPath = "/verktyg";
 export const toolsHeading = "Gratis verktyg för ADHD, autism och AuDHD";
-export const toolsDescription = "Tre gratis tidsstöd för vardagen. Se hur länge det är kvar, förbered dig inför ett byte eller växla mellan fokus och paus. Direkt i webbläsaren, utan registrering.";
+export const toolsTitle = "Gratis NPF-verktyg med svenskt röststöd";
+export const toolsDescription = "Tre gratis timers för ADHD, autism och AuDHD med svenskt röststöd. Välj tidsbesked, valfri uppmuntran och egna tider direkt i webbläsaren.";
+
+const voiceFaq = {
+  question: "Hur använder jag det svenska röststödet?",
+  answer: "Öppna Röststöd och välj om du vill höra återstående tid, uppmuntrande kommentarer eller båda. Du kan prova rösten först och ställa in hur ofta den pratar. Lokala svenska röster väljs i första hand. Aktivitetsnamnet sparas i webbläsaren och ingår inte i talet.",
+};
 
 const categories = [
   { id: "tid-och-fokus", title: "Tid och fokus", description: "Välj det sätt att se tid som passar det du gör." },
@@ -31,18 +37,19 @@ export const publishedTools = [
     category: "tid-och-fokus",
     visual: "dial",
     name: "Visuell timer",
-    title: "Visuell timer online – gratis nedräkning | Relationsvarning",
-    description: "Se tiden som är kvar med en färgyta som krymper. Välj egen tid, visa eller dölj siffror och använd timern tyst eller med en mjuk signal.",
-    summary: "Se hur mycket tid som är kvar när den färgade delen av cirkeln krymper.",
-    linkDescription: "En kostnadsfri visuell timer i webbläsaren. En cirkelformad färgyta krymper under nedräkningen. Timern har valbar tidsvisning och kräver ingen registrering.",
+    title: "Visuell timer med svenskt röststöd | Relationsvarning",
+    description: "Gratis visuell timer med en cirkel som krymper. Med svenskt röststöd kan du välja tidsbesked om tiden som är kvar och lugn uppmuntran.",
+    summary: "Se cirkeln krympa. Hör tidsbesked på svenska och välj till uppmuntran.",
+    linkDescription: "En kostnadsfri visuell timer med en cirkel som krymper. Svenskt röststöd kan ge tidsbesked och valfri uppmuntran. Ingen registrering krävs.",
     examples: [
       { title: "Avgränsa en uppgift", text: "Ställ in tio minuter för att börja plocka undan. När tiden är slut kan du bestämma om du vill avsluta eller fortsätta." },
       { title: "Gör en väntan synlig", text: "Ställ timern på tiden som är kvar till en aktivitet. Cirkeln ger ett sätt att följa väntan utan att behöva läsa klockan." },
     ],
     faq: [
       { question: "Hur visar timern tiden?", answer: "Hela cirkeln motsvarar den tid du valde. Den färgade delen krymper med tiden och försvinner när nedräkningen är klar." },
-      { question: "Kan jag dölja siffrorna och köra timern tyst?", answer: "Ja. Under Inställningar kan du dölja siffrorna och välja Tyst. Texten visar när tiden är slut även om signalen är avstängd." },
-      { question: "Vad händer om jag byter flik?", answer: "Timern räknar från en sluttid och visar rätt tid när du kommer tillbaka. Webbläsaren kan skjuta upp signalen om fliken eller enheten är i viloläge." },
+      { question: "Kan jag dölja siffrorna och köra timern tyst?", answer: "Ja. Under Inställningar kan du dölja siffrorna och välja Tyst. Låt Röststöd vara avstängt. Timern visar i text när tiden är slut." },
+      { question: "Vad händer om jag byter flik?", answer: "Timern räknar från en sluttid och visar rätt tid när du kommer tillbaka. Webbläsaren kan skjuta upp ljudsignalen i viloläge. Röstmeddelanden som missades i bakgrunden hoppas över." },
+      voiceFaq,
     ],
   },
   {
@@ -50,10 +57,10 @@ export const publishedTools = [
     category: "tid-och-fokus",
     visual: "segments",
     name: "Digital timstock",
-    title: "Digital timstock online – gratis tidsstöd | Relationsvarning",
-    description: "Följ tiden i tydliga segment som slocknar ett i taget. Gratis digital timstock med egen tid, helskärm och valbar ljudsignal.",
-    summary: "Följ hur tiden minskar i tydliga segment som slocknar ett i taget.",
-    linkDescription: "Ett kostnadsfritt digitalt tidsstöd i webbläsaren. Segmenten försvinner ett i taget och visar hur stor del av tiden som är kvar. Ingen registrering krävs.",
+    title: "Digital timstock med svenskt röststöd | Relationsvarning",
+    description: "Gratis digital timstock med tio segment som slocknar. Välj svenskt röststöd med tidsbesked, valfri uppmuntran och en röst som passar dig.",
+    summary: "Följ segmenten som slocknar. Svenskt röststöd kan ge tidsbesked och valfri uppmuntran.",
+    linkDescription: "En kostnadsfri digital timstock som visar tiden med tio segment. Svenskt röststöd ger valbara tidsbesked och uppmuntran. Ingen registrering krävs.",
     examples: [
       { title: "Förbered ett byte", text: "Välj fem minuter innan det är dags att byta aktivitet. Placera skärmen där du eller gruppen enkelt kan se hur många segment som är kvar." },
       { title: "Visa tiden för en paus", text: "Starta timstocken när en paus börjar. Du kan dölja siffrorna om segmenten ger tillräcklig information." },
@@ -62,6 +69,7 @@ export const publishedTools = [
       { question: "Hur lång tid motsvarar ett segment?", answer: "Timstocken delar den valda tiden i tio lika delar. Vid tio minuter motsvarar varje segment en minut. Vid fem minuter motsvarar varje segment 30 sekunder." },
       { question: "Kan jag välja en egen tid?", answer: "Ja. Öppna Egen tid och ange minuter och sekunder. Den kortaste tiden är en sekund." },
       { question: "Kan jag visa timstocken över hela skärmen?", answer: "Ja. Använd knappen Helskärm ovanför nedräkningen. Om webbläsaren saknar stöd öppnas en vy som fyller webbläsarfönstret." },
+      voiceFaq,
     ],
   },
   {
@@ -69,10 +77,10 @@ export const publishedTools = [
     category: "tid-och-fokus",
     visual: "focus",
     name: "Pomodoro-timer",
-    title: "Pomodoro-timer online – fokus och pauser | Relationsvarning",
-    description: "Växla mellan fokus och återhämtning med en gratis Pomodoro-timer. Välj egen fokustid, korta och långa pauser och när nästa pass startar.",
-    summary: "Ge både fokus och paus plats. Välj ett upplägg eller ställ in dina egna tider.",
-    linkDescription: "En kostnadsfri Pomodoro-timer i webbläsaren med anpassningsbara fokuspass, korta och långa pauser samt valbara övergångar. Ingen registrering krävs.",
+    title: "Pomodoro-timer med svenskt röststöd | Relationsvarning",
+    description: "Gratis Pomodoro-timer med flexibla fokuspass och pauser. Välj svenskt röststöd för tidsbesked, övergångar och valfri uppmuntran.",
+    summary: "Hör tidsbesked och fasbyten på svenska när du växlar mellan fokus och paus. Lägg till uppmuntran om du vill.",
+    linkDescription: "En kostnadsfri Pomodoro-timer med flexibla fokuspass och pauser. Svenskt röststöd kan ge tidsbesked, meddela övergångar och ge valfri uppmuntran. Ingen registrering krävs.",
     examples: [
       { title: "Börja med en kort stund", text: "Prova tio minuter med en avgränsad uppgift och tre minuter paus. Lägg upp nästa pass först när du vill fortsätta." },
       { title: "Låt pausen ta sin tid", text: "Förläng pausen med en minut om du vill hinna avsluta den i lugn och ro. Du kan också hoppa över pausen och själv starta nästa fokuspass." },
@@ -81,6 +89,7 @@ export const publishedTools = [
       { question: "När kommer den långa pausen?", answer: "Efter vart fjärde avslutat fokuspass föreslås en lång paus. Du väljer själv hur lång den ska vara under Anpassa tider." },
       { question: "Startar nästa del automatiskt?", answer: "Du trycker på Start när du vill fortsätta. Under Inställningar kan du välja automatisk start för pauser, fokuspass eller båda." },
       { question: "Hur räknas fokuspass?", answer: "Ett pass räknas när fokustiden tar slut. Du kan återställa den aktuella nedräkningen utan att nollställa passräknaren. Passräknaren nollställs när du lämnar sidan." },
+      voiceFaq,
     ],
   },
 ] as const satisfies readonly ToolDefinition[];

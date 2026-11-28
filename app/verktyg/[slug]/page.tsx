@@ -74,7 +74,7 @@ export default async function ToolPage({ params }: RouteProps) {
         </div>
 
         <div className={styles.detailGrid}>
-          <ToolShare id={tool.id} title={tool.name} path={path} />
+          <ToolShare id={tool.id} title={`${tool.name} med svenskt röststöd`} description={tool.description} path={path} />
           <ToolResources tools={[tool]} />
         </div>
 

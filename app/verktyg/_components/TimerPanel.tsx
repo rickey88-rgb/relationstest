@@ -4,22 +4,27 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { TimerKind, ToolId } from "../_lib/catalog";
 import { describeTime, formatTime, MAX_SECONDS, phaseNames } from "../_lib/countdown";
-import { signals, themes, usePreferences, type Preferences, type Signal } from "../_lib/preferences";
+import { MAX_ACTIVITY_NAME, signals, themes, usePreferences, useVoicePreferences, type Preferences, type Signal, type VoicePreferences } from "../_lib/preferences";
 import useCountdown from "../_lib/useCountdown";
 import useFullscreen from "../_lib/useFullscreen";
 import useTimerAudio from "../_lib/useTimerAudio";
+import useTimerVoice from "../_lib/useTimerVoice";
 import ToolGraphic from "./ToolGraphic";
+import VoiceSettings from "./VoiceSettings";
 import styles from "../tools.module.css";
 
 const minutePresets = [5, 10, 15, 20, 30, 45, 60];
 const focusPresets = [[10, 3], [15, 5], [25, 5]] as const;
+const activityExamples: Record<TimerKind, string> = { dial: "Städa köket", segments: "Läxläsning", focus: "Skriv klart uppgiften" };
 const statusText = { ready: "Redo att starta", running: "Pågår", paused: "Pausad", complete: "Klar" };
 const actionText = { ready: "Starta", running: "Pausa", paused: "Fortsätt", complete: "Starta igen" };
 
 export default function TimerPanel({ id, kind }: { id: ToolId; kind: TimerKind }) {
   const { preferences, save } = usePreferences(id);
   const audio = useTimerAudio();
-  const timer = useCountdown(id, preferences, audio);
+  const { preferences: voiceOptions, save: saveVoice } = useVoicePreferences();
+  const voice = useTimerVoice(voiceOptions);
+  const timer = useCountdown(id, preferences, audio, voice.countdown);
   const panel = useRef<HTMLElement>(null);
   const fullscreenButton = useRef<HTMLButtonElement>(null);
   const { mode, toggle: toggleFullscreen } = useFullscreen(panel, fullscreenButton);
@@ -31,6 +36,11 @@ export default function TimerPanel({ id, kind }: { id: ToolId; kind: TimerKind }
   function changeInterval(values: Partial<Preferences>) {
     timer.configure({ ...preferences, ...values });
     save(values);
+  }
+
+  function changeVoice(values: Partial<VoicePreferences>) {
+    voice.changeSettings();
+    saveVoice(values);
   }
 
   async function previewSignal() {
@@ -54,6 +64,13 @@ export default function TimerPanel({ id, kind }: { id: ToolId; kind: TimerKind }
             {mode === "off" ? "Helskärm" : "Avsluta helskärm"}
           </button>
         </div>
+
+        <label className={styles.activityField}>
+          <span>Aktivitet <span>(valfritt)</span></span>
+          <input type="text" value={preferences.activityName} maxLength={MAX_ACTIVITY_NAME}
+            placeholder={activityExamples[kind]} autoComplete="off" spellCheck={false}
+            onChange={(event) => save({ activityName: event.currentTarget.value })} />
+        </label>
 
         <div className={styles.stageVisual} data-kind={kind}>
           <ToolGraphic kind={kind} progress={remaining / session.totalMs} />
@@ -80,6 +97,9 @@ export default function TimerPanel({ id, kind }: { id: ToolId; kind: TimerKind }
         ) : (
           <DurationChoices seconds={preferences.durationSeconds} onChange={(durationSeconds) => changeInterval({ durationSeconds })} />
         )}
+
+        <VoiceSettings options={voiceOptions} voices={voice.voices} selected={voice.selected} error={voice.error}
+          previewing={voice.previewing} onChange={changeVoice} onPreview={voice.testVoice} />
 
         <details className={styles.settings}>
           <summary>Inställningar</summary>
@@ -205,7 +225,7 @@ function FocusChoices({ options, completed, onChange }: {
         <div className={styles.presets}>
           {focusPresets.map(([focusMinutes, shortMinutes]) => (
             <button key={focusMinutes} type="button" className={styles.button}
-              aria-label={`${focusMinutes} min fokus och ${shortMinutes} min paus`}
+              aria-label={`${focusMinutes} / ${shortMinutes} min, fokus och kort paus`}
               aria-pressed={options.focusMinutes === focusMinutes && options.shortMinutes === shortMinutes}
               onClick={() => { setDraft({}); onChange({ focusMinutes, shortMinutes }); }}>
               {focusMinutes} / {shortMinutes} min

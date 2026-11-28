@@ -111,6 +111,7 @@
 .cards:has(> :last-child:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cards:has(> :only-child) { grid-template-columns: minmax(0, 1fr); max-width: 24rem; }
 .card {
+  position: relative;
   display: flex;
   height: 100%;
   flex-direction: column;
@@ -122,6 +123,8 @@
   transition: border-color 150ms, box-shadow 150ms;
 }
 .card:hover { border-color: #62788b; box-shadow: 0 9px 23px #172a4214; }
+.cardLink::after { position: absolute; inset: 0; content: ""; }
+.card:has(.cardLink:focus-visible) { outline: 3px solid var(--focus-outline); outline-offset: 4px; }
 .cardArt {
   display: grid;
   place-items: center;
@@ -164,6 +167,30 @@
 .stageHeader { display: flex; justify-content: space-between; align-items: start; gap: .75rem; width: 100%; }
 .stageHeader h2 { font: 400 1.57rem/1.1 var(--serif); }
 .stageStatus { color: var(--muted); font-size: .875rem; margin-top: .28rem; }
+.activityField {
+  display: flex;
+  align-items: center;
+  gap: .5rem .75rem;
+  width: 100%;
+  margin-top: .8rem;
+  font-size: .875rem;
+  font-weight: 700;
+}
+.activityField > span { flex-shrink: 0; }
+.activityField > span > span { color: var(--muted); font-weight: 400; }
+.activityField input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  padding: .45rem .65rem;
+  background: #ffffffad;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 400;
+}
+.activityField input::placeholder { color: var(--muted); opacity: 1; }
 .fullscreen {
   display: inline-flex;
   gap: .5rem;
@@ -204,6 +231,7 @@
   padding-block: 1.1rem;
 }
 .stageVisual[data-kind="segments"] { align-content: center; gap: .85rem; }
+.timerPanel:has(.voiceSettings details[open]) .stageVisual { flex: 0 0 auto; }
 .stageVisual:not([data-kind="segments"]) > :not(.srOnly) { grid-area: 1 / 1; align-self: center; }
 .dialScale {
   width: var(--dial-size, 200px);
@@ -308,6 +336,17 @@
 }
 .settings[open] > summary::after { transform: rotate(225deg); margin-top: .2rem; }
 .settingsFields { display: grid; gap: .75rem; padding-bottom: .9rem; }
+.settingState { margin-inline-start: auto; color: var(--muted); font-weight: 400; }
+.voiceMessages { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 .75rem .15rem; }
+.voiceMessages legend { padding-inline: .25rem; font-size: .875rem; font-weight: 700; }
+.voiceSliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.slider { color: var(--ink); font-size: .875rem; font-weight: 700; }
+.slider > span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .4rem; }
+.slider > span > span { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+.slider input { display: block; width: 100%; min-height: 44px; accent-color: var(--navy); cursor: pointer; }
+.button:disabled { cursor: not-allowed; opacity: .68; }
+.voiceHelp, .voiceFallback { color: var(--muted); font-size: .875rem; line-height: 1.55; }
+.voiceFallback { padding-bottom: .7rem; }
 .settingsFields > p, .settings > p { color: var(--muted); line-height: 1.55; }
 .settings > p { margin-bottom: .9rem; }
 .fields, .focusFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
@@ -409,7 +448,10 @@
   .hero h1 { font-size: clamp(2.05rem, 9.6vw, 2.5rem); }
   .card { grid-template-columns: 79px minmax(0, 1fr); }
   .cardArt { --dial-size: 54px; }
-  .timerPanel { --dial-size: 145px; }
+  .timerPanel { --dial-size: 133px; }
+  .stage { padding-top: .8rem; }
+  .activityField { margin-top: .6rem; gap: .5rem; }
+  .activityField > span { max-width: 7ch; line-height: 1.2; }
   .focusFields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
