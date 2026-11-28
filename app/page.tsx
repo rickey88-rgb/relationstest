@@ -8,6 +8,7 @@ import autismGuides from "../content/autism-guides.json";
 import HomeGuideDirectory, { type HomeGuide } from "./_components/HomeGuideDirectory";
 import HomeScrollLink from "./_components/HomeScrollLink";
 import AudhdBookCard from "./_components/AudhdBookCard";
+import { HomeTools } from "./verktyg/_components/ToolCards";
 import { OVERTHINKING_BOOK as overthinkingBook } from "./_lib/overthinkingBook";
 import { bookCheckoutEnabled, liteAutismEdition } from "./_lib/overthinkingBook.server";
 import { LITE_AUTISM_BOOK } from "./_lib/liteAutismBook";
@@ -233,6 +234,8 @@ export default function Landing() {
           </article>}
         </div>
       </section>
+
+      <HomeTools />
 
       <section aria-labelledby="method-heading" className={`${styles.section} ${styles.method}`}>
         <div className={styles.methodPanel}>

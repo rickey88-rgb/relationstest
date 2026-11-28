@@ -1,0 +1,60 @@
+
+import { AnalyticsSettings } from "../_analytics/AnalyticsProvider";
+import Breadcrumbs from "./_components/Breadcrumbs";
+import { ToolCards } from "./_components/ToolCards";
+import ToolGraphic from "./_components/ToolGraphic";
+import ToolShare, { ToolResources, ToolView } from "./_components/ToolShare";
+import { publishedCategories, publishedTools, siteUrl, toolPath, toolsDescription, toolsHeading, toolsPath } from "./_lib/catalog";
+import { toolMetadata } from "./_lib/metadata";
+import styles from "./tools.module.css";
+
+export const metadata = toolMetadata(`${toolsHeading} | Relationsvarning`, toolsDescription, toolsPath);
+
+export default function ToolsPage() {
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    itemListElement: publishedTools.map((tool, index) => ({
+      "@type": "ListItem", position: index + 1, name: tool.name, url: siteUrl + toolPath(tool.id),
+    })),
+  };
+
+  return (
+    <main className={`${styles.scope} ${styles.page}`}>
+      <ToolView id="verktyg" />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
+      <div className={styles.container}>
+        <Breadcrumbs />
+        <header className={styles.hero}>
+          <div className={styles.heroCopy}>
+            <h1>{toolsHeading}</h1>
+            <p>Se hur länge det är kvar, förbered dig inför ett byte eller växla mellan fokus och paus.</p>
+            <a className={styles.heroButton} href="#tid-och-fokus">Hitta ett verktyg</a>
+            <p className={styles.heroMeta}>Alltid gratis · Ingen registrering</p>
+          </div>
+          <div className={styles.heroArt} aria-hidden="true">
+            <div className={styles.heroOrbit} />
+            <div className={styles.heroDial} data-kind="dial"><ToolGraphic kind="dial" progress={.74} /></div>
+            <div className={styles.heroSegments} data-kind="segments"><ToolGraphic kind="segments" progress={.7} /></div>
+          </div>
+        </header>
+
+        {publishedCategories.map((category) => <section key={category.id} id={category.id} className={styles.category} aria-labelledby={`${category.id}-heading`}>
+          <div className={styles.sectionHeading}>
+            <div>
+              <h2 id={`${category.id}-heading`}>{category.title}</h2>
+              <p>{category.description}</p>
+            </div>
+          </div>
+          <ToolCards tools={category.tools} />
+        </section>)}
+
+        <div className={styles.detailGrid}>
+          <ToolShare id="verktyg" title={toolsHeading} path={toolsPath} />
+          <ToolResources tools={publishedTools} />
+        </div>
+        <div className={styles.privacy}><p>Verktygen körs i webbläsaren. Dina timerinställningar sparas på enheten.</p><AnalyticsSettings /></div>
+      </div>
+    </main>
+  );
+}

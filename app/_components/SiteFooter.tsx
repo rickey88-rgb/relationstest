@@ -17,6 +17,7 @@ export default function SiteFooter() {
                 { href: "/villkor", label: "Villkor" },
                 { href: "/kontakt", label: "Kontakt" },
                 { href: "/metodik", label: "Metodik" },
+                { href: "/verktyg", label: "Gratis verktyg" },
               ].map((link) => (
                 <li key={link.href}>
                   <Link

@@ -15,6 +15,7 @@ export default function SiteHeader() {
           <span>Ingen registrering</span><span aria-hidden="true">·</span><span>Direkt resultat</span>
         </div>
         <nav aria-label="Huvudnavigation" className={styles.nav}>
+          <Link className={styles.booksLink} href="/verktyg">Gratis verktyg</Link>
           <Link className={styles.booksLink} href="/bocker">Böcker</Link>
           <HeaderAccountLink />
         </nav>

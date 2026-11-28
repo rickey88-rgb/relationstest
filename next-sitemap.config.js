@@ -28,6 +28,7 @@ module.exports = {
     "/persona",
     "/persona/*",
     '/juridisk-information',
+    '/verktyg/opengraph-image',
     '/autism-bok/tack',
     '/autism-bok/tack/*',
     '/du-tanker-sonder-dig-sjalv/tack',
