@@ -1,7 +1,11 @@
 import Link from "next/link";
 import Brand from "./Brand";
 import HeaderAccountLink from "./HeaderAccountLink";
+import SiteHeaderLinks from "./SiteHeaderLinks";
+import { BOOK_CATALOG } from "../_lib/bookCatalog";
 import styles from "./SiteHeader.module.css";
+
+const bookPaths = BOOK_CATALOG.map((book) => book.path);
 
 export default function SiteHeader() {
   return <header className={styles.header}>
@@ -15,8 +19,7 @@ export default function SiteHeader() {
           <span>Ingen registrering</span><span aria-hidden="true">·</span><span>Direkt resultat</span>
         </div>
         <nav aria-label="Huvudnavigation" className={styles.nav}>
-          <Link className={styles.booksLink} href="/verktyg">Gratis verktyg</Link>
-          <Link className={styles.booksLink} href="/bocker">Böcker</Link>
+          <SiteHeaderLinks bookPaths={bookPaths} />
           <HeaderAccountLink />
         </nav>
       </div>

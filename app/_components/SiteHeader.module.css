@@ -18,10 +18,44 @@
 .homeLink { align-items: center; display: inline-flex; min-height: 44px; min-width: 0; text-decoration: none; }
 .brand { align-items: center; display: flex; font-size: 1.1rem; font-weight: 600; gap: 12px; letter-spacing: -.035em; }
 .brandMark { color: #17263D; flex-shrink: 0; height: 39px; width: 35px; }
-.actions { align-items: center; display: flex; gap: 28px; flex-shrink: 0; }
-.nav { display: flex; align-items: center; gap: clamp(.5rem, 2vw, 1rem); }
-.booksLink { display: inline-flex; align-items: center; min-height: 44px; color: #243F61; font-size: .875rem; font-weight: 600; }
-.booksLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.actions { align-items: center; display: flex; gap: 28px; flex-shrink: 0; max-width: 100%; }
+.nav { display: flex; align-items: center; flex-wrap: wrap; gap: clamp(.625rem, calc(2vw + 2px), 1.125rem); }
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: .5rem .875rem;
+  border: 1px solid var(--nav-border);
+  border-radius: 10px;
+  background: var(--nav-surface);
+  color: #243F61;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: background-color 140ms, border-color 140ms;
+}
+.toolsNavLink {
+  --nav-surface: #E6EFEB;
+  --nav-border: #CDDCD5;
+  --nav-hover: #DDEAE4;
+  --nav-current: #D5E6DE;
+  --nav-accent: #648075;
+}
+.booksNavLink {
+  --nav-surface: #F1E7D7;
+  --nav-border: #DECEB6;
+  --nav-hover: #EDE0CB;
+  --nav-current: #E9D9BF;
+  --nav-accent: #876A45;
+}
+@media (hover: hover) {
+  .navLink:hover { background: var(--nav-hover); border-color: var(--nav-accent); }
+}
+.navLink:active, .navLink[aria-current] { background: var(--nav-current); border-color: var(--nav-accent); }
+.navLink[aria-current] { text-decoration: underline; text-underline-offset: 4px; }
+.navLink:focus-visible { outline: 3px solid #243F61; outline-offset: 3px; }
 .assurance { align-items: center; color: #526075; display: flex; font-size: .75rem; gap: 12px; }
 .accountLink {
   align-items: center;
@@ -43,12 +77,18 @@
 }
 .accountLink:hover { background: #EEF2F6; border-color: #243F61; }
 .accountLink svg { flex-shrink: 0; }
-.homeLink:focus-visible, .accountLink:focus-visible, .booksLink:focus-visible { outline: 3px solid #243F61; outline-offset: 4px; }
+.homeLink:focus-visible, .accountLink:focus-visible { outline: 3px solid #243F61; outline-offset: 4px; }
 @media (max-width: 1023px) { .assurance { display: none; } }
 @media (max-width: 600px) {
   .inner { min-height: 76px; padding: 12px 16px; }
   .brand { font-size: 1rem; gap: 8px; }
   .brandMark { height: 34px; width: 29px; }
+  .navLink { padding-inline: .625rem; }
   .accountLink { font-size: .85rem; gap: 7px; min-width: 108px; padding-inline: 11px; }
 }
+@media (max-width: 360px) {
+  .actions { margin-inline: -.625rem; max-width: calc(100% + 1.25rem); }
+  .navLink { padding-inline: .375rem; }
+}
+@media (prefers-reduced-motion: reduce) { .navLink { transition: none; } }
 @media print { .header { display: none; } }
