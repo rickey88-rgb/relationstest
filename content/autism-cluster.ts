@@ -296,7 +296,7 @@ export const routines = guide({
         "Specialintresse är ett ord för ett intresse som kan vara intensivt eller särskilt betydelsefullt. En del upplever stark glädje och hittar gemenskap genom sina intressen. För andra kan det vara svårt att avsluta när vardagen kräver en övergång. Det kan hjälpa att planera verklig tid för intresset och samtidigt ha ett enkelt sätt att lämna arbetet där du var. En anteckning om nästa steg kan göra det lättare att återvända.",
         "Om en rutin tar så mycket tid att du missar mat, sömn eller annat viktigt, ta med ett konkret exempel till en vårdkontakt. Beskriv vilken funktion rutinen ska fylla och vad som händer när du försöker ändra den.",
       ],
-      links: [friends, { href: "/verktyg/timstock", label: "digital timstock för att visa tiden före ett byte" }],
+      links: [friends, { href: "/verktyg/timstock", label: "digital timstock för att visa tiden före ett byte" }, { href: "/verktyg/rutinschema", label: "visuellt rutinschema med redigerbara steg" }],
     },
   ],
   related: [adult, overload, sensory, practicalBook],

@@ -1,5 +1,6 @@
 
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { AnalyticsSettings } from "../../_analytics/AnalyticsProvider";
 import Breadcrumbs from "../_components/Breadcrumbs";
 import TimerPanel from "../_components/TimerPanel";
@@ -7,6 +8,8 @@ import { ToolCards } from "../_components/ToolCards";
 import ToolShare, { ToolResources, ToolView } from "../_components/ToolShare";
 import { findTool, publishedTools, siteUrl, toolPath } from "../_lib/catalog";
 import { toolMetadata } from "../_lib/metadata";
+import PlannerPanel from "../_planner/PlannerPanel";
+import { templates } from "../_planner/templates";
 import styles from "../tools.module.css";
 
 type RouteProps = { params: Promise<{ slug: string }> };
@@ -42,6 +45,7 @@ export default async function ToolPage({ params }: RouteProps) {
     isAccessibleForFree: true,
     offers: { "@type": "Offer", price: 0, priceCurrency: "SEK" },
   };
+  const planner = tool.category === "planering-och-struktur";
   const related = publishedTools.filter((candidate) => candidate.id !== tool.id && candidate.category === tool.category);
 
   return (
@@ -55,7 +59,9 @@ export default async function ToolPage({ params }: RouteProps) {
           <p>{tool.summary}</p>
         </header>
 
-        <TimerPanel key={tool.id} id={tool.id} kind={tool.visual} />
+        {tool.category === "planering-och-struktur"
+          ? <PlannerPanel key={tool.id} id={tool.id} kind={tool.visual} />
+          : <TimerPanel key={tool.id} id={tool.id} kind={tool.visual} />}
 
         <div className={styles.detailGrid}>
           <section className={styles.infoPanel} aria-labelledby="examples-heading">
@@ -74,15 +80,28 @@ export default async function ToolPage({ params }: RouteProps) {
         </div>
 
         <div className={styles.detailGrid}>
-          <ToolShare id={tool.id} title={`${tool.name} med svenskt röststöd`} description={tool.description} path={path} />
+          <ToolShare id={tool.id} title={planner ? `${tool.name} med gratis mallar` : `${tool.name} med svenskt röststöd`} description={tool.description} path={path} />
           <ToolResources tools={[tool]} />
         </div>
 
+        {tool.category === "planering-och-struktur" && <section className={styles.infoPanel} aria-labelledby="template-links-heading">
+          <h2 id="template-links-heading">Färdiga mallar att använda eller rekommendera</h2>
+          <ul className={styles.templateLinks}>{templates[tool.visual].map((template) => <li key={template.id}>
+            <a className={styles.button} href={`?mall=${template.id}#schema`}>{template.title}</a>
+          </li>)}</ul>
+        </section>}
+
+        <section className={styles.relatedLinks} aria-labelledby="combine-tools-heading">
+          <h2 id="combine-tools-heading">{planner ? "Kombinera schemat med en fristående timer" : "Planera det du vill ge tid åt"}</h2>
+          <ul>{publishedTools.filter((item) => planner ? item.category === "tid-och-fokus" : item.id === "dagsschema" || item.id === "rutinschema").map((item) =>
+            <li key={item.id}><Link className={styles.button} href={toolPath(item.id)}>{item.name}</Link></li>)}</ul>
+        </section>
+
         {related.length > 0 && <section className={styles.category} aria-labelledby="related-heading">
-          <div className={styles.sectionHeading}><h2 id="related-heading">Fler verktyg för tid och fokus</h2></div>
+          <div className={styles.sectionHeading}><h2 id="related-heading">{planner ? "Fler verktyg för planering och struktur" : "Fler verktyg för tid och fokus"}</h2></div>
           <ToolCards tools={related} />
         </section>}
-        <div className={styles.privacy}><p>Verktyget är gratis. Dina timerinställningar sparas på enheten.</p><AnalyticsSettings /></div>
+        <div className={styles.privacy}><p>{planner ? "Verktyget är gratis. Schemat sparas i webbläsaren. Exportera en säkerhetskopia om du vill kunna öppna det på en annan enhet." : "Verktyget är gratis. Dina timerinställningar sparas på enheten."}</p><AnalyticsSettings /></div>
       </div>
     </main>
   );

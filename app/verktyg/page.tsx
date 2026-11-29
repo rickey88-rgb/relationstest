@@ -28,8 +28,11 @@ export default function ToolsPage() {
         <header className={styles.hero}>
           <div className={styles.heroCopy}>
             <h1>{toolsHeading}</h1>
-            <p>Se tiden som är kvar eller hör den på svenska. Välj röst och hur ofta du vill få tidsbesked eller lugna uppmuntringar.</p>
-            <a className={styles.heroButton} href="#tid-och-fokus">Hitta ett verktyg</a>
+            <p>Skapa ett visuellt schema för veckan eller nästa steg. Se tiden som är kvar eller hör den på svenska med någon av våra timers.</p>
+            <div className={styles.heroActions}>
+              <a className={styles.heroButton} href="#planering-och-struktur">Planering och struktur</a>
+              <a className={styles.heroLink} href="#tid-och-fokus">Tid och fokus</a>
+            </div>
             <p className={styles.heroMeta}>Alltid gratis · Ingen registrering</p>
           </div>
           <div className={styles.heroArt} aria-hidden="true">
@@ -53,7 +56,7 @@ export default function ToolsPage() {
           <ToolShare id="verktyg" title={toolsTitle} description={toolsDescription} path={toolsPath} />
           <ToolResources tools={publishedTools} />
         </div>
-        <div className={styles.privacy}><p>Verktygen körs i webbläsaren. Dina timerinställningar sparas på enheten.</p><AnalyticsSettings /></div>
+        <div className={styles.privacy}><p>Verktygen körs i webbläsaren. Scheman och timerinställningar sparas på enheten.</p><AnalyticsSettings /></div>
       </div>
     </main>
   );

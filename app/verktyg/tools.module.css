@@ -58,6 +58,10 @@
   font-weight: 700;
 }
 .heroButton:hover { background: #fff1d6; }
+.heroActions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin-top: 1.45rem; }
+.heroActions .heroButton { margin-top: 0; }
+.heroLink { display: inline-flex; align-items: center; min-height: 48px; padding-inline: .3rem; color: #f8f4eb; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.heroLink:hover { color: #f4dcb3; }
 .heroMeta { margin-top: .9rem; color: #d7e4e9; font-size: .875rem; }
 .heroArt { position: relative; min-height: 286px; align-self: stretch; }
 .heroOrbit {
@@ -139,13 +143,46 @@
 .timerPanel[data-theme="skog"] { --stage: #e8eddf; --graphic: #476133; --track: #f4f7ec; --scale: #596944; --segment-stroke: #647454; }
 .cardArt .segmentTrack { width: min(100%, 224px); gap: 4px; height: 57px; padding: 8px; border-radius: 10px; }
 .cardCopy { display: flex; flex: 1; flex-direction: column; padding: 1.15rem 1.3rem 1.2rem; }
-.cardCopy h3 { font: 400 1.47rem/1.17 var(--serif); letter-spacing: -.015em; }
+.cardCopy h3 { font: 400 1.47rem/1.17 var(--serif); letter-spacing: -.015em; overflow-wrap: anywhere; hyphens: auto; }
 .cardCopy p { color: var(--muted); line-height: 1.55; margin-top: .55rem; margin-bottom: .9rem; }
 .cardAction { margin-top: auto; color: var(--navy); font-weight: 700; font-size: .9rem; text-decoration: underline; text-underline-offset: 4px; }
+.cards[data-plan-cards="true"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cardArt[data-kind="week"] { --stage: #e5ece1; --plan-accent: #577c68; }
+.cardArt[data-kind="day"] { --stage: #e4ebf3; --plan-accent: #6689ac; }
+.cardArt[data-kind="clean"] { --stage: #f2e7d7; --plan-accent: #a47043; }
+.cardArt[data-kind="routine"] { --stage: #eee7f2; --plan-accent: #8b7298; }
+.planArt { display: grid; align-content: space-between; gap: .42rem; width: min(80%, 146px); padding: .7rem; aspect-ratio: 1.7; border: 1px solid var(--plan-accent); border-radius: 10px; background: #fffdf8; box-shadow: 4px 5px 0 color-mix(in srgb, var(--plan-accent) 25%, transparent); }
+.planArt span { display: block; min-width: 0; height: .34rem; border-radius: 3px; background: var(--plan-accent); }
+.planArt[data-visual="week"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.planArt[data-visual="week"] span:nth-child(3n),
+.planArt[data-visual="week"] span:nth-child(5n) { opacity: .28; }
+.planArt[data-visual="day"] { justify-items: start; }
+.planArt[data-visual="day"] span { width: 75%; border-radius: 100px; }
+.planArt[data-visual="day"] span:nth-child(even) { width: 47%; opacity: .47; }
+.planArt:is([data-visual="clean"], [data-visual="routine"]) span { position: relative; width: 68%; margin-left: 23%; }
+.planArt:is([data-visual="clean"], [data-visual="routine"]) span::before { content: ""; position: absolute; width: .56rem; aspect-ratio: 1; border: 1px solid var(--plan-accent); top: 50%; left: -34%; transform: translateY(-50%); border-radius: 2px; background: color-mix(in srgb, var(--plan-accent) 24%, white); }
+.planArt[data-visual="routine"] span::before { border-radius: 50%; }
+.planArt[data-visual="routine"] span:last-child { width: 47%; opacity: .65; }
+@media (max-width: 1040px) { .cards[data-plan-cards="true"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 740px) {
+  .cards[data-plan-cards="true"] { grid-template-columns: minmax(0, 1fr); }
+  .planArt { width: min(86%, 100px); padding: .4rem; gap: .22rem; min-height: 45px; }
+  .planArt span { height: .23rem; }
+  .planArt:is([data-visual="clean"], [data-visual="routine"]) span::before { width: .38rem; }
+}
+.homePlans { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem; margin-top: 1.1rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: #f9f6ef; }
+.homePlans h3 { font: 400 1.23rem/1.15 var(--serif); }
+.homePlans ul, .templateLinks, .relatedLinks ul { display: flex; flex-wrap: wrap; gap: .45rem .65rem; }
+.detailGrid + .infoPanel { margin-top: 1.15rem; }
+.templateLinks { margin-top: .7rem; }
+.templateLinks a, .relatedLinks a { display: inline-flex; align-items: center; min-height: 44px; padding: .32rem .6rem; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--navy); font-size: .9375rem; text-decoration: underline; text-underline-offset: 3px; }
+.templateLinks a:hover, .relatedLinks a:hover { background: #eeece4; border-color: var(--control); }
+.relatedLinks { margin-top: 1.25rem; padding: .85rem .95rem; border-radius: 12px; background: #eceee8; }
+.relatedLinks h2 { margin: 0 0 .5rem; font: 400 1.25rem/1.2 var(--serif); }
 .homeTools { width: min(100% - 4rem, 1152px); margin-inline: auto; margin-block: clamp(2.75rem, 6vw, 4.4rem) 1.5rem; }
 
 .toolHeader { padding-block: 0 1.4rem; }
-.toolHeader h1 { font: 400 clamp(2.5rem, 5vw, 4.2rem)/1.04 var(--serif); letter-spacing: -.045em; }
+.toolHeader h1 { font: 400 clamp(1.72rem, 8.35vw, 4.2rem)/1.04 var(--serif); letter-spacing: -.045em; overflow-wrap: anywhere; hyphens: auto; }
 .toolHeader p { margin-top: .65rem; line-height: 1.6; color: var(--muted); font-size: clamp(1rem, 1.75vw, 1.15rem); }
 
 .timerPanel {
@@ -448,6 +485,7 @@
   .hero h1 { font-size: clamp(2.05rem, 9.6vw, 2.5rem); }
   .card { grid-template-columns: 79px minmax(0, 1fr); }
   .cardArt { --dial-size: 54px; }
+  .cardCopy h3 { font-size: 1.15rem; }
   .timerPanel { --dial-size: 133px; }
   .stage { padding-top: .8rem; }
   .activityField { margin-top: .6rem; gap: .5rem; }

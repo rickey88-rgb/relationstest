@@ -3,7 +3,7 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import { MAX_SECONDS, type Schedule } from "./countdown";
-import type { ToolId } from "./catalog";
+import type { TimerId } from "./catalog";
 import { voiceFrequencies, type VoiceFrequency } from "./voiceMessages";
 
 const defaultThemes = {
@@ -63,7 +63,7 @@ function parseSettings<T>(raw: string): Partial<T> {
   return {};
 }
 
-function readPreferences(raw: string, id: ToolId): Preferences {
+function readPreferences(raw: string, id: TimerId): Preferences {
   const data = parseSettings<Preferences>(raw);
   return {
     durationSeconds: integer(data.durationSeconds, MAX_SECONDS, 600),
@@ -134,7 +134,7 @@ function useStore<T extends object>(store: ReturnType<typeof preferencesStore<T>
   return { preferences, save: store.save };
 }
 
-export function usePreferences(id: ToolId) {
+export function usePreferences(id: TimerId) {
   const store = useMemo(() => preferencesStore(`rv_tool_preferences_v1:${id}`, (raw) => readPreferences(raw, id)), [id]);
   return useStore(store);
 }

@@ -8,7 +8,7 @@ export function toolMetadata(title: string, description: string, path: string): 
     url: "/verktyg/opengraph-image",
     width: 1200,
     height: 630,
-    alt: "Relationsvarnings visuella timer, digitala timstock och Pomodoro-timer",
+    alt: "Relationsvarnings tidsverktyg och schemageneratorer",
   }];
   return {
     title,

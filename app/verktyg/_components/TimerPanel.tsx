@@ -2,7 +2,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import type { TimerKind, ToolId } from "../_lib/catalog";
+import type { TimerKind, TimerId } from "../_lib/catalog";
 import { describeTime, formatTime, MAX_SECONDS, phaseNames } from "../_lib/countdown";
 import { MAX_ACTIVITY_NAME, signals, themes, usePreferences, useVoicePreferences, type Preferences, type Signal, type VoicePreferences } from "../_lib/preferences";
 import useCountdown from "../_lib/useCountdown";
@@ -19,7 +19,7 @@ const activityExamples: Record<TimerKind, string> = { dial: "Städa köket", seg
 const statusText = { ready: "Redo att starta", running: "Pågår", paused: "Pausad", complete: "Klar" };
 const actionText = { ready: "Starta", running: "Pausa", paused: "Fortsätt", complete: "Starta igen" };
 
-export default function TimerPanel({ id, kind }: { id: ToolId; kind: TimerKind }) {
+export default function TimerPanel({ id, kind }: { id: TimerId; kind: TimerKind }) {
   const { preferences, save } = usePreferences(id);
   const audio = useTimerAudio();
   const { preferences: voiceOptions, save: saveVoice } = useVoicePreferences();

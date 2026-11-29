@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { trackEvent } from "../../_analytics/analytics";
-import type { ToolId } from "./catalog";
+import type { TimerId } from "./catalog";
 import {
   extendBreak, finish, millisecondsFor, pause, phaseNames, ready, remainingAt, SECOND, start,
   type Session,
@@ -15,13 +15,13 @@ import useWakeLock from "./useWakeLock";
 type Snapshot = { session: Session; now: number };
 type AudioControls = { play: (signal: Signal) => boolean; unlock: (signal: Signal) => Promise<boolean> };
 
-function initial(id: ToolId, options: Preferences) {
+function initial(id: TimerId, options: Preferences) {
   return id === "pomodoro-timer"
     ? ready(millisecondsFor("focus", options), "focus")
     : ready(options.durationSeconds * SECOND);
 }
 
-export default function useCountdown(id: ToolId, options: Preferences, { play, unlock }: AudioControls, voice: CountdownVoice) {
+export default function useCountdown(id: TimerId, options: Preferences, { play, unlock }: AudioControls, voice: CountdownVoice) {
   const { started, progress, finished, stop } = voice;
   const latest = useRef<Snapshot | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -131,5 +131,20 @@ export default function useCountdown(id: ToolId, options: Preferences, { play, u
     write(extendBreak(current), now);
   }
 
-  return { session, remaining: remainingAt(session, snapshot?.now ?? 0), notice, toggle, reset, configure, skipBreak, addMinute };
+  function startInterval(seconds: number) {
+    stop();
+    const now = Date.now();
+    void unlock(options.signal);
+    setNotice("");
+    const next = write(start(ready(seconds * SECOND), now), now);
+    started(next, now, false);
+  }
+
+  function stopInterval() {
+    stop();
+    setNotice("");
+    write(initial(id, options), Date.now());
+  }
+
+  return { session, remaining: remainingAt(session, snapshot?.now ?? 0), notice, toggle, reset, configure, skipBreak, addMinute, startInterval, stopInterval };
 }

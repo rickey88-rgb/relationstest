@@ -1,9 +1,12 @@
 
+import { plannerTools } from "../_planner/catalog";
+import type { PlannerKind } from "../_planner/model";
+
 export const siteUrl = "https://www.relationsvarning.se";
 export const toolsPath = "/verktyg";
 export const toolsHeading = "Gratis verktyg för ADHD, autism och AuDHD";
-export const toolsTitle = "Gratis NPF-verktyg med svenskt röststöd";
-export const toolsDescription = "Tre gratis timers för ADHD, autism och AuDHD med svenskt röststöd. Välj tidsbesked, valfri uppmuntran och egna tider direkt i webbläsaren.";
+export const toolsTitle = "Gratis NPF-verktyg för tid och planering";
+export const toolsDescription = "Gratis timers och schemageneratorer för ADHD, autism och AuDHD. Gör visuella scheman, följ tiden och skriv ut i A4 direkt i webbläsaren.";
 
 const voiceFaq = {
   question: "Hur använder jag det svenska röststödet?",
@@ -21,14 +24,14 @@ export type TimerKind = "dial" | "segments" | "focus";
 type ToolDefinition = {
   id: string;
   category: typeof categories[number]["id"];
-  visual: TimerKind;
+  visual: TimerKind | PlannerKind;
   name: string;
   title: string;
   description: string;
   summary: string;
   linkDescription: string;
-  examples: { title: string; text: string }[];
-  faq: { question: string; answer: string }[];
+  examples: readonly { title: string; text: string }[];
+  faq: readonly { question: string; answer: string }[];
 };
 
 export const publishedTools = [
@@ -92,10 +95,13 @@ export const publishedTools = [
       voiceFaq,
     ],
   },
+  ...plannerTools,
 ] as const satisfies readonly ToolDefinition[];
 
 export type Tool = typeof publishedTools[number];
 export type ToolId = Tool["id"];
+export type TimerId = Extract<Tool, { category: "tid-och-fokus" }>["id"];
+export type PlannerId = typeof plannerTools[number]["id"];
 
 export function toolPath(id: ToolId) {
   return `${toolsPath}/${id}`;
