@@ -170,19 +170,23 @@ function rememberPaidTime(times: Map<string, Date>, id: string, seconds: number)
 
 /** Read-only Stripe API calls. Repair writes only to the independent reporting table. */
 export async function reconcileStripePaymentJournal(
-  stripe: Stripe, { from, until, live, repair, deadline }: {
-    from: number; until: number; live: boolean; repair: boolean; deadline: number;
+  stripe: Stripe, { from, until, live, repair, readOnlyRole, deadline }: {
+    from: number; until: number; live: boolean; repair: boolean; readOnlyRole: boolean; deadline: number;
   },
 ) {
   const [access] = await journalDatabase()<{
     rls: boolean; can_read: boolean; can_insert: boolean; can_update: boolean;
+    can_write_columns: boolean; can_remove_rows: boolean;
   }[]>`
     select row_security_active('public.stripe_verified_payments'::regclass) as rls,
            has_table_privilege(current_user, 'public.stripe_verified_payments', 'SELECT') as can_read,
            has_table_privilege(current_user, 'public.stripe_verified_payments', 'INSERT') as can_insert,
-           has_table_privilege(current_user, 'public.stripe_verified_payments', 'UPDATE') as can_update
+           has_table_privilege(current_user, 'public.stripe_verified_payments', 'UPDATE') as can_update,
+           has_any_column_privilege(current_user, 'public.stripe_verified_payments', 'INSERT, UPDATE') as can_write_columns,
+           has_table_privilege(current_user, 'public.stripe_verified_payments', 'DELETE, TRUNCATE') as can_remove_rows
   `;
-  if (!access?.rls || !access.can_read || (repair && (!access.can_insert || !access.can_update))) {
+  if (!access?.rls || !access.can_read || access.can_remove_rows ||
+      (readOnlyRole && access.can_write_columns) || (repair && (!access.can_insert || !access.can_update))) {
     throw new Error("Stripe journal role is misconfigured");
   }
   const created = { gte: from, lt: until };

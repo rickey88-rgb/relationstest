@@ -191,6 +191,7 @@ const stripe = {
     }
 
     process.env.OVERTHINKING_BOOK_CHECKOUT_ENABLED = "true";
+    signedIn = null;
     session.status = "open"; session.payment_status = "unpaid"; session.payment_intent = null;
     const guestReq = (url, method = "GET", cookie = "") =>
       new Request(origin + "/api/books/du-tanker-sonder-dig-sjalv" + url, { method, headers: { origin, cookie } });
@@ -219,6 +220,8 @@ const stripe = {
       assert.equal(guestPdf.status, 200);
       assert.deepEqual(Buffer.from(await guestPdf.arrayBuffer()), pdf);
     }
+    process.env.ACCOUNT_DIRECT_PORTAL_ENABLED = "true";
+    process.env.NEXT_PUBLIC_DIRECT_TEST_ACCOUNTS_ENABLED = "true";
     const guestAccount = { authorization: "Bearer guest-account" };
     const differentAccount = { authorization: "Bearer other-account" };
     assert.equal((await store.ownedBookCheckouts(other, false)).length, 0, "the historical guest order has no account binding");

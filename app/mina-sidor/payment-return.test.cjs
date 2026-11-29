@@ -37,7 +37,7 @@ function harness(product,{failGuest=false,hash='#attempt='+id,pending=true,login
   useEffect:(fn,deps)=>{const i=cursor++;if(!slots[i]||changed(slots[i].deps,deps)){slots[i]={deps};effects.push(fn);}},
  },'../_lib/testAccounts/directClient':client})(path.join(__dirname,'DirectAccountPortal.tsx')).default;
  function walk(node,fn){if(!node||typeof node!=='object')return;if(Array.isArray(node))return node.forEach(n=>walk(n,fn));fn(node);walk(node.props?.children,fn);}
- function render(){cursor=0;effects=[];tree=Component();walk(tree,node=>{if(node.props&&Object.hasOwn(node.props,'data-paid-analysis'))node.props.ref.current={focus:()=>{focused++;},scrollIntoView:options=>{assert.equal(options.block,'start');scrolled++;}};});return renderToStaticMarkup(tree);}
+ function render(){cursor=0;effects=[];tree=Component({});walk(tree,node=>{if(node.props&&Object.hasOwn(node.props,'data-paid-analysis'))node.props.ref.current={focus:()=>{focused++;},scrollIntoView:options=>{assert.equal(options.block,'start');scrolled++;}};});return renderToStaticMarkup(tree);}
  async function settle(){for(let n=0;n<4;n++){const pendingEffects=effects;effects=[];for(const effect of pendingEffects){const cleanup=effect();if(typeof cleanup==='function')cleanups.push(cleanup);}await Promise.resolve();await Promise.resolve();render();}return render();}
  function find(predicate){let found;walk(tree,node=>{if(predicate(node))found=node;});assert(found,'element must exist');return found;}
  function text(node){return Array.isArray(node)?node.map(text).join(''):node&&typeof node==='object'?text(node.props?.children):typeof node==='string'||typeof node==='number'?String(node):'';}

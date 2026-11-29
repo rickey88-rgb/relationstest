@@ -83,9 +83,12 @@ const hash = data => crypto.createHash("sha256").update(data).digest("hex");
     } finally { console.error = errorLog; }
   }
   const source = process.env.ADHD_PRIVATE_ASSETS || path.join(root, ".artifacts/adhd-deluxe/private");
+  const actualPdfHashes = Boolean(process.env.ADHD_PRIVATE_ASSETS) ||
+    manifest.files.some(file => fs.existsSync(path.join(source, file.file)));
   const payloads = new Map(manifest.files.map(file => {
-    const data = fs.readFileSync(path.join(source, file.file));
-    assert.equal(hash(data), file.sha256); checks++;
+    const data = actualPdfHashes ? fs.readFileSync(path.join(source, file.file))
+      : Buffer.from(`%PDF-1.7\nSynthetic private-file test payload for ${file.file}\n%%EOF\n`);
+    if (actualPdfHashes) { assert.equal(hash(data), file.sha256); checks++; }
     return [file.key, data];
   }));
   const server = http.createServer((req, res) => {
@@ -113,8 +116,12 @@ const hash = data => crypto.createHash("sha256").update(data).digest("hex");
         assert(signed.ResponseContentDisposition.includes(file.file)); assert.equal(signed.ResponseCacheControl, "private, no-store");
         for (const [name, value] of [["cache-control", "private, no-store"], ["referrer-policy", "no-referrer"], ["x-robots-tag", "noindex, nofollow"], ["x-content-type-options", "nosniff"]]) assert.equal(result.headers.get(name), value);
         const response = await fetch(result.headers.get("location")); assert.equal(response.status, 200);
-        const bytes = Buffer.from(await response.arrayBuffer()); assert.equal(hash(bytes), file.sha256);
-        const downloaded = path.join(root, ".artifacts/adhd-deluxe/downloaded"); fs.mkdirSync(downloaded, { recursive: true }); fs.writeFileSync(path.join(downloaded, file.file), bytes);
+        const bytes = Buffer.from(await response.arrayBuffer()); assert.equal(hash(bytes), hash(payloads.get(file.key)));
+        if (actualPdfHashes) {
+          const downloaded = path.join(root, ".artifacts/adhd-deluxe/downloaded");
+          fs.mkdirSync(downloaded, { recursive: true });
+          fs.writeFileSync(path.join(downloaded, file.file), bytes);
+        }
         checks += 13;
       }
       for (const kind of ["../other-book", "https://evil.invalid/file", "anything.pdf"]) {
@@ -132,8 +139,11 @@ const hash = data => crypto.createHash("sha256").update(data).digest("hex");
     const client = new S3Client({ region: "auto", endpoint: config.endpoint, forcePathStyle: true, credentials: config.credentials });
     const signedUrl = new URL(await getSignedUrl(client, new GetObjectCommand({ Bucket: config.bucket, Key: config.key, ResponseContentType: "application/pdf", ResponseCacheControl: "private, no-store" }), { expiresIn: 60 }));
     assert.equal(signedUrl.searchParams.get("X-Amz-Expires"), "60"); assert(signedUrl.searchParams.get("X-Amz-Signature")); assert(signedUrl.pathname.endsWith(config.key)); checks += 3;
-    const summary = { checks, files: 3, actualPdfHashes: true, rejectedPaymentCases: attacks.length, externalWrites: 0 };
-    fs.writeFileSync(path.join(root, ".artifacts/adhd-deluxe/purchase-flow-result.json"), JSON.stringify(summary, null, 2));
-    console.log(`PASS: ${checks} checks; both existing prices, three real PDF byte streams, invalid/expired/cross-product cookies, payment/refund/dispute denial, unknown files, missing configuration and 60-second AWS signatures.`);
+    const summary = { checks, files: 3, actualPdfHashes, rejectedPaymentCases: attacks.length, externalWrites: 0 };
+    if (actualPdfHashes) {
+      fs.writeFileSync(path.join(root, ".artifacts/adhd-deluxe/purchase-flow-result.json"), JSON.stringify(summary, null, 2));
+    }
+    const files = actualPdfHashes ? "three verified release PDF byte streams" : "three synthetic byte streams (release PDFs unavailable)";
+    console.log(`PASS: ${checks} checks; both existing prices, ${files}, invalid/expired/cross-product cookies, payment/refund/dispute denial, unknown files, missing configuration and 60-second AWS signatures.`);
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

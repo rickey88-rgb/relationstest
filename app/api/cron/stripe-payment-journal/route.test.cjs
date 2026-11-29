@@ -17,8 +17,11 @@ const request = (query = "", token = "Bearer " + secret) => new Request(
 
 async function main() {
   const key = actualSandbox ? process.env.STRIPE_PAYMENT_JOURNAL_KEY : "rk_test_local_fixture";
-  assert(key?.startsWith("rk_test_"), "Set a restricted Stripe Sandbox key in STRIPE_PAYMENT_JOURNAL_KEY");
-  process.env.STRIPE_PAYMENT_JOURNAL_KEY = key;
+  assert(/^(?:rk|sk)_test_/.test(key ?? ""), "Set a Stripe Sandbox key in STRIPE_PAYMENT_JOURNAL_KEY");
+  // The real route still requires a restricted key. The harness may use an
+  // existing standard Sandbox key for SDK calls rather than mint another key.
+  const routeKey = key.startsWith("sk_test_") ? "rk_test_sandbox_harness" : key;
+  process.env.STRIPE_PAYMENT_JOURNAL_KEY = routeKey;
   process.env.STRIPE_PAYMENT_JOURNAL_DATABASE_URL = "postgres://in-memory-fixture";
   process.env.CRON_SECRET = secret;
   process.env.VERCEL_ENV = "preview";
@@ -48,7 +51,8 @@ async function main() {
     }
     class TestStripe extends Stripe {
       constructor(apiKey, options) {
-        super(apiKey, fixture ? { ...options, host: "127.0.0.1", port: fixture.server.address().port, protocol: "http" } : options);
+        super(apiKey === routeKey ? key : apiKey,
+          fixture ? { ...options, host: "127.0.0.1", port: fixture.server.address().port, protocol: "http" } : options);
       }
     }
     const load = createLoader({ postgres: { default: () => sql }, stripe: { default: TestStripe } });
@@ -58,9 +62,14 @@ async function main() {
     process.env.STRIPE_PAYMENT_JOURNAL_MODE = "audit";
     assert.equal((await GET(request("?repair=1"))).status, 403);
     assert.equal((await GET(request("?from=3"))).status, 400);
-    if (fixture) process.env.STRIPE_PAYMENT_JOURNAL_KEY = "rk_live_never_used";
-    if (fixture) assert.equal((await GET(request())).status, 503);
-    process.env.STRIPE_PAYMENT_JOURNAL_KEY = key;
+    if (fixture) {
+      process.env.VERCEL_ENV = "production";
+      assert.equal((await GET(request())).status, 503, "a test key cannot be used in production");
+      process.env.VERCEL_ENV = "preview";
+      process.env.STRIPE_PAYMENT_JOURNAL_KEY = "rk_live_never_used";
+      assert.equal((await GET(request())).status, 503, "a live key cannot be used outside production");
+    }
+    process.env.STRIPE_PAYMENT_JOURNAL_KEY = routeKey;
 
     let sandboxSession;
     if (actualSandbox) {
@@ -99,6 +108,9 @@ async function main() {
     await db.exec("reset role");
     assert.equal((await GET(request(query))).status, 503, "a database owner bypasses RLS and is rejected");
     await db.exec("grant insert, update on public.stripe_verified_payments to rv_stripe_journal; set role rv_stripe_journal;");
+    process.env.STRIPE_PAYMENT_JOURNAL_MODE = "audit";
+    assert.equal((await GET(request(query))).status, 503, "audit requires a database role without write access");
+    process.env.STRIPE_PAYMENT_JOURNAL_MODE = "repair";
     const scheduled = async () => {
       const response = await GET(request());
       assert.equal(response.status, 200);
@@ -120,6 +132,13 @@ async function main() {
       assert.equal(saved.length, 1);
       assert.equal(Number(saved[0].amount_minor), sandboxSession.amount_total);
       assert.equal(saved[0].currency, sandboxSession.currency);
+      const expectedRefund = process.env.STRIPE_JOURNAL_EXPECTED_REFUND_MINOR;
+      if (expectedRefund !== undefined) {
+        const refunds = saved[0].adjustments.filter(adjustment => adjustment.kind === "refund" && adjustment.status === "succeeded");
+        assert.equal(refunds.reduce((sum, refund) => sum + refund.amount_minor, 0), Number(expectedRefund));
+      }
+      const expectedProduct = process.env.STRIPE_JOURNAL_EXPECTED_PRODUCT;
+      if (expectedProduct) assert.equal(saved[0].product_key, expectedProduct);
     }
 
     if (fixture) {

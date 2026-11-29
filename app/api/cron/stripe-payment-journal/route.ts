@@ -47,7 +47,9 @@ export async function GET(request: Request) {
 
   try {
     const stripe = new Stripe(key, { timeout: 6000, maxNetworkRetries: 1 });
-    const stats = await reconcileStripePaymentJournal(stripe, { from, until, live, repair, deadline: started + 230_000 });
+    const stats = await reconcileStripePaymentJournal(stripe, {
+      from, until, live, repair, readOnlyRole: mode === "audit", deadline: started + 230_000,
+    });
     const incomplete = stats.failed > 0 || stats.truncated;
     const diagnostic = { event: "stripe_payment_journal_reconciled", live, repair, from, until, ...stats };
     if (incomplete || stats.unmapped || stats.undated || (!repair && (stats.missing || stats.differences))) {
