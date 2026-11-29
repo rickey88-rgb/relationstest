@@ -17,6 +17,8 @@ module.exports = {
     return { loc: path };
   },
   additionalPaths: async () => [
+    // The homepage is rendered on demand for the weekly book.
+    { loc: '/' },
     { loc: '/audhd-bok' },
     { loc: '/autism-bok' },
     { loc: '/adhd-deluxe' },

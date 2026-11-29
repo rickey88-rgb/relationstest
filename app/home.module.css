@@ -66,11 +66,100 @@
 .booksShortcutText small { color: var(--rv-muted); font-size: .72rem; line-height: 1.35; }
 .booksShortcutArrow { color: var(--rv-rose); font: 400 1.1rem/1 Georgia, serif; text-align: center; }
 
-.heroArt { align-items: center; background: #EEF2F6; border: 1px solid #CED8E3; border-radius: 140px 140px 28px 28px; display: flex; flex-direction: column; justify-content: center; min-height: 490px; padding: 38px 22px 28px; text-align: center; }
-.heroArt svg { max-width: 370px; width: 100%; }
-.heroArt p { font: 2.1rem/1.15 Georgia, serif; letter-spacing: -.03em; margin: 0 0 24px; }
-.heroArt em { color: #9B713C; }
-.artLabel { color: var(--rv-muted); font-size: .6rem; letter-spacing: .14em; text-transform: uppercase; }
+.weeklyBook {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 20px;
+  min-width: 0;
+  min-height: 490px;
+  padding: 24px;
+  border: 1px solid var(--rv-border);
+  border-radius: 26px;
+  background: linear-gradient(145deg, #fffdfa, #f3eadb);
+  box-shadow: 0 12px 30px #17263d0d;
+}
+.weeklyBookHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.weeklyBookHeading { padding-bottom: 8px; border-bottom: 1px solid #dfd1bb; }
+.weeklyBookHeading h2 { font-size: clamp(1.55rem, 2.2vw, 1.95rem); letter-spacing: -.035em; }
+.weeklyBookAll {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--rv-rose);
+  font-size: .875rem;
+  font-weight: 600;
+  text-underline-offset: 4px;
+  text-decoration: underline;
+  text-decoration-color: #a6804d;
+}
+.weeklyBookAll:hover { color: var(--rv-rose-hover); text-decoration-color: currentColor; }
+.weeklyBookBody {
+  display: grid;
+  grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr);
+  gap: 18px;
+  align-items: center;
+  min-width: 0;
+}
+.weeklyBookStage {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 16px 12px;
+  border-radius: 95px 95px 12px 12px;
+  border: 1px solid #b7bcc1;
+  background: radial-gradient(ellipse at 50% 33%, #e7edf2, #c9d6e0 75%, #bdccd8);
+}
+.weeklyBookCover {
+  width: 100%;
+  height: auto;
+  max-height: 258px;
+  object-fit: contain;
+  filter: drop-shadow(0 9px 13px #17263d50);
+}
+.weeklyBookDetails { min-width: 0; padding-block: 3px; }
+.weeklyBookAuthor {
+  margin-bottom: 6px;
+  color: var(--rv-muted);
+  font-size: .76rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.weeklyBookDetails h3 { font-size: clamp(1.46rem, 2.12vw, 1.85rem); line-height: 1.06; overflow-wrap: anywhere; }
+.weeklyBookDescription { margin-top: 11px; color: var(--rv-muted); font-size: .94rem; line-height: 1.48; }
+.weeklyBookReasons { display: grid; gap: 6px; list-style: none; margin-top: 12px; padding: 0; color: var(--rv-text); font-size: .875rem; line-height: 1.35; }
+.weeklyBookReasons li { position: relative; padding-inline-start: 12px; }
+.weeklyBookReasons li::before { content: ""; position: absolute; left: 0; top: .52em; width: 5px; aspect-ratio: 1; border-radius: 50%; background: #a87b44; }
+.weeklyBookReasons li:first-child { font-weight: 700; }
+
+.weeklyBookPurchase { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid #dfd1bb; }
+.weeklyBookPrice { color: var(--rv-text); font: 400 1.68rem/1.05 var(--rv-serif); letter-spacing: -.035em; }
+.weeklyBookDelivery { margin-top: 4px; font-size: .78rem; color: var(--rv-muted); }
+.weeklyBookCta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 9px 16px;
+  border: 1px solid var(--rv-rose);
+  border-radius: 10px;
+  background: var(--rv-rose);
+  color: #fff;
+  text-align: center;
+  text-decoration: none;
+  font-size: .93rem;
+  font-weight: 700;
+}
+.weeklyBookCta:hover { background: var(--rv-rose-hover); border-color: var(--rv-rose-hover); }
+
 
 .section { padding-block: 52px; }
 .sectionIntro { color: var(--rv-muted); line-height: 1.75; margin-top: 16px; max-width: 720px; }
@@ -135,7 +224,15 @@
 
 @media (max-width: 1000px) {
   .heroGrid { gap: 36px; grid-template-columns: minmax(0, 1.1fr) minmax(290px, .9fr); }
-  .heroArt { min-height: 440px; }
+  .weeklyBook { min-height: 440px; gap: 13px; padding: 17px; }
+  .weeklyBookHeading { padding-bottom: 4px; }
+  .weeklyBookBody { grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); gap: 12px; }
+  .weeklyBookStage { align-self: center; min-height: 150px; padding: 12px 7px; border-radius: 60px 60px 10px 10px; }
+  .weeklyBookDetails h3 { font-size: 1.38rem; }
+  .weeklyBookDescription { font-size: .875rem; margin-top: 7px; }
+  .weeklyBookReasons { margin-top: 9px; gap: 5px; font-size: .83rem; }
+  .weeklyBookPurchase { padding-top: 10px; }
+  .weeklyBookCta { padding-inline: 12px; }
   .bookGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bookCard:last-child { grid-column: 1 / -1; max-width: calc(50% - 10px); }
 }
@@ -147,7 +244,7 @@
   .hero, .section { width: calc(100% - 40px); }
   .hero { padding-block: 36px 30px; }
   .heroGrid { display: block; }
-  .heroArt { display: none; }
+  .weeklyBook { display: none; }
   .home h1 { font-size: clamp(2.3rem, 11vw, 3rem); line-height: 1.06; }
   .heroIntro { font-size: 1rem; line-height: 1.68; margin-top: 18px; }
   .quickStart { margin-top: 23px; }

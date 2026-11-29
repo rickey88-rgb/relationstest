@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
 import NewsletterSignup from "./_components/NewsletterSignup";
 import styles from "./home.module.css";
 import adhdGuides from "../content/adhd-guides.json";
@@ -12,6 +13,8 @@ import { HomeTools } from "./verktyg/_components/ToolCards";
 import { OVERTHINKING_BOOK as overthinkingBook } from "./_lib/overthinkingBook";
 import { bookCheckoutEnabled, liteAutismEdition } from "./_lib/overthinkingBook.server";
 import { LITE_AUTISM_BOOK } from "./_lib/liteAutismBook";
+import WeeklyBook from "./_components/WeeklyBook";
+import { weeklyBook } from "./_lib/weeklyBook.server";
 
 const pageUrl = "https://www.relationsvarning.se/";
 const title = "Relationsvarning – ADHD, autism, AuDHD och relationer";
@@ -127,7 +130,9 @@ const homeGuides: HomeGuide[] = [
   { href: "/adhd-och-relationer", label: "ADHD och relationer", group: "NPF och neurodiversitet" },
 ];
 
-export default function Landing() {
+export default async function Landing() {
+  await connection();
+  const featured = weeklyBook(new Date());
   return (
     <main className={styles.home}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
@@ -165,22 +170,7 @@ export default function Landing() {
             </Link>
           </div>
 
-          <div className={styles.heroArt} aria-hidden="true">
-            <span className={styles.artLabel}>Relationsvarning / Självreflektion</span>
-            <svg viewBox="0 0 400 330" fill="none" focusable="false">
-              <ellipse cx="200" cy="290" rx="145" ry="12" fill="#17263D" opacity=".05" />
-              <path d="M52 278c0-50 25-75 66-85v-24c-19-10-29-28-29-53 0-31 19-54 46-54 26 0 43 20 43 47l13 22-16 7v21c0 15-13 23-28 23v15c34 12 55 39 55 81Z" fill="#DCE6EF" />
-              <path d="M348 278c0-44-24-65-62-77v-25c18-10 28-28 28-52 0-30-18-52-44-52-25 0-42 19-42 46l-13 21 16 7v20c0 15 12 23 27 23v15c-32 12-52 35-52 74Z" fill="#F0E4D1" />
-              <path d="M145 85c18 5 26 17 26 34l12 16-15 6v17c0 12-11 17-24 17m112-80c-16 5-22 18-22 31l-12 16 15 6v16c0 11 10 17 23 17" stroke="#526075" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M155 124h6m80 8h6" stroke="#17263D" strokeWidth="2" strokeLinecap="round" />
-              <circle cx="200" cy="231" r="43" fill="#FFFDFB" fillOpacity=".85" stroke="#B8B9AA" />
-              <path d="m200 250-19-19c-13-13 4-28 19-13 15-15 32 0 19 13Z" stroke="#C69B60" strokeWidth="2" strokeLinejoin="round" />
-              <path d="M108 244c22 20 40 18 59 5m126 0c-20 16-41 14-59 0" stroke="#526075" strokeWidth="1.8" strokeLinecap="round" />
-              <path d="M200 63v12m-6-6h12" stroke="#C69B60" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
-            <p>Ett stöd för att se<br /><em>mönster tydligare.</em></p>
-            <span className={styles.artLabel}>Beteenden. Upplevelser. Förståelse.</span>
-          </div>
+          {featured && <WeeklyBook book={featured} />}
         </div>
       </section>
 

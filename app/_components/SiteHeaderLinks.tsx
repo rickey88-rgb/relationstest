@@ -8,7 +8,7 @@ import styles from "./SiteHeader.module.css";
 export default function SiteHeaderLinks({ bookPaths }: { bookPaths: readonly string[] }) {
   const pathname = usePathname();
   const links = [
-    { href: "/verktyg", label: "Gratis verktyg", color: styles.toolsNavLink, related: [] },
+    { href: "/verktyg", label: "Gratis NPF verktyg", color: styles.toolsNavLink, related: [] },
     { href: "/bocker", label: "Böcker", color: styles.booksNavLink, related: bookPaths },
   ];
 
