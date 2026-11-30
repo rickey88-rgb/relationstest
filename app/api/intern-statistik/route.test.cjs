@@ -87,6 +87,9 @@ test("first-party collection respects explicit consent and releases only private
     assert.equal((await POST(outsideBrowser(valid, { "x-rv-statistics-consent": "" }))).status, 403);
     assert.equal((await POST(outsideBrowser(valid, { origin: "https://other.test" }))).status, 403);
     assert.equal((await POST(outsideBrowser(valid, { origin: "null", "sec-fetch-site": "cross-site" }))).status, 403);
+    for (const header of ["authorization", "cookie", "referer"]) {
+      assert.equal((await POST(outsideBrowser(valid, { [header]: "synthetic-private-data" }))).status, 403);
+    }
     assert.equal((await POST(outsideBrowser({ ...valid, product: "inferred-health" }))).status, 400);
     assert.equal((await POST(outsideBrowser({ ...valid, market: "x".repeat(200) }))).status, 400);
     assert.equal((await POST(outsideBrowser({ ...valid, event: "purchase" }))).status, 400);

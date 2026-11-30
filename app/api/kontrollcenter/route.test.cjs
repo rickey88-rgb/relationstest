@@ -25,6 +25,8 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     await db.exec("create role anon; create role authenticated;");
     await db.exec(migration("202611300001_stripe_verified_payment_journal.sql"));
     await db.exec(migration("202611300003_controlcenter_sales_views.sql"));
+    await db.exec(migration("202611300004_controlcenter_first_party_counts.sql"));
+    process.env.NEXT_PUBLIC_RV_FIRST_PARTY_ANALYTICS = "1";
     const load = loadModule({
       postgres: { default: () => sql },
       "../_lib/authSession.server": { authenticatedUser: async () => cookieUser },
@@ -66,6 +68,8 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
       ('pi_4','cs_4','ch_4',array['price_test'],'unmapped',900,'sek',false,'2026-03-29 22:00Z','2026-03-29 23:00Z','stripe_event','2026-03-30 00:00Z','[]')`,
     [previous.priceId, current.priceId, JSON.stringify([{ id: "re_test", kind: "refund", status: "succeeded", amount_minor: 1200, currency: "sek", created_at: "2026-03-30T00:00:00Z" }])]);
     assert.equal(insert.affectedRows, 4);
+    await db.exec(`insert into rv_first_party.daily_counts values
+      ('2026-03-30', 'public_view', 'sv', 14), ('2026-03-30', 'test_start', 'sv', 9)`);
     await db.exec("set role rv_controlcenter_reader");
     await assert.rejects(db.query("select * from public.stripe_verified_payments"), { code: "42501" });
     const writable = await db.query("select has_table_privilege(current_user, 'rv_controlcenter.sales_daily', 'UPDATE') as allowed");
@@ -83,6 +87,10 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     assert.equal(body.adjustments[0].amount, 1200);
     assert.equal(body.prices[0].firstObserved, "2026-03-30");
     assert(!JSON.stringify(body).includes("pi_2"));
+    assert.deepEqual(body.engagement, []);
+    const fullReport = await (await GET(request("period=all", token))).json();
+    assert.deepEqual(fullReport.engagement, [{ week: "2026-03-30", market: "sv", event: "public_view", count: 14 }]);
+    assert.deepEqual(fullReport.sales.map(row => row.gross).sort((a, b) => a - b), [1199, 3900, 7900]);
     assert.equal((await GET(request("period=custom&from=2026-02-30&to=2026-03-30", token))).status, 400);
 
     const { selectPeriods, stockholmDay, totals } = load(fromApp("kontrollcenter/report.ts"));

@@ -46,6 +46,7 @@ export async function POST(request: Request) {
   const origin = request.headers.get("origin");
   if (request.headers.get("sec-fetch-site") !== "same-origin"
     || (origin && origin !== "null" && origin !== new URL(request.url).origin)
+    || request.headers.has("authorization") || request.headers.has("cookie") || request.headers.has("referer")
     || request.headers.get("x-rv-statistics-consent") !== firstPartyConsentVersion) return response(403);
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return response(400);
   let body: unknown;
