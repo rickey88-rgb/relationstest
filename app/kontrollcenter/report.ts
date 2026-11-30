@@ -13,12 +13,14 @@ export type PriceChange = { product: string; currency: string; previous: number;
 export type EngagementWeek = { week: string; market: "sv" | "no"; event: string; count: number };
 export type TrafficWeek = { week: string; landing: LandingGroup; channel: TrafficChannel; visits: number };
 export type FunnelWeek = { week: string; market: "sv" | "no"; started: number; completed: number | null; checkout: number | null };
+export type AdsDay = { day: string; currency: string; spend: number; impressions: number; clicks: number; importedAt: string; partial: boolean };
 export type Report = {
   period: Period; comparison: Period; firstDay: string | null; today: string; observedAt: string | null;
   sales: SalesDay[]; adjustments: AdjustmentDay[]; products: Record<string, Product>; prices: PriceChange[];
   engagement?: EngagementWeek[] | null;
   traffic?: TrafficWeek[] | null;
   funnel?: FunnelWeek[] | null;
+  norwayAds?: AdsDay[] | null;
 };
 
 const dayMs = 86_400_000;

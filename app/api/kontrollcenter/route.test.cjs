@@ -27,6 +27,7 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     await db.exec(migration("202611300003_controlcenter_sales_views.sql"));
     await db.exec(migration("202611300004_controlcenter_first_party_counts.sql"));
     await db.exec(migration("202611300005_controlcenter_traffic_and_funnel.sql"));
+    await db.exec(migration("202611300006_controlcenter_norway_ads_cost.sql"));
     process.env.NEXT_PUBLIC_RV_FIRST_PARTY_ANALYTICS = "1";
     const load = loadModule({
       postgres: { default: () => sql },
@@ -72,7 +73,8 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     await db.exec(`insert into rv_first_party.daily_counts values
       ('2026-03-30', 'public_view', 'sv', 14), ('2026-03-30', 'test_start', 'sv', 20);
       insert into rv_first_party.traffic_daily values ('2026-03-30','home_sv','organic_search',15);
-      insert into rv_first_party.test_funnel_daily values ('2026-03-30','sv',40,25,11)`);
+      insert into rv_first_party.test_funnel_daily values ('2026-03-30','sv',40,25,11);
+      insert into rv_first_party.norway_ads_daily values ('2026-03-30','SEK',1234,100,6,'2026-03-31 13:15Z',false)`);
     await db.exec("set role rv_controlcenter_reader");
     await assert.rejects(db.query("select * from public.stripe_verified_payments"), { code: "42501" });
     const writable = await db.query("select has_table_privilege(current_user, 'rv_controlcenter.sales_daily', 'UPDATE') as allowed");
@@ -95,6 +97,8 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     assert.deepEqual(fullReport.engagement, [{ week: "2026-03-30", market: "sv", event: "public_view", count: 14 }]);
     assert.deepEqual(fullReport.traffic, [{ week: "2026-03-30", landing: "home_sv", channel: "organic_search", visits: 15 }]);
     assert.deepEqual(fullReport.funnel, [{ week: "2026-03-30", market: "sv", started: 40, completed: 25, checkout: 11 }]);
+    assert.deepEqual(fullReport.norwayAds, [{ day: "2026-03-30", currency: "SEK", spend: 1234, impressions: 100, clicks: 6,
+      importedAt: "2026-03-31T13:15:00Z", partial: false }]);
     assert.deepEqual(fullReport.sales.map(row => row.gross).sort((a, b) => a - b), [1199, 3900, 7900]);
     assert.equal((await GET(request("period=custom&from=2026-02-30&to=2026-03-30", token))).status, 400);
 

@@ -4,7 +4,7 @@ import { npfPrices } from "../_content/npfPricing";
 import { BOOK_CATALOG } from "../_lib/bookCatalog";
 import { NORWEGIAN_BOOK } from "../_lib/norwegianBook";
 import { firstPartyEnabled } from "../_analytics/firstParty";
-import { selectPeriods, stockholmDay, type AdjustmentDay, type EngagementWeek, type FunnelWeek, type Product, type Report, type SalesDay, type TrafficWeek } from "./report";
+import { selectPeriods, stockholmDay, type AdjustmentDay, type AdsDay, type EngagementWeek, type FunnelWeek, type Product, type Report, type SalesDay, type TrafficWeek } from "./report";
 
 let sql: ReturnType<typeof postgres> | undefined;
 const productNames: Record<string, Product> = {
@@ -34,7 +34,7 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
   `;
   const { period, comparison } = selectPeriods(params, today, bounds.first_day);
   const verifiedPrices = Object.values(npfPrices).flatMap(item => [item.previous.priceId, item.current.priceId]);
-  const [sales, adjustments, evidence, engagement, traffic, funnel] = await Promise.all([
+  const [sales, adjustments, evidence, engagement, traffic, funnel, norwayAds] = await Promise.all([
     db<SalesDay[]>`
       select day::text, product_key as product, upper(currency) as currency,
              orders::float8 as orders, gross_minor::float8 as gross
@@ -75,6 +75,13 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
       where week_start >= ${period.from}::date and week_start + 6 <= ${period.to}::date
       order by week_start desc, market
     `.catch(() => null) : undefined,
+    firstPartyEnabled ? db<AdsDay[]>`
+      select day::text, currency, spend_minor::float8 as spend, impressions::float8 as impressions,
+             clicks::float8 as clicks, to_char(imported_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "importedAt", partial
+      from rv_first_party.norway_ads_report
+      where day between ${period.from}::date and ${period.to}::date
+      order by day desc
+    `.catch(() => null) : undefined,
   ]);
   const observedPrices = new Map(evidence.map(row => [row.price_id, row.first_day]));
   const prices = Object.entries(npfPrices).flatMap(([key, data]) => {
@@ -84,5 +91,5 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
       : [];
   });
   return { today, period, comparison, firstDay: bounds.first_day, observedAt: bounds.observed_at?.toISOString() ?? null,
-    products: productNames, sales, adjustments, prices, engagement, traffic, funnel };
+    products: productNames, sales, adjustments, prices, engagement, traffic, funnel, norwayAds };
 }

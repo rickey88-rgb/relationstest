@@ -75,6 +75,31 @@ const stepNames: Record<string, string> = {
 const landingNames = { home_sv: "Svenska startsidan", home_no: "Norska startsidan", book_index: "Boköversikten", unknown: "Okänd" };
 const channelNames = { paid_search: "Betald sök (taggad)", organic_search: "Organisk sök", social: "Sociala medier", email: "Mejl", referral: "Hänvisning", unknown: "Okänd" };
 const rateFormat = new Intl.NumberFormat("sv-SE", { style: "percent", maximumFractionDigits: 1 });
+const norwayProducts = new Set(["audhd_test_no", "hjernen_i_kryssild"]);
+
+function NorwayCampaign({ report }: { report: Report }) {
+  const ads = report.norwayAds;
+  const datesCovered = new Set(ads?.map(row => row.day));
+  const marketSales = report.sales.filter(row => datesCovered.has(row.day) && norwayProducts.has(row.product));
+  const marketAdjustments = report.adjustments.filter(row => datesCovered.has(row.day) && norwayProducts.has(row.product));
+  const currencies = Array.from(new Set(["NOK", ...marketSales.map(row => row.currency), ...marketAdjustments.map(row => row.currency)])).sort();
+  const latestImport = ads?.map(row => row.importedAt).sort().at(-1);
+  return <section className={styles.panel} aria-labelledby="norway-ads-heading">
+    <div className={styles.sectionHeading}><div><h2 id="norway-ads-heading">Norgekampanjen</h2><p>Google Ads-kostnader och verifierad försäljning för samma dagar</p></div></div>
+    {ads?.length ? <>
+      {latestImport && <p className={styles.note}>Senaste kostnadsimport {dateFormat.format(new Date(latestImport))}.</p>}
+      <div className={styles.scrollTable}><table><thead><tr><th>Dag</th><th>Exponeringar</th><th>Klick</th><th>Annonskostnad</th><th>Rapportstatus</th></tr></thead>
+      <tbody>{ads.map(row => <tr key={row.day}><th scope="row">{row.day}</th><td>{numberFormat.format(row.impressions)}</td>
+        <td>{numberFormat.format(row.clicks)}</td><td>{money(row.spend, row.currency)}</td><td>{row.partial ? "Pågående vid import" : "Avslutad vid import"}</td></tr>)}</tbody></table></div>
+      <p className={styles.note}>Verifierad försäljning efter återbetalningar för de norska produkterna, alla trafikkällor</p>
+      <div className={styles.subtotals}>{currencies.map(code => {
+        const total = totals(marketSales, marketAdjustments, report.period, code);
+        return <span key={code}><strong>{money(total.gross - total.refunds, code)}</strong> · {numberFormat.format(total.orders)} betalda order</span>;
+      })}</div>
+    </> : <p className={styles.empty}>{ads === null ? "Kostnadsunderlaget är tillfälligt otillgängligt." : "Inga verifierade annonskostnader har importerats för perioden."}</p>}
+    <p className={styles.note}>Intäkt från annonser och ROAS är okända tills en tillåten, verifierad attribuering eller en tillförlitlig effektmätning finns. Annonskostnad och försäljning visas i sina respektive valutor.</p>
+  </section>;
+}
 
 export function ReportView({ report }: { report: Report }) {
   const currencies = Array.from(new Set([...report.sales, ...report.adjustments].map(row => row.currency))).sort();
@@ -153,6 +178,7 @@ export function ReportView({ report }: { report: Report }) {
       </tr>)}</tbody></table></div> : <p className={styles.empty}>{report.funnel === null ? "Testtratten är tillfälligt otillgänglig." : "Testtratten behöver fler starter under hela avslutade veckor i perioden."}</p>}
       <p className={styles.note}>Andelarna gäller slutförande och checkout inom två timmar från en uppmätt teststart. Uteblivna steg kan bero på avhopp, omladdning, återkallat samtycke eller blockerad mätning. Små grupper döljs. Verifierade köp visas i försäljningsöversikten.</p>
     </section>}
+    {report.norwayAds !== undefined && <NorwayCampaign report={report} />}
     <details className={styles.definitions}><summary>Mätdefinitioner och täckning</summary><ul>
       <li>Datumen gäller svensk tid. Samtliga belopp visas i debiteringens valuta.</li>
       <li>Order motsvarar en Stripe-verifierad betalning. Debiterat är faktiskt belopp efter rabatt. Genomsnittligt ordervärde är debiterat delat med antalet order.</li>
