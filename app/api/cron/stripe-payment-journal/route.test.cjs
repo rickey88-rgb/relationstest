@@ -86,6 +86,7 @@ async function main() {
       });
     }
     const query = "?from=" + ((sandboxSession?.created ?? now - 3600) - 60) + "&until=" + now;
+    const historyQuery = "?history=1&until=" + now;
     const call = async suffix => {
       const response = await GET(request(query + suffix));
       assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
@@ -99,6 +100,15 @@ async function main() {
       assert.deepEqual(audit.totalsMinor, { sek: 17800 });
       assert.equal(audit.paidInWindow, 2);
       assert.deepEqual(audit.paidInWindowTotalsMinor, audit.totalsMinor);
+      const history = await GET(request(historyQuery));
+      assert.equal(history.status, 200);
+      const report = await history.json();
+      assert.equal(report.importReady, true);
+      assert.equal(report.missing, 3);
+      assert.equal(report.applied, false);
+      assert.deepEqual(report.totalsMinor, { sek: 17800, usd: 699 });
+      assert.deepEqual(report.recoveredProducts, { "iq_test:usd": { orders: 1, grossMinor: 699 } });
+      assert.equal((await GET(request(historyQuery + "&repair=1"))).status, 403);
     }
     assert.deepEqual(await sql`select * from stripe_verified_payments`, []);
     assert.equal((await sql`select has_table_privilege(current_user, 'public.stripe_verified_payments', 'INSERT') as allowed`)[0].allowed, false);
@@ -163,6 +173,26 @@ async function main() {
       assert.equal(overflow.status, 503);
       assert.equal((await overflow.json()).truncated, true);
       assert.equal((await sql`select * from stripe_verified_payments`).length, 2);
+      fixture.overflow = false;
+
+      assert.equal((await GET(request("?history=1&repair=1"))).status, 400);
+      fixture.unknownHistoricalProduct = true;
+      const blocked = await GET(request(historyQuery + "&repair=1"));
+      assert.equal(blocked.status, 503);
+      assert.equal((await blocked.json()).applied, false);
+      assert.equal((await sql`select * from stripe_verified_payments`).length, 2);
+      fixture.unknownHistoricalProduct = false;
+      const imported = await GET(request(historyQuery + "&repair=1"));
+      assert.equal(imported.status, 200);
+      assert.equal((await imported.json()).applied, true);
+      const importedAgain = await GET(request(historyQuery + "&repair=1"));
+      assert.equal(importedAgain.status, 200);
+      assert.equal((await importedAgain.json()).missing, 0);
+      const [older] = await sql`select product_key, amount_minor, currency from stripe_verified_payments where currency='usd'`;
+      assert.equal(older.product_key, "iq_test");
+      assert.equal(Number(older.amount_minor), 699);
+      assert.equal(older.currency, "usd");
+      assert.equal((await sql`select * from stripe_verified_payments`).length, 3);
     }
     await assert.rejects(sql`update stripe_verified_payments set livemode = true`, /row-level security/);
     await assert.rejects(sql`delete from stripe_verified_payments`, /permission denied/);
@@ -194,6 +224,8 @@ function createFixture() {
   const rows = [
     { id: "cs_test_book", payment_intent: "pi_book", status: "complete", payment_status: "paid", amount_total: 9900 },
     { id: "cs_test_iq", payment_intent: "pi_iq", status: "complete", payment_status: "paid", amount_total: 7900, created: now - 7 * 86400 },
+    { id: "cs_test_iq_us", payment_intent: "pi_iq_us", status: "complete", payment_status: "paid", amount_total: 699,
+      currency: "usd", created: now - 46 * 86400 },
     { id: "cs_test_cancel", payment_intent: null, status: "expired", payment_status: "unpaid", amount_total: 3900 },
   ].map(row => ({ created: now - 360, currency: "sek", mode: "payment", livemode: false, ...row }));
   const events = [
@@ -201,38 +233,54 @@ function createFixture() {
     { id: "evt_dispute", created: now - 12, type: "charge.dispute.updated", data: { object: { charge: "ch_pi_iq" } } },
   ].map(event => ({ ...event, livemode: false }));
   const list = (data, has_more = false) => ({ object: "list", data, has_more });
-  const fixture = { refundStatus: "pending", mismatch: false, overflow: false };
+  const fixture = { refundStatus: "pending", mismatch: false, overflow: false, unknownHistoricalProduct: false };
+  const chargeFor = row => ({
+    id: "ch_" + row.payment_intent, payment_intent: row.payment_intent, paid: true, captured: true, status: "succeeded",
+    currency: row.currency, livemode: false, amount_captured: row.amount_total - (fixture.mismatch && row.payment_intent === "pi_iq" ? 1 : 0),
+    balance_transaction: { created: row.currency === "usd" ? row.created + 5 : now - 20 },
+  });
+  const linesFor = row => list([{ quantity: 1, description: row.currency === "usd" ? "Old IQ title" : "Test label",
+    price: {
+      id: row.id === "cs_test_book" ? "price_book" : row.currency === "usd" ? "price_iq_us" : "price_iq",
+      unit_amount: 14900,
+      product: row.currency === "usd" ? fixture.unknownHistoricalProduct ? "prod_unknown" : "prod_U2TzGyBzxbHgyI" : null,
+    },
+  }]);
+  const intentFor = row => ({
+    id: row.payment_intent, livemode: false, status: "succeeded", currency: row.currency, amount_received: row.amount_total,
+    latest_charge: chargeFor(row),
+  });
   fixture.server = http.createServer((req, res) => {
     const { pathname, searchParams } = new URL(req.url, "http://127.0.0.1");
     const id = pathname.split("/")[4] ?? pathname.split("/")[3];
     const intentId = searchParams.get("payment_intent");
     const currency = "sek";
+    const historic = searchParams.get("status") === "complete";
+    const inHistory = row => row.payment_status === "paid" && row.created < Number(searchParams.get("created[lt]"));
     let payload;
     if (req.method !== "GET" || req.headers.authorization !== "Bearer rk_test_local_fixture") payload = undefined;
     else if (pathname === "/v1/events") payload = list(events);
     else if (pathname === "/v1/checkout/sessions") {
-      const active = rows.filter(row => intentId ? row.payment_intent === intentId : row.created >= Number(searchParams.get("created[gte]")));
+      const active = rows.filter(row => intentId ? row.payment_intent === intentId :
+        historic ? inHistory(row) : row.created >= Number(searchParams.get("created[gte]")));
       const listStart = Number((searchParams.get("starting_after") ?? "_0").split("_").at(-1));
       payload = !intentId && fixture.overflow
         ? list(Array.from({ length: 100 }, (_, i) => ({ id: "cs_test_overflow_" + (listStart + i + 1) })), listStart < 200)
-        : list(active);
+        : list(historic ? active.map(row => ({ ...row, line_items: linesFor(row) })) : active);
     } else if (pathname.endsWith("/line_items")) {
-      payload = list([{ quantity: 1, price: { id: id === "cs_test_book" ? "price_book" : "price_iq", unit_amount: 14900 } }]);
+      payload = linesFor(rows.find(row => row.id === id));
     } else if (pathname.startsWith("/v1/checkout/sessions/")) payload = rows.find(row => row.id === id);
+    else if (pathname === "/v1/charges") payload = list(rows.filter(inHistory).map(chargeFor));
+    else if (pathname === "/v1/payment_intents") payload = list(rows.filter(inHistory).map(intentFor));
     else if (pathname.startsWith("/v1/charges/")) payload = { payment_intent: "pi_iq" };
     else if (pathname.startsWith("/v1/payment_intents/") && searchParams.get("expand[0]") === "latest_charge.balance_transaction") {
-      const amount = rows.find(row => row.payment_intent === id).amount_total;
-      payload = {
-        id, livemode: false, status: "succeeded", currency, amount_received: amount,
-        latest_charge: { id: "ch_" + id, payment_intent: id, paid: true, captured: true, currency, livemode: false,
-          amount_captured: amount - (fixture.mismatch && id === "pi_iq" ? 1 : 0), balance_transaction: { created: now - 20 } },
-      };
-    } else if (pathname === "/v1/refunds") payload = list(intentId === "pi_book" ? [
-      { id: "re_book", amount: 1900, currency, payment_intent: intentId, status: "succeeded", created: now - 13 },
-      { id: "re_pending", amount: 300, currency, payment_intent: intentId, status: fixture.refundStatus, created: now - 10 },
+      payload = intentFor(rows.find(row => row.payment_intent === id));
+    } else if (pathname === "/v1/refunds") payload = list(!intentId || intentId === "pi_book" ? [
+      { id: "re_book", amount: 1900, currency, payment_intent: "pi_book", status: "succeeded", created: now - 13 },
+      { id: "re_pending", amount: 300, currency, payment_intent: "pi_book", status: fixture.refundStatus, created: now - 10 },
     ] : []);
-    else if (pathname === "/v1/disputes") payload = list(intentId === "pi_iq" ? [
-      { id: "dp_iq", amount: 7900, currency, payment_intent: intentId, livemode: false, status: "under_review", created: now - 12 },
+    else if (pathname === "/v1/disputes") payload = list(!intentId || intentId === "pi_iq" ? [
+      { id: "dp_iq", amount: 7900, currency, payment_intent: "pi_iq", livemode: false, status: "under_review", created: now - 12 },
     ] : []);
     res.writeHead(payload ? 200 : 400, { "Content-Type": "application/json" });
     res.end(JSON.stringify(payload ?? { error: { type: "invalid_request_error", message: "Unexpected fixture endpoint" } }));

@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import Stripe from "stripe";
-import { reconcileStripePaymentJournal } from "../../../_lib/stripePaymentJournal.server";
+import { reconcileStripePaymentHistory, reconcileStripePaymentJournal } from "../../../_lib/stripePaymentJournal.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,10 +31,14 @@ export async function GET(request: Request) {
   const started = Date.now();
   const now = Math.floor(started / 1000);
   const query = new URL(request.url).searchParams;
+  const history = query.get("history") === "1";
+  if ((query.has("history") && !history) || (history && query.has("from"))) {
+    return reply({ error: "Historical imports accept history=1 and a fixed until cutoff" }, 400);
+  }
   const until = query.has("until") ? Number(query.get("until")) : now;
-  const from = query.has("from") ? Number(query.get("from")) : until - 3 * DAY;
+  const from = history ? 0 : query.has("from") ? Number(query.get("from")) : until - 3 * DAY;
   if (!Number.isSafeInteger(from) || !Number.isSafeInteger(until) || until > now || from >= until ||
-      until - from > 7 * DAY || from < now - 29 * DAY) {
+      (!history && (until - from > 7 * DAY || from < now - 29 * DAY))) {
     return reply({ error: "Use a UTC interval up to seven days within the most recent 29 days" }, 400);
   }
   const requestedRepair = query.get("repair");
@@ -42,15 +46,23 @@ export async function GET(request: Request) {
     return reply({ error: "Invalid repair parameter" }, 400);
   }
   if (requestedRepair === "1" && mode !== "repair") return reply({ error: "Journal repair is disabled" }, 403);
+  if (history && requestedRepair === "1" && !query.has("until")) {
+    return reply({ error: "Historical repair requires an explicit until cutoff" }, 400);
+  }
   const repair = mode === "repair" &&
-    (requestedRepair === "1" || (requestedRepair === null && !query.has("from") && !query.has("until")));
+    (requestedRepair === "1" || (!history && requestedRepair === null && !query.has("from") && !query.has("until")));
 
   try {
     const stripe = new Stripe(key, { timeout: 6000, maxNetworkRetries: 1 });
-    const stats = await reconcileStripePaymentJournal(stripe, {
-      from, until, live, repair, readOnlyRole: mode === "audit", deadline: started + 230_000,
-    });
-    const incomplete = stats.failed > 0 || stats.truncated;
+    const options = { until, live, repair, readOnlyRole: mode === "audit", deadline: started + 230_000 };
+    if (history) {
+      const stats = await reconcileStripePaymentHistory(stripe, options);
+      console.info(JSON.stringify({ event: "stripe_payment_journal_history", live, repair, until, ...stats }));
+      return reply({ mode, history, repair, until, ...stats },
+        stats.failed || stats.truncated || (repair && !stats.applied) ? 503 : 200);
+    }
+    const stats = await reconcileStripePaymentJournal(stripe, { ...options, from });
+    const incomplete = stats.failed > 0 || stats.truncated || (repair && stats.unmapped > 0);
     const diagnostic = { event: "stripe_payment_journal_reconciled", live, repair, from, until, ...stats };
     if (incomplete || stats.unmapped || stats.undated || (!repair && (stats.missing || stats.differences))) {
       console.warn(JSON.stringify(diagnostic));
@@ -59,7 +71,7 @@ export async function GET(request: Request) {
     }
     return reply({ mode, repair, from, until, ...stats }, incomplete ? 503 : 200);
   } catch {
-    console.error(JSON.stringify({ event: "stripe_payment_journal_failed", live, repair, from, until }));
+    console.error(JSON.stringify({ event: "stripe_payment_journal_failed", live, history, repair, from, until }));
     return reply({ error: "Stripe journal reconciliation failed" }, 503);
   }
 }

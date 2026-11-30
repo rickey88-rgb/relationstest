@@ -33,7 +33,7 @@ De tre befintliga regressionstesterna passerar lokalt. Mina sidor-testet använd
 1. **Lokal grind före publicering.** Kör Stripe-provet och de befintliga köptesterna. Verifiera kundflödena med jämförbara tester där lokal testdata redan saknas eller ett baslinjetest har gamla antaganden. Redovisa öppna avvikelser inför beslutet.
 2. **Första fasen i befintliga Vercel och Supabase.** Efter godkännande, lägg till tabellen med den avgränsade migreringen. Skapa en separat Supabase-roll med enbart läsrätt till journalen och sätt läget till `audit`. Koden kräver att RLS gäller för rollen och att rollen saknar skrivrättigheter på journalen. Bekräfta TLS, databasen, rollens behörigheter och Stripe-nyckelns läsrättigheter i den faktiska körmiljön. Befintliga Vercel Cron-anrop använder `CRON_SECRET`. Verifiera att det nya jobbet utlöses som planerat och att de tre befintliga jobben finns kvar. [Vercel Cron Jobs](https://vercel.com/docs/cron-jobs).
 3. **Kontrollera täckningen i läsläge.** Jämför ett identiskt intervall och samma valutor mot lyckade Stripe Checkout-debiteringar. Det ska omfatta minst ett självtest och ett bokköp. Matcha `paidInWindow` och `paidInWindowTotalsMinor` och granska okända produkter, betalningar utan tidsstämpel och betalningar utanför Checkout. En komplett körning ska ha `failed=0` och `truncated=false`. Bekräfta att loggar och larm fångar fel, ofullständiga körningar och uteblivna körningar. I en tom journal är saknade rader förväntade i detta läge.
-4. **Aktivera skrivning efter separat godkännande.** Ge rollen `INSERT` och `UPDATE` på journalen och ändra läget till `repair`. Kör ett avgränsat intervall två gånger. Nästa läsning av samma intervall ska ge `missing=0` och `differences=0` med oförändrat antal orderrader och samma kanoniska totalsummor. Kontrollera att rapportupplåsning och bokleverans fungerar via de befintliga flödena.
+4. **Aktivera skrivning efter separat godkännande.** Följ stegen för historisk import nedan.
 
 | Servervariabel | Värde i produktionsprojektet |
 |---|---|
@@ -46,29 +46,37 @@ De tre befintliga regressionstesterna passerar lokalt. Mina sidor-testet använd
 
 Inga testvärden för juridiksidan behövs i Vercel. Vid lokalt bygge sätts eventuella syntetiska juridikvärden endast i processmiljön. [Supabase-anslutningar](https://supabase.com/docs/guides/database/connecting-to-postgres) · [Supabase TLS](https://supabase.com/docs/guides/platform/ssl-enforcement).
 
-Exempel för en administratör i befintligt Supabase-projekt efter godkänd migrering. Sätt lösenordet separat via en säker administratörsanslutning och kontrollera att rollen saknar rättigheter till kundflödets tabeller.
+## Historisk import efter uttryckligt godkännande
+
+Stripe Product-ID används för historiska produktnamn, alternativa priser och kundvalda priser. Samma produkt kan förekomma i flera valutor. Journalen sparar det debiterade beloppet efter rabatter i valutans minsta enhet. Lyckade återbetalningar och tvister redovisas separat.
+
+1. Kör `GET /api/cron/stripe-payment-journal?history=1&until=1796041246` med `Authorization: Bearer` och befintligt `CRON_SECRET`. Bryttiden för jämförelseunderlaget är 30 november 2026 kl. 13.20.46 svensk tid. `until` avgränsar när Stripe skapade objekten. Körningen läser deras nuvarande status och justeringar. Inför importen kan en ny bryttid användas efter ett fullständigt läsprov för det intervallet. Kontrollera totalsummor per produkt och valuta, `importReady=true`, `failed=0`, `unmapped=0`, `undated=0`, `outsideCheckout=0` och `truncated=false`. Kontrollera även att det dagliga fönstret överlappar importens bryttid.
+2. Efter godkännande, ge produktionsrollen `rv_stripe_journal_audit` RLS-styrd rätt att infoga och uppdatera liveposter i journalen. Kör följande i produktionsprojektets SQL-editor. Den befintliga läspolicyn används fortsatt. Kundtabeller, befintliga orderregister och leveransflöden ingår aldrig i importen.
 
 ```sql
-create role rv_stripe_journal with login;
-grant usage on schema public to rv_stripe_journal;
-grant select on public.stripe_verified_payments to rv_stripe_journal;
-create policy stripe_journal_live on public.stripe_verified_payments
-  to rv_stripe_journal using (livemode) with check (livemode);
+begin;
+create policy stripe_journal_live_insert on public.stripe_verified_payments
+  for insert to rv_stripe_journal_audit with check (livemode);
+create policy stripe_journal_live_update on public.stripe_verified_payments
+  for update to rv_stripe_journal_audit using (livemode) with check (livemode);
+grant insert, update on public.stripe_verified_payments to rv_stripe_journal_audit;
+commit;
 ```
 
-När skrivläget har godkänts tillkommer följande behörigheter.
+3. Sätt `STRIPE_PAYMENT_JOURNAL_MODE=repair` i Vercels produktionsmiljö och driftsätt. Verifiera roll, RLS och journalens körresultat. Under den korta övergången stoppar läslägets behörighetskontroll eventuella körningar som ännu använder den gamla driftsättningen.
+4. Anropa samma verifierade historikintervall med `&repair=1`. Historiken verifieras på nytt före en enda atomisk skrivning. En omkörning matchar samma Stripe PaymentIntent, Checkout och debitering och bevarar nyare observationer. Kontrollera `applied=true` och kör sedan samma intervall i läsläge. Resultatet ska ge `missing=0`, `differences=0`, oförändrade totalsummor och en journalrad per betalning. Kör kontrollen igen efter nästa dagliga avstämning. Historikläget har en gräns på 2 500 objekt per Stripe-resurs och stoppar importen om underlaget blir ofullständigt.
+
+Vid ett omedelbart skrivstopp, återkalla skrivbehörigheten, ta bort skrivpolicyerna och driftsätt med `STRIPE_PAYMENT_JOURNAL_MODE=audit`.
 
 ```sql
-grant insert, update on public.stripe_verified_payments to rv_stripe_journal;
+begin;
+revoke insert, update on public.stripe_verified_payments from rv_stripe_journal_audit;
+drop policy if exists stripe_journal_live_insert on public.stripe_verified_payments;
+drop policy if exists stripe_journal_live_update on public.stripe_verified_payments;
+commit;
 ```
 
-Vid ett omedelbart skrivstopp återkallas samma behörigheter.
-
-```sql
-revoke insert, update on public.stripe_verified_payments from rv_stripe_journal;
-```
-
-Autentiserade anrop till `/api/cron/stripe-payment-journal` kan avgränsas med `from` och `until` som UTC-tidsstämplar i sekunder, från inklusive och till exklusive. Ett manuellt fönster jämförs i läsläge som standard. `repair=1` kräver att servern redan står i `repair`. `repair=0` väljer läsläge även när skrivning är tillåten. Använd kortare fönster om avstämningen når gränsen. Uppföljning av historik utanför 29 dagar kräver separat avstämning eftersom Stripe Events API exponeras upp till 30 dagar tillbaka. [Stripe Events API](https://docs.stripe.com/api/events/list).
+Autentiserade dagliga avstämningar kan avgränsas med `from` och `until` som UTC-tidsstämplar i sekunder, från inklusive och till exklusive. Ett manuellt fönster jämförs i läsläge som standard. `repair=1` kräver att servern redan står i `repair`. `repair=0` väljer läsläge även när skrivning är tillåten. Använd kortare fönster om avstämningen når gränsen. Historikläget läser Stripe-objekten direkt och fungerar även före Stripe Events API:s 30-dagarsgräns. [Stripe Events API](https://docs.stripe.com/api/events/list).
 
 ## Underlag för en senare intern dashboard
 

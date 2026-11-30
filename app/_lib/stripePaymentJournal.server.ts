@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 import postgres from "postgres";
-import { identifyPaymentProduct } from "./paymentProductCatalog.server";
+import { journalProduct } from "./stripeJournalProducts.server";
 
 const completedEvents = ["checkout.session.completed", "checkout.session.async_payment_succeeded"];
 const adjustmentEvents = [
@@ -10,6 +10,7 @@ const adjustmentEvents = [
 ];
 const MAX_CHECKOUTS = 250;
 const MAX_EVENTS = 750;
+const HISTORY_LIMIT = 2500;
 let journalSql: ReturnType<typeof postgres> | undefined;
 
 function journalDatabase() {
@@ -34,7 +35,9 @@ type Order = {
   sessionId: string;
   chargeId: string;
   priceIds: string[];
+  productIds: (string | null)[];
   productKey: string;
+  priorProductKey: string;
   amount: number;
   currency: string;
   live: boolean;
@@ -53,28 +56,50 @@ async function readOrder(
   stripe: Stripe, session: Stripe.Checkout.Session, observedAt: Date, paidEvent: Date | undefined,
 ): Promise<Order> {
   const intentId = idOf(session.payment_intent);
+  if (!intentId) throw new Error("Paid Checkout has no PaymentIntent");
+  const [intent, lines] = await Promise.all([
+    stripe.paymentIntents.retrieve(intentId, { expand: ["latest_charge.balance_transaction"] }),
+    stripe.checkout.sessions.listLineItems(session.id, { limit: 100 }),
+  ]);
+  const [refunds, disputes] = await Promise.all([
+    stripe.refunds.list({ payment_intent: intentId, limit: 100 }).autoPagingToArray({ limit: 101 }),
+    stripe.disputes.list({ payment_intent: intentId, limit: 100 }).autoPagingToArray({ limit: 101 }),
+  ]);
+  if (refunds.length > 100 || disputes.length > 100) throw new Error("Incomplete Stripe adjustments");
+  const charge = intent.latest_charge;
+  return verifiedOrder(session, intent, typeof charge === "string" ? undefined : charge ?? undefined,
+    lines, refunds, disputes, observedAt, paidEvent);
+}
+
+function verifiedOrder(
+  session: Stripe.Checkout.Session, intent: Stripe.PaymentIntent | undefined, charge: Stripe.Charge | undefined,
+  lines: Stripe.ApiList<Stripe.LineItem> | undefined, refunds: Stripe.Refund[], disputes: Stripe.Dispute[],
+  observedAt: Date, paidEvent?: Date,
+): Order {
+  const intentId = idOf(session.payment_intent);
   const amount = session.amount_total;
   const currency = session.currency;
   if (!intentId || amount === null || !Number.isSafeInteger(amount) || amount <= 0 ||
       !currency || !/^[a-z]{3}$/.test(currency)) throw new Error("Invalid paid Checkout");
 
-  const intent = await stripe.paymentIntents.retrieve(intentId, { expand: ["latest_charge.balance_transaction"] });
-  const charge = intent.latest_charge;
-  if (!charge || typeof charge === "string" || intent.id !== intentId || intent.livemode !== session.livemode ||
+  if (!charge || !intent || idOf(intent.latest_charge) !== charge.id ||
+      intent.id !== intentId || intent.livemode !== session.livemode ||
       intent.status !== "succeeded" || intent.currency !== currency || intent.amount_received !== amount ||
       idOf(charge.payment_intent) !== intentId || charge.livemode !== session.livemode ||
       !charge.paid || !charge.captured || charge.amount_captured !== amount || charge.currency !== currency) {
     throw new Error("Unverified Stripe capture");
   }
 
-  const lines = await stripe.checkout.sessions.listLineItems(session.id, { limit: 100 });
+  if (!lines || lines.has_more) throw new Error("Incomplete Stripe line items");
   const ids = lines.data.map(item => idOf(item.price));
-  if (lines.has_more || !ids.length || ids.some(id => !id)) throw new Error("Incomplete Stripe line items");
+  if (!ids.length || ids.some(id => !id)) throw new Error("Incomplete Stripe line items");
   const priceIds = Array.from(new Set(ids.filter((id): id is string => id !== null))).sort();
+  const productIds = lines.data.map(item => idOf(item.price?.product));
+  const product = journalProduct(productIds, priceIds, idOf(session.payment_link));
   const balance = charge.balance_transaction;
   const paidAt = paidEvent ?? (balance && typeof balance !== "string" ? fromStripe(balance.created) : null);
   const adjustments: Adjustment[] = [];
-  for await (const refund of stripe.refunds.list({ payment_intent: intentId, limit: 100 })) {
+  for (const refund of refunds) {
     const linked = idOf(refund.payment_intent);
     if (refund.currency !== currency || (linked ? linked !== intentId : idOf(refund.charge) !== charge.id)) {
       throw new Error("Inconsistent Stripe refund");
@@ -84,7 +109,7 @@ async function readOrder(
       created_at: fromStripe(refund.created).toISOString(),
     });
   }
-  for await (const dispute of stripe.disputes.list({ payment_intent: intentId, limit: 100 })) {
+  for (const dispute of disputes) {
     const linked = idOf(dispute.payment_intent);
     if (dispute.currency !== currency || dispute.livemode !== session.livemode ||
         (linked ? linked !== intentId : idOf(dispute.charge) !== charge.id)) {
@@ -97,8 +122,8 @@ async function readOrder(
   }
   adjustments.sort((a, b) => a.id.localeCompare(b.id));
   return {
-    intentId, sessionId: session.id, chargeId: charge.id, priceIds,
-    productKey: identifyPaymentProduct({ priceIds, paymentLinkId: idOf(session.payment_link) }),
+    intentId, sessionId: session.id, chargeId: charge.id, priceIds, productIds,
+    productKey: product.key, priorProductKey: product.shared,
     amount, currency, live: session.livemode, checkoutCreated: fromStripe(session.created), paidAt,
     paidTimeSource: paidEvent ? "stripe_event" : paidAt ? "balance_transaction" : null, observedAt, adjustments,
   };
@@ -126,17 +151,27 @@ async function compareOrder(order: Order) {
   return !local.same_state || improvesTime ? "different" : "matching";
 }
 
-async function saveOrder(order: Order) {
+async function saveOrders(orders: Order[]) {
+  if (!orders.length) return;
+  const payload = orders.map(order => ({
+    intent_id: order.intentId, session_id: order.sessionId, charge_id: order.chargeId,
+    price_ids: order.priceIds, product_key: order.productKey, amount: order.amount, currency: order.currency,
+    live: order.live, checkout_created: order.checkoutCreated, paid_at: order.paidAt,
+    paid_time_source: order.paidTimeSource, observed_at: order.observedAt, adjustments: order.adjustments,
+  }));
   await journalDatabase()`
     insert into public.stripe_verified_payments as journal (
       stripe_payment_intent_id, stripe_checkout_session_id, stripe_charge_id, stripe_price_ids, product_key,
       amount_minor, currency, livemode, checkout_created_at, paid_at, paid_time_source, observed_at, adjustments
-    ) values (
-      ${order.intentId}, ${order.sessionId}, ${order.chargeId},
-      array(select jsonb_array_elements_text(${JSON.stringify(order.priceIds)}::jsonb)), ${order.productKey},
-      ${order.amount}, ${order.currency}, ${order.live}, ${order.checkoutCreated},
-      ${order.paidAt}, ${order.paidTimeSource}, ${order.observedAt}, ${JSON.stringify(order.adjustments)}::jsonb
     )
+    select intent_id, session_id, charge_id, price_ids, product_key, amount, currency, live,
+           checkout_created, paid_at, paid_time_source, observed_at, adjustments
+    from jsonb_to_recordset(${JSON.stringify(payload)}::jsonb) as input(
+      intent_id text, session_id text, charge_id text, price_ids text[], product_key text,
+      amount bigint, currency text, live boolean, checkout_created timestamptz, paid_at timestamptz,
+      paid_time_source text, observed_at timestamptz, adjustments jsonb
+    )
+    order by intent_id
     on conflict (stripe_payment_intent_id) do update set
       stripe_price_ids = excluded.stripe_price_ids,
       product_key = excluded.product_key,
@@ -162,18 +197,21 @@ async function saveOrder(order: Order) {
   `;
 }
 
+type ProductTotals = Record<string, { orders: number; grossMinor: number }>;
+
+function countProduct(totals: ProductTotals, order: Order) {
+  const row = totals[`${order.productKey}:${order.currency}`] ??= { orders: 0, grossMinor: 0 };
+  row.orders += 1;
+  row.grossMinor += order.amount;
+}
+
 function rememberPaidTime(times: Map<string, Date>, id: string, seconds: number) {
   const date = fromStripe(seconds);
   const prior = times.get(id);
   if (!prior || date < prior) times.set(id, date);
 }
 
-/** Read-only Stripe API calls. Repair writes only to the independent reporting table. */
-export async function reconcileStripePaymentJournal(
-  stripe: Stripe, { from, until, live, repair, readOnlyRole, deadline }: {
-    from: number; until: number; live: boolean; repair: boolean; readOnlyRole: boolean; deadline: number;
-  },
-) {
+async function assertJournalAccess(readOnlyRole: boolean, repair: boolean) {
   const [access] = await journalDatabase()<{
     rls: boolean; can_read: boolean; can_insert: boolean; can_update: boolean;
     can_write_columns: boolean; can_remove_rows: boolean;
@@ -189,6 +227,15 @@ export async function reconcileStripePaymentJournal(
       (readOnlyRole && access.can_write_columns) || (repair && (!access.can_insert || !access.can_update))) {
     throw new Error("Stripe journal role is misconfigured");
   }
+}
+
+/** Read-only Stripe API calls. Repair writes only to the independent reporting table. */
+export async function reconcileStripePaymentJournal(
+  stripe: Stripe, { from, until, live, repair, readOnlyRole, deadline }: {
+    from: number; until: number; live: boolean; repair: boolean; readOnlyRole: boolean; deadline: number;
+  },
+) {
+  await assertJournalAccess(readOnlyRole, repair);
   const created = { gte: from, lt: until };
   const sessions = await stripe.checkout.sessions.list({ created, limit: 100 }).autoPagingToArray({ limit: MAX_CHECKOUTS + 1 });
   const events = await stripe.events.list({
@@ -198,6 +245,7 @@ export async function reconcileStripePaymentJournal(
     sessions: sessions.length, events: events.length, captured: 0, uncharged: 0, missing: 0, differences: 0,
     unmapped: 0, undated: 0, failed: 0, outsideCheckout: 0, paidInWindow: 0,
     totalsMinor: {} as Record<string, number>, paidInWindowTotalsMinor: {} as Record<string, number>,
+    products: {} as ProductTotals, recoveredProducts: {} as ProductTotals,
     truncated: sessions.length > MAX_CHECKOUTS || events.length > MAX_EVENTS,
   };
   if (stats.truncated) return stats;
@@ -266,16 +314,123 @@ export async function reconcileStripePaymentJournal(
       if (order.productKey === "unmapped") stats.unmapped += 1;
       if (!order.paidAt) stats.undated += 1;
       stats.captured += 1;
+      countProduct(stats.products, order);
+      if (order.priorProductKey === "unmapped" && order.productKey !== "unmapped") countProduct(stats.recoveredProducts, order);
       stats.totalsMinor[order.currency] = (stats.totalsMinor[order.currency] ?? 0) + order.amount;
       const paidMillis = order.paidAt?.getTime() ?? -1;
       if (paidMillis >= from * 1000 && paidMillis < until * 1000) {
         stats.paidInWindow += 1;
         stats.paidInWindowTotalsMinor[order.currency] = (stats.paidInWindowTotalsMinor[order.currency] ?? 0) + order.amount;
       }
-      if (repair) await saveOrder(order);
+      if (repair && order.productKey !== "unmapped") await saveOrders([order]);
     } catch {
       stats.failed += 1;
     }
+  }
+  return stats;
+}
+
+function stripeIndex<T extends { id: string }>(rows: T[]) {
+  const index = new Map(rows.map(row => [row.id, row]));
+  if (index.size !== rows.length) throw new Error("Duplicate resource in Stripe history");
+  return index;
+}
+
+function adjustmentIndex<T extends Stripe.Refund | Stripe.Dispute>(rows: T[], charges: Map<string, Stripe.Charge>) {
+  stripeIndex(rows);
+  const index = new Map<string, T[]>();
+  for (const row of rows) {
+    const chargeId = idOf(row.charge);
+    const intentId = idOf(row.payment_intent) ?? idOf(chargeId ? charges.get(chargeId)?.payment_intent : null);
+    if (!intentId) continue;
+    const adjustments = index.get(intentId) ?? [];
+    adjustments.push(row);
+    index.set(intentId, adjustments);
+  }
+  return index;
+}
+
+/** Historical import uses object lists instead of Stripe Events' 30-day window. */
+export async function reconcileStripePaymentHistory(
+  stripe: Stripe, { until, live, repair, readOnlyRole, deadline }: {
+    until: number; live: boolean; repair: boolean; readOnlyRole: boolean; deadline: number;
+  },
+) {
+  await assertJournalAccess(readOnlyRole, repair);
+  const observedAt = new Date();
+  const options = { limit: 100, created: { lt: until } };
+  const cap = { limit: HISTORY_LIMIT + 1 };
+  const [sessions, intents, charges, refunds, disputes] = await Promise.all([
+    stripe.checkout.sessions.list({ ...options, status: "complete", expand: ["data.line_items"] }).autoPagingToArray(cap),
+    stripe.paymentIntents.list(options).autoPagingToArray(cap),
+    stripe.charges.list({ ...options, expand: ["data.balance_transaction"] }).autoPagingToArray(cap),
+    stripe.refunds.list({ limit: 100 }).autoPagingToArray(cap),
+    stripe.disputes.list({ limit: 100 }).autoPagingToArray(cap),
+  ]);
+  const stats = {
+    charges: charges.length, captured: 0, missing: 0, differences: 0, failed: 0,
+    unmapped: 0, undated: 0, outsideCheckout: 0, importReady: false, applied: false,
+    products: {} as ProductTotals, recoveredProducts: {} as ProductTotals,
+    totalsMinor: {} as Record<string, number>, refundsMinor: {} as Record<string, number>,
+    refunds: 0, disputes: 0,
+    unmappedProductIds: [] as string[],
+    truncated: [sessions, intents, charges, refunds, disputes].some(rows => rows.length > HISTORY_LIMIT),
+  };
+  if (stats.truncated) return stats;
+  if ([sessions, intents, charges, disputes].some(rows => rows.some(row => row.livemode !== live))) {
+    throw new Error("Stripe history contains the wrong mode");
+  }
+  stripeIndex(sessions);
+  const chargeById = stripeIndex(charges);
+  const intentById = stripeIndex(intents);
+  const refundByIntent = adjustmentIndex(refunds, chargeById);
+  const disputeByIntent = adjustmentIndex(disputes, chargeById);
+  const orders = new Map<string, Order>();
+  const mappedCharges = new Set<string>();
+  const unmapped = new Set<string>();
+  for (const session of sessions) {
+    if (Date.now() > deadline) return { ...stats, truncated: true };
+    if (session.mode !== "payment" || session.status !== "complete" ||
+        session.payment_status !== "paid" || session.amount_total === 0) continue;
+    const intentId = idOf(session.payment_intent) ?? "";
+    const intent = intentById.get(intentId);
+    const charge = chargeById.get(idOf(intent?.latest_charge) ?? "");
+    try {
+      const order = verifiedOrder(session, intent, charge, session.line_items,
+        refundByIntent.get(intentId) ?? [], disputeByIntent.get(intentId) ?? [], observedAt);
+      if (orders.has(order.intentId) || mappedCharges.has(order.chargeId)) throw new Error("Duplicate captured payment");
+      const comparison = await compareOrder(order);
+      orders.set(order.intentId, order);
+      mappedCharges.add(order.chargeId);
+      if (comparison === "missing") stats.missing += 1;
+      if (comparison === "different") stats.differences += 1;
+      if (!order.paidAt) stats.undated += 1;
+      if (order.productKey === "unmapped") {
+        stats.unmapped += 1;
+        for (const productId of order.productIds) if (productId?.startsWith("prod_")) unmapped.add(productId);
+      }
+      countProduct(stats.products, order);
+      if (order.priorProductKey === "unmapped" && order.productKey !== "unmapped") countProduct(stats.recoveredProducts, order);
+      stats.captured += 1;
+      stats.totalsMinor[order.currency] = (stats.totalsMinor[order.currency] ?? 0) + order.amount;
+      for (const adjustment of order.adjustments) {
+        if (adjustment.kind === "dispute") stats.disputes += 1;
+        if (adjustment.kind === "refund" && adjustment.status === "succeeded") {
+          stats.refunds += 1;
+          stats.refundsMinor[adjustment.currency] = (stats.refundsMinor[adjustment.currency] ?? 0) + adjustment.amount_minor;
+        }
+      }
+    } catch {
+      stats.failed += 1;
+    }
+  }
+  stats.outsideCheckout = charges.filter(charge => charge.paid && charge.captured && charge.status === "succeeded" &&
+    charge.amount_captured > 0 && !mappedCharges.has(charge.id)).length;
+  stats.unmappedProductIds = Array.from(unmapped).sort();
+  stats.importReady = stats.captured > 0 && !stats.failed && !stats.unmapped && !stats.undated && !stats.outsideCheckout;
+  if (repair && stats.importReady) {
+    await saveOrders(Array.from(orders.values()));
+    stats.applied = true;
   }
   return stats;
 }
