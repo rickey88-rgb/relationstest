@@ -68,6 +68,11 @@ function SalesChart({ report, currency }: { report: Report; currency: string }) 
   </section>;
 }
 
+const stepNames: Record<string, string> = {
+  public_view: "Sidvisning", book_view: "Bokvisning", book_checkout: "Klick till bokköp",
+  test_start: "Startat test", test_complete: "Slutfört test", test_checkout: "Klick till testköp",
+};
+
 export function ReportView({ report }: { report: Report }) {
   const currencies = Array.from(new Set([...report.sales, ...report.adjustments].map(row => row.currency))).sort();
   const [selectedCurrency, setCurrency] = useState("SEK");
@@ -113,6 +118,17 @@ export function ReportView({ report }: { report: Report }) {
         {report.prices.filter(item => item.currency === currency).map(item => <tr key={item.product}><th scope="row">{report.products[item.product]?.name ?? "Okänd produkt"}</th><td>{money(item.previous, currency)}</td><td>{money(item.current, currency)}</td><td>{item.firstObserved}</td></tr>)}
       </tbody></table></div> : <p className={styles.empty}>Verifierade prisversioner saknas för den valda valutan och perioden.</p>}
     </section>
+    {report.engagement !== undefined && <section className={styles.panel} aria-labelledby="engagement-heading">
+      <div className={styles.sectionHeading}><div><h2 id="engagement-heading">Intern besöksstatistik</h2><p>Samtyckesbaserade händelser per avslutad kalendervecka</p></div></div>
+      {report.engagement?.length ? <div className={styles.scrollTable}><table>
+        <thead><tr><th>Veckan börjar</th><th>Marknad</th><th>Händelse</th><th>Antal</th></tr></thead>
+        <tbody>{report.engagement.map(row => <tr key={`${row.week}-${row.market}-${row.event}`}>
+          <th scope="row">{row.week}</th><td>{row.market === "no" ? "Norge" : "Sverige"}</td>
+          <td>{stepNames[row.event] ?? row.event}</td><td>{numberFormat.format(row.count)}</td>
+        </tr>)}</tbody></table></div>
+        : <p className={styles.empty}>{report.engagement === null ? "Statistiken är tillfälligt otillgänglig." : "Det finns inga redovisningsbara värden i de avslutade veckor som ryms i perioden."}</p>}
+      <p className={styles.note}>Grupper med färre än tio händelser visas som saknade. Varje händelse räknas separat från den verifierade försäljningen.</p>
+    </section>}
     <details className={styles.definitions}><summary>Mätdefinitioner och täckning</summary><ul>
       <li>Datumen gäller svensk tid. Samtliga belopp visas i debiteringens valuta.</li>
       <li>Order motsvarar en Stripe-verifierad betalning. Debiterat är faktiskt belopp efter rabatt. Genomsnittligt ordervärde är debiterat delat med antalet order.</li>

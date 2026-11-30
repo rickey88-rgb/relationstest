@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getLegalIdentity } from "../../_content/legalIdentity";
+import { firstPartyEnabled } from "../../_analytics/firstParty";
 import { norwegianMetadata } from "../_components/norwegianSeo";
 
 export const metadata = norwegianMetadata("/no/personvern", "Personvern", "Hvordan Relationsvarning behandler opplysninger i den norske selvtesten og bokhandelen.", { private: true });
@@ -17,7 +18,8 @@ export default function Page() {
       <p>Stripe håndterer betalingen og betalingsopplysningene. Vi behandler kjøpsreferanse, pris og betalingsstatus for å levere kjøpet, gi kundestøtte og oppfylle regnskapsplikten. Resend leverer e-post med lenker til kjøpet. Vi bruker Vercel til nettstedet og Supabase til databasen og privat lagring av e-boka. Leverandører kan bruke underleverandører utenfor EØS. Kontakt oss for opplysninger om overføringsgrunnlag.</p>
     </section>
     <section className="space-y-3"><h2 className="text-2xl font-semibold">Valgfri statistikk</h2>
-      <p>Når besøksstatistikk er aktivert og du samtykker, bruker vi Google Analytics til sidevisninger på forsiden. Funksjonen bruker informasjonskapsler med pseudonyme identifikatorer. Testforløp, resultater og kjøp inngår ikke. Du kan trekke tilbake valget med Statistikkinnstillinger nederst på siden.</p>
+      {firstPartyEnabled ? <p>Hvis du samtykker til besøksstatistikk, teller vi enkelte sidevisninger, startede og fullførte tester og klikk til betaling i vår egen database. Vi lagrer antall per dag, marked og hendelse. Når ny statistikk mottas, slettes data som er eldre enn 365 dager. Databasen lagrer ingen besøks-ID-er, testnavn, testresultater, nettadresser eller kjøps-ID-er. Valget ditt lagres i nettleseren. Du kan endre det i Statistikkinnstillinger. Hvis du trekker tilbake samtykket, stopper nye overføringer til statistikken.</p>
+        : <p>Når besøksstatistikk er aktivert og du samtykker, bruker vi Google Analytics til sidevisninger på forsiden. Funksjonen bruker informasjonskapsler med pseudonyme identifikatorer. Testforløp, resultater og kjøp inngår ikke. Du kan trekke tilbake valget med Statistikkinnstillinger nederst på siden.</p>}
     </section>
     <section className="space-y-3"><h2 className="text-2xl font-semibold">Dine rettigheter</h2>
       <p>Du kan be om innsyn, retting, sletting eller begrensning, og om å få utlevert opplysninger der reglene gir deg rett til det. Du kan klage til en tilsynsmyndighet, for eksempel Datatilsynet i Norge eller Integritetsskyddsmyndigheten i Sverige. Opplysninger vi må beholde etter loven kan lagres videre.</p>

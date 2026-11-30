@@ -1,9 +1,11 @@
-import { ATTEMPT_PREFIX, consent, trackEvent, trackEventBeforeNavigation, type EcommerceItem } from "./analytics";
+import { ATTEMPT_PREFIX, consent, trackEvent, trackEventBeforeNavigation, trackFirstPartyEvent, type EcommerceItem } from "./analytics";
+import { firstPartyEnabled } from "./firstParty";
 import { ANALYTICS_RELEASE_ID, testConfig, type TestId } from "./config";
 import { npfPrices } from "../_content/npfPricing";
 
 type Attempt = { version: 1; updatedAt: number; id: string; startedAt: number | null; completedAt: number | null; started: boolean; milestones: number[]; complete: boolean; teaser?: boolean; paywall: boolean; purchase: boolean; checkoutPrice?: number };
 const memory = new Map<TestId, Attempt>();
+const internalAttempts = new Map<string, { complete: boolean; checkout: boolean }>();
 let checkoutNavigationInFlight = false;
 // Bump a test's value only when its pre-purchase presentation changes. These labels
 // contain no answer or result data, and let the standard funnel be compared safely.
@@ -42,6 +44,13 @@ const commerce = (id: TestId, attempt: Attempt, price = testConfig[id].price) =>
 // Counts only; answers and result data are deliberately never accepted here.
 export function answerEvent(id: TestId, answered: number, currentQuestion: number, total: number) {
   try {
+    if (firstPartyEnabled && total > 0) {
+      if (answered === 1 && !internalAttempts.has(id) && trackFirstPartyEvent("test_start")) {
+        internalAttempts.set(id, { complete: false, checkout: false });
+      }
+      const internal = internalAttempts.get(id);
+      if (internal && !internal.complete && answered >= total) internal.complete = trackFirstPartyEvent("test_complete");
+    }
     if (consent() !== "granted" || answered < 1 || total < 1) return;
     const attempt = read(id);
     if (!attempt.started) {
@@ -73,6 +82,11 @@ export function diagnosticEvent(id: TestId, name: "analysis_view" | "result_view
   try { if (consent() === "granted") { const attempt = read(id); trackEvent(name, identity(id, attempt)); save(id, attempt); } }
   catch { /* Optional diagnostics never change the test flow. */ }
 }
+export function internalCheckoutEvent(product: string) {
+  if (!firstPartyEnabled) return;
+  const internal = internalAttempts.get(product);
+  if (internal?.complete && !internal.checkout) internal.checkout = trackFirstPartyEvent("test_checkout");
+}
 export function checkoutEvent(id: TestId, navigate?: () => void, checkoutKind: "payment_link" | "direct" = "payment_link") {
   if (checkoutNavigationInFlight) return false;
   checkoutNavigationInFlight = true;
@@ -81,6 +95,7 @@ export function checkoutEvent(id: TestId, navigate?: () => void, checkoutKind: "
     finally { if (!navigate) checkoutNavigationInFlight = false; }
   };
   try {
+    internalCheckoutEvent(id);
     if (consent() !== "granted") { finish(); return false; }
     const attempt=read(id);
     if (navigate && checkoutKind === "payment_link" && (id === "adhd_test" || id === "autism_test")) attempt.checkoutPrice=testConfig[id].price;
@@ -101,6 +116,7 @@ export function purchaseEvent(id: TestId) {
   } catch { /* Never affect unlock. */ }
 }
 export function restartEvents(id: TestId) {
+  internalAttempts.delete(id);
   try { memory.delete(id); for (const storage of ["localStorage","sessionStorage"] as const) { try { window[storage].removeItem(ATTEMPT_PREFIX+id); } catch { /* Optional store. */ } } if (consent() === "granted") save(id,fresh()); } catch { /* Never affect restart. */ }
 }
-export function clearAttemptMemory() { memory.clear(); checkoutNavigationInFlight = false; }
+export function clearAttemptMemory() { internalAttempts.clear(); memory.clear(); checkoutNavigationInFlight = false; }

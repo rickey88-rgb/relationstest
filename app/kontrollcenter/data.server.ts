@@ -3,7 +3,8 @@ import { testConfig } from "../_analytics/config";
 import { npfPrices } from "../_content/npfPricing";
 import { BOOK_CATALOG } from "../_lib/bookCatalog";
 import { NORWEGIAN_BOOK } from "../_lib/norwegianBook";
-import { selectPeriods, stockholmDay, type AdjustmentDay, type Product, type Report, type SalesDay } from "./report";
+import { firstPartyEnabled } from "../_analytics/firstParty";
+import { selectPeriods, stockholmDay, type AdjustmentDay, type EngagementWeek, type Product, type Report, type SalesDay } from "./report";
 
 let sql: ReturnType<typeof postgres> | undefined;
 const productNames: Record<string, Product> = {
@@ -33,7 +34,7 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
   `;
   const { period, comparison } = selectPeriods(params, today, bounds.first_day);
   const verifiedPrices = Object.values(npfPrices).flatMap(item => [item.previous.priceId, item.current.priceId]);
-  const [sales, adjustments, evidence] = await Promise.all([
+  const [sales, adjustments, evidence, engagement] = await Promise.all([
     db<SalesDay[]>`
       select day::text, product_key as product, upper(currency) as currency,
              orders::float8 as orders, gross_minor::float8 as gross
@@ -54,6 +55,12 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
       select price_id, first_day::text from rv_controlcenter.price_evidence
       where currency = 'sek' and price_id = any(${db.array(verifiedPrices)}::text[])
     `,
+    firstPartyEnabled ? db<EngagementWeek[]>`
+      select week_start::text as week, market, event, count::float8 as count
+      from rv_first_party.closed_week_counts
+      where week_start >= ${period.from}::date and week_start + 6 <= ${period.to}::date
+      order by week_start, market, event
+    `.catch(() => null) : undefined,
   ]);
   const observedPrices = new Map(evidence.map(row => [row.price_id, row.first_day]));
   const prices = Object.entries(npfPrices).flatMap(([key, data]) => {
@@ -63,5 +70,5 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
       : [];
   });
   return { today, period, comparison, firstDay: bounds.first_day, observedAt: bounds.observed_at?.toISOString() ?? null,
-    products: productNames, sales, adjustments, prices };
+    products: productNames, sales, adjustments, prices, engagement };
 }

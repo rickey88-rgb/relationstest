@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { firstPartyEnabled } from "../_analytics/firstParty";
 export const metadata: Metadata = {
   title: "Integritetspolicy | Relationsvarning",
   description: "Läs hur Relationsvarning hanterar uppgifter, testsvar och lokal lagring samt hur du kontaktar oss i integritetsfrågor.",
@@ -71,14 +72,16 @@ export default function IntegritetPage() {
         status. Du kan rensa detta genom att rensa webbplatsdata i din webbläsare.
       </p>
 
-      <h3 style={{ marginTop: 18, fontSize: 16 }}>Valfri besöksstatistik med Google Analytics</h3>
-      <p style={{ opacity: 0.9 }}>
+      <h3 style={{ marginTop: 18, fontSize: 16 }}>Valfri besöksstatistik</h3>
+      {firstPartyEnabled ? <p style={{ opacity: 0.9 }}>
+        Om du godkänner valfri statistik räknar vi vissa sidvisningar, startade och slutförda tester samt klick till betalning i vår egen databas. Vi sparar antalet per dag, marknad och händelse. När ny statistik tas emot rensas data äldre än 365 dagar. Statistikens databas sparar inga besökar-ID:n, testnamn, testresultat, webbadresser eller köpidentifierare. Ditt val sparas i webbläsaren. Du kan ändra det via Statistikinställningar. Vid återkallelse upphör nya statistiköverföringar.
+      </p> : <p style={{ opacity: 0.9 }}>
         När besöksstatistiken är aktiverad och du godkänner den använder vi Google Analytics
         för sidvisningar på startsidan och boköversikten. Statistikfunktionen använder kakor
         med pseudonyma identifierare. Teststeg, resultat och köp ingår inte. Du kan avvisa
         statistik och ändå använda tjänsten. Statistikinställningar i sidfoten låter dig
         återkalla ditt val och rensar sajtens statistikkakor.
-      </p>
+      </p>}
 
       <h2 style={{ marginTop: 22, fontSize: 18 }}>4. Betalningsleverantör (Stripe)</h2>
       <p style={{ opacity: 0.9 }}>

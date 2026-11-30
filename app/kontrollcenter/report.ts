@@ -8,9 +8,11 @@ export type SalesDay = { day: string; product: string; currency: string; orders:
 export type AdjustmentDay = { day: string; product: string; currency: string; kind: "refund" | "dispute"; status: string; count: number; amount: number };
 export type Product = { name: string; type: "test" | "book" | "unknown" };
 export type PriceChange = { product: string; currency: string; previous: number; current: number; firstObserved: string };
+export type EngagementWeek = { week: string; market: "sv" | "no"; event: string; count: number };
 export type Report = {
   period: Period; comparison: Period; firstDay: string | null; today: string; observedAt: string | null;
   sales: SalesDay[]; adjustments: AdjustmentDay[]; products: Record<string, Product>; prices: PriceChange[];
+  engagement?: EngagementWeek[] | null;
 };
 
 const dayMs = 86_400_000;

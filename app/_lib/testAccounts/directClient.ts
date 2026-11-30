@@ -2,6 +2,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { directEndpoint } from "./directPublic";
 import { guestProcessingConsentVersion } from "./consent";
+import { internalCheckoutEvent } from "../../_analytics/testEvents";
 let client: SupabaseClient | undefined;
 export function directAuthClient() {
   if (typeof window === "undefined") throw new Error("Browser required");
@@ -93,6 +94,7 @@ export async function startDirectCheckout(product: string, payload: unknown, exp
   localStorage.setItem(secretKey, value.secret);
   localStorage.setItem(pendingKey, JSON.stringify({ id: value.id, product }));
   localStorage.setItem(pendingListKey, JSON.stringify([...pendingPurchases().filter(item => item.id !== value.id), { id: value.id, product }]));
+  internalCheckoutEvent(product);
   window.location.assign(value.url);
 }
 /** Existing Auth email template appends ?token_hash after RedirectTo. Keep it in the fragment. */

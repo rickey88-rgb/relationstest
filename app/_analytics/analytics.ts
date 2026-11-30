@@ -1,7 +1,8 @@
 import { GA_MEASUREMENT_ID } from "./config";
 import { npfLocalPreview } from "../_content/npfLocalPreview";
+import { firstPartyBook, firstPartyEnabled, firstPartyPage, sendFirstParty, type FirstPartyEvent } from "./firstParty";
 
-export const CONSENT_KEY = "rv_analytics_consent_v2";
+export const CONSENT_KEY = firstPartyEnabled ? "rv_internal_analytics_consent_v1" : "rv_analytics_consent_v2";
 export const CONSENT_EVENT = "rv:analytics-consent";
 export const SETTINGS_EVENT = "rv:analytics-settings";
 export const ATTEMPT_PREFIX = "rv_analytics_attempt_v1:";
@@ -21,7 +22,7 @@ declare global {
 const candidate = process.env.NEXT_PUBLIC_RV_SCOPED_GA4_TAG_ID?.trim();
 // The legacy Google tag has an Ads destination. An explicitly verified,
 // Analytics-only tag is required before any browser transmission resumes.
-export const scopedGa4Tag = candidate && /^G-[A-Z0-9]{5,20}$/.test(candidate) && candidate !== GA_MEASUREMENT_ID ? candidate : null;
+export const scopedGa4Tag = !firstPartyEnabled && candidate && /^G-[A-Z0-9]{5,20}$/.test(candidate) && candidate !== GA_MEASUREMENT_ID ? candidate : null;
 const publicPages: Readonly<Record<string, string>> = { "/": "Relationsvarning", "/bocker": "Böcker", "/no": "Relationsvarning Norge" };
 const stripeReferrers = new Set(["checkout.stripe.com", "buy.stripe.com"]);
 const campaignSources = new Set(["google", "bing", "tiktok", "instagram", "facebook", "newsletter", "share"]);
@@ -29,6 +30,7 @@ const campaignMedia = new Set(["organic", "organic_social", "paid_social", "cpc"
 let memoryConsent: Consent | undefined;
 let initialized = false;
 let lastPage = "";
+let lastFirstPartyPage = "";
 
 function pageKey(pathname: string) {
   const path = pathname.replace(/\/$/, "") || "/";
@@ -124,6 +126,9 @@ export function initializeAnalytics() {
 }
 
 export function trackEvent(name: EventName, _params: EventParams = {}) {
+  if (firstPartyEnabled && typeof window !== "undefined" && firstPartyBook(window.location.pathname)) {
+    if (name === "book_checkout_click" || name === "begin_checkout") return trackFirstPartyEvent("book_checkout");
+  }
   if (name !== "page_view" || !initialized || !scopedGa4Tag || consent() !== "granted") return false;
   const key = pageKey(new URL(window.location.href).pathname);
   if (!key || typeof window.gtag !== "function") return false;
@@ -136,7 +141,17 @@ export function trackEventBeforeNavigation(_name: EventName, _params: EventParam
   return false;
 }
 
+export function trackFirstPartyEvent(event: FirstPartyEvent) {
+  return firstPartyEnabled && typeof window !== "undefined" && statisticsPreference() === "granted"
+    && sendFirstParty(event, window.location.pathname);
+}
+
 export function pageView(pathname: string) {
+  if (firstPartyEnabled) {
+    const event = firstPartyPage(pathname) ? "public_view" : firstPartyBook(pathname) ? "book_view" : null;
+    if (!event) lastFirstPartyPage = "";
+    else if (pathname !== lastFirstPartyPage && trackFirstPartyEvent(event)) lastFirstPartyPage = pathname;
+  }
   const key = pageKey(pathname);
   if (key && key !== lastPage && trackEvent("page_view")) lastPage = key;
 }
@@ -169,6 +184,7 @@ export function setConsent(value: "granted" | "denied") {
   if (value === "denied") {
     setTagDisabled(true);
     lastPage = "";
+    lastFirstPartyPage = "";
     clearLegacyStatistics();
   } else if (initialized && consent() === "granted") {
     setTagDisabled(false);
