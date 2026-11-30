@@ -14,6 +14,12 @@ Webbuppdateringen och Supabase Edge-funktionen stoppar den gamla köpstatistiken
 
 Den delade produktionstaggen har destinationer i både GA4 och Google Ads. Kandidaten avvisar uttryckligen dess mät-ID. Utan en separat verifierad analytics-tagg skickas inga Google-händelser. `NEXT_PUBLIC_RV_SCOPED_GA4_TAG_ID` ska lämnas tom vid första driftsättning. En framtida aktivering kräver en GA4-egendom med en ensam analytics-destination, avstängd förbättrad mätning och avstängd annonsering, samt nätverksprov vid avslag, godkännande, återkallelse och klientnavigering från publik till privat sida. Den uppdaterade statistikinformationen använder en ny samtyckesversion.
 
+## Läsgranskning av Google Ads den 30 november 2026
+
+Kontot visade tre aktiva konverteringsåtgärder. Köpmålet är den primära GA4-importen `Relationsvarning (web) purchase` och ingår i standardmålet på kontonivå. Status var ”Väntar på konverteringar”. De två övriga aktiva åtgärderna är YouTube-prenumerationer och efterföljande YouTube-visningar, båda med samma status. Teststart, testprogress, testslut, betalvägg och gammal checkout låg bland de borttagna åtgärderna. Den gamla serverhändelsen `audhd_verified_purchase` är en annan händelse än `purchase` och fanns inte som aktiv import. Ett mottagningsprov av en tillåten köpåtgärd kvarstår tills en lämplig neutral testprodukt och isolerat annonsmål finns.
+
+Kontrollera efter ett driftgodkännande vilka aktiva kampanjer som ärver köpmålet. Att pausa den delade taggen innebär att kampanjer inte får nya signaler via den gamla importen. Ändring av kampanjmål eller annonskonfiguration beslutas separat.
+
 ## Verifiering och åtgärder vid godkänd produktion
 
 1. Publicera webbkandidaten först för att stoppa Google-taggen och gamla reläleveranser. Publicera den granskade Edge-funktionen med befintliga kundinställningar direkt därefter. Verifiera ett syntetiskt eller isolerat checkout- och bokprov och kontrollera att varken tagg, relä eller Stripe-metadata tar emot Google-ID:n för aktuella produkter.
