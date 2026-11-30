@@ -1,8 +1,8 @@
 import { GA_MEASUREMENT_ID } from "./config";
 import { npfLocalPreview } from "../_content/npfLocalPreview";
-import { firstPartyBook, firstPartyEnabled, firstPartyPage, sendFirstParty, type FirstPartyEvent } from "./firstParty";
+import { clearVisitActivity, firstPartyBook, firstPartyEnabled, firstPartyPage, recordFirstPartyVisit, sendFirstParty, type FirstPartyEvent } from "./firstParty";
 
-export const CONSENT_KEY = firstPartyEnabled ? "rv_internal_analytics_consent_v1" : "rv_analytics_consent_v2";
+export const CONSENT_KEY = firstPartyEnabled ? "rv_internal_analytics_consent_v2" : "rv_analytics_consent_v2";
 export const CONSENT_EVENT = "rv:analytics-consent";
 export const SETTINGS_EVENT = "rv:analytics-settings";
 export const ATTEMPT_PREFIX = "rv_analytics_attempt_v1:";
@@ -142,15 +142,21 @@ export function trackEventBeforeNavigation(_name: EventName, _params: EventParam
 }
 
 export function trackFirstPartyEvent(event: FirstPartyEvent) {
-  return firstPartyEnabled && typeof window !== "undefined" && statisticsPreference() === "granted"
-    && sendFirstParty(event, window.location.pathname);
+  return firstPartyConsentGranted() && sendFirstParty(event, window.location.pathname);
+}
+
+export function firstPartyConsentGranted() {
+  return firstPartyEnabled && typeof window !== "undefined" && statisticsPreference() === "granted";
 }
 
 export function pageView(pathname: string) {
   if (firstPartyEnabled) {
     const event = firstPartyPage(pathname) ? "public_view" : firstPartyBook(pathname) ? "book_view" : null;
     if (!event) lastFirstPartyPage = "";
-    else if (pathname !== lastFirstPartyPage && trackFirstPartyEvent(event)) lastFirstPartyPage = pathname;
+    else if (pathname !== lastFirstPartyPage && trackFirstPartyEvent(event)) {
+      lastFirstPartyPage = pathname;
+      recordFirstPartyVisit(pathname);
+    }
   }
   const key = pageKey(pathname);
   if (key && key !== lastPage && trackEvent("page_view")) lastPage = key;
@@ -185,6 +191,7 @@ export function setConsent(value: "granted" | "denied") {
     setTagDisabled(true);
     lastPage = "";
     lastFirstPartyPage = "";
+    if (firstPartyEnabled) clearVisitActivity();
     clearLegacyStatistics();
   } else if (initialized && consent() === "granted") {
     setTagDisabled(false);

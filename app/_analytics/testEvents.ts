@@ -1,11 +1,12 @@
-import { ATTEMPT_PREFIX, consent, trackEvent, trackEventBeforeNavigation, trackFirstPartyEvent, type EcommerceItem } from "./analytics";
-import { firstPartyEnabled } from "./firstParty";
+import { ATTEMPT_PREFIX, consent, firstPartyConsentGranted, trackEvent, trackEventBeforeNavigation, type EcommerceItem } from "./analytics";
+import { firstPartyEnabled, marketFor, sendTestStage } from "./firstParty";
 import { ANALYTICS_RELEASE_ID, testConfig, type TestId } from "./config";
 import { npfPrices } from "../_content/npfPricing";
 
 type Attempt = { version: 1; updatedAt: number; id: string; startedAt: number | null; completedAt: number | null; started: boolean; milestones: number[]; complete: boolean; teaser?: boolean; paywall: boolean; purchase: boolean; checkoutPrice?: number };
 const memory = new Map<TestId, Attempt>();
-const internalAttempts = new Map<string, { complete: boolean; checkout: boolean }>();
+type InternalAttempt = { flow: string; market: "sv" | "no"; stage: number; pending: Promise<boolean> };
+const internalAttempts = new Map<string, InternalAttempt>();
 let checkoutNavigationInFlight = false;
 // Bump a test's value only when its pre-purchase presentation changes. These labels
 // contain no answer or result data, and let the standard funnel be compared safely.
@@ -42,14 +43,24 @@ const commerce = (id: TestId, attempt: Attempt, price = testConfig[id].price) =>
   items: [{ item_id: id, item_name: testConfig[id].name, price, quantity: 1 }] satisfies EcommerceItem[],
 });
 // Counts only; answers and result data are deliberately never accepted here.
+function progressInternalAttempt(product: string, stage: "test_complete" | "test_checkout") {
+  const attempt = internalAttempts.get(product);
+  const previous = stage === "test_complete" ? 1 : 2;
+  if (!attempt || attempt.stage !== previous) return;
+  attempt.stage += 1;
+  attempt.pending = attempt.pending.then(accepted => accepted && internalAttempts.get(product) === attempt
+    && firstPartyConsentGranted() && sendTestStage(stage, attempt.flow, attempt.market));
+}
+
 export function answerEvent(id: TestId, answered: number, currentQuestion: number, total: number) {
   try {
-    if (firstPartyEnabled && total > 0) {
-      if (answered === 1 && !internalAttempts.has(id) && trackFirstPartyEvent("test_start")) {
-        internalAttempts.set(id, { complete: false, checkout: false });
+    if (firstPartyEnabled && firstPartyConsentGranted() && total > 0) {
+      if (answered === 1 && !internalAttempts.has(id) && typeof crypto?.randomUUID === "function") {
+        const flow = crypto.randomUUID();
+        const market = marketFor(window.location.pathname);
+        internalAttempts.set(id, { flow, market, stage: 1, pending: sendTestStage("test_start", flow, market) });
       }
-      const internal = internalAttempts.get(id);
-      if (internal && !internal.complete && answered >= total) internal.complete = trackFirstPartyEvent("test_complete");
+      if (answered >= total) progressInternalAttempt(id, "test_complete");
     }
     if (consent() !== "granted" || answered < 1 || total < 1) return;
     const attempt = read(id);
@@ -84,8 +95,7 @@ export function diagnosticEvent(id: TestId, name: "analysis_view" | "result_view
 }
 export function internalCheckoutEvent(product: string) {
   if (!firstPartyEnabled) return;
-  const internal = internalAttempts.get(product);
-  if (internal?.complete && !internal.checkout) internal.checkout = trackFirstPartyEvent("test_checkout");
+  progressInternalAttempt(product, "test_checkout");
 }
 export function checkoutEvent(id: TestId, navigate?: () => void, checkoutKind: "payment_link" | "direct" = "payment_link") {
   if (checkoutNavigationInFlight) return false;

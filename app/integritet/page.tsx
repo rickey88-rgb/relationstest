@@ -74,7 +74,7 @@ export default function IntegritetPage() {
 
       <h3 style={{ marginTop: 18, fontSize: 16 }}>Valfri besöksstatistik</h3>
       {firstPartyEnabled ? <p style={{ opacity: 0.9 }}>
-        Om du godkänner valfri statistik räknar vi vissa sidvisningar, startade och slutförda tester samt klick till betalning i vår egen databas. Vi sparar antalet per dag, marknad och händelse. När ny statistik tas emot rensas data äldre än 365 dagar. Statistikens databas sparar inga besökar-ID:n, testnamn, testresultat, webbadresser eller köpidentifierare. Ditt val sparas i webbläsaren. Du kan ändra det via Statistikinställningar. Vid återkallelse upphör nya statistiköverföringar.
+        Om du godkänner valfri statistik räknar vi vissa sidvisningar, flikbesök, breda trafikkällor och steg i test- och köpflöden i vår egen databas. Fliken sparar senaste mättid. En slumpmässig kod knyter ihop en teststart, ett slutfört test och en övergång till betalning. Koden gäller i två timmar och en kontrollsumma rensas inom 15 minuter därefter. Antal per dag rensas efter 365 dagar. Statistikförfrågningar innehåller inga konton, testnamn, svar, resultat, webbadresser eller köpidentifierare. Du kan ändra ditt val under Statistikinställningar. Vid återkallelse upphör nya statistiköverföringar.
       </p> : <p style={{ opacity: 0.9 }}>
         När besöksstatistiken är aktiverad och du godkänner den använder vi Google Analytics
         för sidvisningar på startsidan och boköversikten. Statistikfunktionen använder kakor

@@ -4,7 +4,7 @@ import { npfPrices } from "../_content/npfPricing";
 import { BOOK_CATALOG } from "../_lib/bookCatalog";
 import { NORWEGIAN_BOOK } from "../_lib/norwegianBook";
 import { firstPartyEnabled } from "../_analytics/firstParty";
-import { selectPeriods, stockholmDay, type AdjustmentDay, type EngagementWeek, type Product, type Report, type SalesDay } from "./report";
+import { selectPeriods, stockholmDay, type AdjustmentDay, type EngagementWeek, type FunnelWeek, type Product, type Report, type SalesDay, type TrafficWeek } from "./report";
 
 let sql: ReturnType<typeof postgres> | undefined;
 const productNames: Record<string, Product> = {
@@ -34,7 +34,7 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
   `;
   const { period, comparison } = selectPeriods(params, today, bounds.first_day);
   const verifiedPrices = Object.values(npfPrices).flatMap(item => [item.previous.priceId, item.current.priceId]);
-  const [sales, adjustments, evidence, engagement] = await Promise.all([
+  const [sales, adjustments, evidence, engagement, traffic, funnel] = await Promise.all([
     db<SalesDay[]>`
       select day::text, product_key as product, upper(currency) as currency,
              orders::float8 as orders, gross_minor::float8 as gross
@@ -59,7 +59,21 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
       select week_start::text as week, market, event, count::float8 as count
       from rv_first_party.closed_week_counts
       where week_start >= ${period.from}::date and week_start + 6 <= ${period.to}::date
+        and event in ('public_view', 'book_view', 'book_checkout')
       order by week_start, market, event
+    `.catch(() => null) : undefined,
+    firstPartyEnabled ? db<TrafficWeek[]>`
+      select week_start::text as week, landing, channel, visits::float8 as visits
+      from rv_first_party.closed_week_visits
+      where week_start >= ${period.from}::date and week_start + 6 <= ${period.to}::date
+      order by week_start desc, visits desc, landing, channel
+    `.catch(() => null) : undefined,
+    firstPartyEnabled ? db<FunnelWeek[]>`
+      select week_start::text as week, market, started::float8 as started,
+             completed::float8 as completed, checkout::float8 as checkout
+      from rv_first_party.closed_week_test_funnel
+      where week_start >= ${period.from}::date and week_start + 6 <= ${period.to}::date
+      order by week_start desc, market
     `.catch(() => null) : undefined,
   ]);
   const observedPrices = new Map(evidence.map(row => [row.price_id, row.first_day]));
@@ -70,5 +84,5 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
       : [];
   });
   return { today, period, comparison, firstDay: bounds.first_day, observedAt: bounds.observed_at?.toISOString() ?? null,
-    products: productNames, sales, adjustments, prices, engagement };
+    products: productNames, sales, adjustments, prices, engagement, traffic, funnel };
 }

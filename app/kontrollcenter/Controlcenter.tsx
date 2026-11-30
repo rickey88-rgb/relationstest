@@ -72,6 +72,9 @@ const stepNames: Record<string, string> = {
   public_view: "Sidvisning", book_view: "Bokvisning", book_checkout: "Klick till bokköp",
   test_start: "Startat test", test_complete: "Slutfört test", test_checkout: "Klick till testköp",
 };
+const landingNames = { home_sv: "Svenska startsidan", home_no: "Norska startsidan", book_index: "Boköversikten", unknown: "Okänd" };
+const channelNames = { paid_search: "Betald sök (taggad)", organic_search: "Organisk sök", social: "Sociala medier", email: "Mejl", referral: "Hänvisning", unknown: "Okänd" };
+const rateFormat = new Intl.NumberFormat("sv-SE", { style: "percent", maximumFractionDigits: 1 });
 
 export function ReportView({ report }: { report: Report }) {
   const currencies = Array.from(new Set([...report.sales, ...report.adjustments].map(row => row.currency))).sort();
@@ -128,6 +131,27 @@ export function ReportView({ report }: { report: Report }) {
         </tr>)}</tbody></table></div>
         : <p className={styles.empty}>{report.engagement === null ? "Statistiken är tillfälligt otillgänglig." : "Det finns inga redovisningsbara värden i de avslutade veckor som ryms i perioden."}</p>}
       <p className={styles.note}>Grupper med färre än tio händelser visas som saknade. Varje händelse räknas separat från den verifierade försäljningen.</p>
+    </section>}
+    {report.traffic !== undefined && <section className={styles.panel} aria-labelledby="traffic-heading">
+      <div className={styles.sectionHeading}><div><h2 id="traffic-heading">Trafikkällor och landningssidor</h2><p>Samtyckta, uppmätta flikbesök per avslutad vecka</p></div></div>
+      {report.traffic?.length ? <div className={styles.scrollTable}><table><thead>
+        <tr><th>Veckan börjar</th><th>Landningsgrupp</th><th>Källa</th><th>Flikbesök</th></tr>
+      </thead><tbody>{report.traffic.map(row => <tr key={`${row.week}-${row.landing}-${row.channel}`}>
+        <th scope="row">{row.week}</th><td>{landingNames[row.landing]}</td><td>{channelNames[row.channel]}</td><td>{numberFormat.format(row.visits)}</td>
+      </tr>)}</tbody></table></div> : <p className={styles.empty}>{report.traffic === null ? "Trafikunderlaget är tillfälligt otillgängligt." : "Inga grupper kan visas för hela avslutade veckor i perioden."}</p>}
+      <p className={styles.note}>Ett flikbesök kan börja på nytt efter 30 minuters mätinaktivitet. Källa bygger på tillgängliga kanalmarkörer. Grupper med färre än tio flikbesök visas inte.</p>
+    </section>}
+    {report.funnel !== undefined && <section className={styles.panel} aria-labelledby="funnel-heading">
+      <div className={styles.sectionHeading}><div><h2 id="funnel-heading">Testtratten</h2><p>Observerade steg inom samma grupp av teststarter</p></div></div>
+      {report.funnel?.length ? <div className={styles.scrollTable}><table><thead>
+        <tr><th>Veckan börjar</th><th>Marknad</th><th>Teststarter</th><th>Slutförda</th><th>Checkout</th><th>Ingen uppmätt slutföring</th></tr>
+      </thead><tbody>{report.funnel.map(row => <tr key={`${row.week}-${row.market}`}>
+        <th scope="row">{row.week}</th><td>{row.market === "no" ? "Norge" : "Sverige"}</td><td>{numberFormat.format(row.started)}</td>
+        <td>{row.completed === null ? "–" : `${numberFormat.format(row.completed)} · ${rateFormat.format(row.completed / row.started)}`}</td>
+        <td>{row.checkout === null ? "–" : `${numberFormat.format(row.checkout)} · ${rateFormat.format(row.checkout / row.started)}`}</td>
+        <td>{row.completed === null ? "–" : numberFormat.format(row.started - row.completed)}</td>
+      </tr>)}</tbody></table></div> : <p className={styles.empty}>{report.funnel === null ? "Testtratten är tillfälligt otillgänglig." : "Testtratten behöver fler starter under hela avslutade veckor i perioden."}</p>}
+      <p className={styles.note}>Andelarna gäller slutförande och checkout inom två timmar från en uppmätt teststart. Uteblivna steg kan bero på avhopp, omladdning, återkallat samtycke eller blockerad mätning. Små grupper döljs. Verifierade köp visas i försäljningsöversikten.</p>
     </section>}
     <details className={styles.definitions}><summary>Mätdefinitioner och täckning</summary><ul>
       <li>Datumen gäller svensk tid. Samtliga belopp visas i debiteringens valuta.</li>

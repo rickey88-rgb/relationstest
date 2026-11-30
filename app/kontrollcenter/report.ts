@@ -1,3 +1,5 @@
+import type { LandingGroup, TrafficChannel } from "../_analytics/firstParty";
+
 export const presets = [
   ["today", "Idag"], ["yesterday", "Igår"], ["7", "Senaste 7 dagarna"], ["28", "Senaste 28 dagarna"],
   ["month", "Innevarande månad"], ["all", "Hela perioden"], ["custom", "Eget intervall"],
@@ -9,10 +11,14 @@ export type AdjustmentDay = { day: string; product: string; currency: string; ki
 export type Product = { name: string; type: "test" | "book" | "unknown" };
 export type PriceChange = { product: string; currency: string; previous: number; current: number; firstObserved: string };
 export type EngagementWeek = { week: string; market: "sv" | "no"; event: string; count: number };
+export type TrafficWeek = { week: string; landing: LandingGroup; channel: TrafficChannel; visits: number };
+export type FunnelWeek = { week: string; market: "sv" | "no"; started: number; completed: number | null; checkout: number | null };
 export type Report = {
   period: Period; comparison: Period; firstDay: string | null; today: string; observedAt: string | null;
   sales: SalesDay[]; adjustments: AdjustmentDay[]; products: Record<string, Product>; prices: PriceChange[];
   engagement?: EngagementWeek[] | null;
+  traffic?: TrafficWeek[] | null;
+  funnel?: FunnelWeek[] | null;
 };
 
 const dayMs = 86_400_000;
