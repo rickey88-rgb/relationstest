@@ -130,16 +130,17 @@ function verifiedOrder(
 }
 
 async function compareOrder(order: Order) {
-  const rows = await journalDatabase()<{
+  const sql = journalDatabase();
+  const rows = await sql<{
     same_identity: boolean; same_state: boolean; paid_at: string | null; paid_time_source: PaidTime["paidTimeSource"];
   }[]>`
     select (
       stripe_checkout_session_id = ${order.sessionId} and stripe_charge_id = ${order.chargeId} and livemode = ${order.live}
     ) as same_identity, (
-      stripe_price_ids = array(select jsonb_array_elements_text(${JSON.stringify(order.priceIds)}::jsonb))
+      stripe_price_ids = array(select jsonb_array_elements_text(${sql.json(order.priceIds)}::jsonb))
       and product_key = ${order.productKey}
       and amount_minor = ${order.amount} and currency = ${order.currency}
-      and checkout_created_at = ${order.checkoutCreated} and adjustments = ${JSON.stringify(order.adjustments)}::jsonb
+      and checkout_created_at = ${order.checkoutCreated} and adjustments = ${sql.json(order.adjustments)}::jsonb
     ) as same_state, paid_at, paid_time_source
     from public.stripe_verified_payments where stripe_payment_intent_id = ${order.intentId}
   `;
@@ -153,20 +154,21 @@ async function compareOrder(order: Order) {
 
 async function saveOrders(orders: Order[]) {
   if (!orders.length) return;
+  const sql = journalDatabase();
   const payload = orders.map(order => ({
     intent_id: order.intentId, session_id: order.sessionId, charge_id: order.chargeId,
     price_ids: order.priceIds, product_key: order.productKey, amount: order.amount, currency: order.currency,
     live: order.live, checkout_created: order.checkoutCreated, paid_at: order.paidAt,
     paid_time_source: order.paidTimeSource, observed_at: order.observedAt, adjustments: order.adjustments,
   }));
-  await journalDatabase()`
+  await sql`
     insert into public.stripe_verified_payments as journal (
       stripe_payment_intent_id, stripe_checkout_session_id, stripe_charge_id, stripe_price_ids, product_key,
       amount_minor, currency, livemode, checkout_created_at, paid_at, paid_time_source, observed_at, adjustments
     )
     select intent_id, session_id, charge_id, price_ids, product_key, amount, currency, live,
            checkout_created, paid_at, paid_time_source, observed_at, adjustments
-    from jsonb_to_recordset(${JSON.stringify(payload)}::jsonb) as input(
+    from jsonb_to_recordset(${sql.json(payload)}::jsonb) as input(
       intent_id text, session_id text, charge_id text, price_ids text[], product_key text,
       amount bigint, currency text, live boolean, checkout_created timestamptz, paid_at timestamptz,
       paid_time_source text, observed_at timestamptz, adjustments jsonb

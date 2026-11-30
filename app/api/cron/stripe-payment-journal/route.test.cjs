@@ -43,8 +43,10 @@ async function main() {
     `);
     const sql = async (strings, ...params) => {
       const statement = strings.reduce((out, chunk, index) => out + (index ? "$" + index : "") + chunk, "");
-      return (await db.query(statement, params)).rows;
+      // Match Postgres.js, which JSON-encodes even strings bound to JSONB.
+      return (await db.query(statement, params, { serializers: { 3802: JSON.stringify } })).rows;
     };
+    sql.json = value => value;
     if (fixture) {
       fixture.server.listen(0, "127.0.0.1");
       await once(fixture.server, "listening");
