@@ -25,6 +25,7 @@ module.exports = {
     { loc: '/varfor-relationsvarning' },
   ],
   exclude: [
+    '/kontrollcenter',
     '/no', '/no/*',
     "/persona-v61", "/persona-v61/*",
     "/persona",

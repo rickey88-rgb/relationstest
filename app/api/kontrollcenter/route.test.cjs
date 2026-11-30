@@ -1,0 +1,78 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- PostgreSQL integration harness. */
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { test } = require("node:test");
+const { PGlite } = require("@electric-sql/pglite");
+const loadModule = require("../../autism-test/test/test-loader.cjs");
+
+test("the dashboard is admin-only and reads Stripe facts as Stockholm days and separate currencies", async () => {
+  const db = new PGlite();
+  const fromApp = name => path.resolve(__dirname, "../../", name);
+  const migration = name => fs.readFileSync(path.join(__dirname, "../../../supabase/migrations", name), "utf8");
+  const identity = "15207de8-f63a-48de-a12f-8a8eedcf7a63";
+  const token = "Bearer synthetic-admin-only";
+  let queries = 0;
+  const sql = async (strings, ...params) => {
+    queries += 1;
+    const statement = strings.reduce((result, part, index) => result + (index ? "$" + index : "") + part, "");
+    return (await db.query(statement, params)).rows;
+  };
+  sql.array = value => value;
+
+  try {
+    await db.exec("create role anon; create role authenticated;");
+    await db.exec(migration("202611300001_stripe_verified_payment_journal.sql"));
+    await db.exec(migration("202611300003_controlcenter_sales_views.sql"));
+    const load = loadModule({
+      postgres: { default: () => sql },
+      "../_lib/authSession.server": { authenticatedUser: async () => null },
+      "../_lib/testAccounts/directAuth.server": { directIdentity: async actual => actual === token ? { userId: identity } : actual === "Bearer customer" ? { userId: "other" } : null },
+    });
+    const { npfPrices } = load(fromApp("_content/npfPricing.ts"));
+    const { GET } = load(path.join(__dirname, "route.ts"));
+    const request = (query, header) => new Request("https://example.test/api/kontrollcenter?" + query, { headers: header ? { authorization: header } : undefined });
+    process.env.RV_CONTROLCENTER_ADMIN_USER_IDS = identity;
+    process.env.RV_CONTROLCENTER_DATABASE_URL = "postgres://rv_controlcenter_reader@isolated.example.test/postgres";
+    assert.equal((await GET(request("period=all"))).status, 401);
+    assert.equal((await GET(request("period=all", "Bearer customer"))).status, 403);
+    assert.equal(queries, 0, "do not read report data until the verified administrator is authorized");
+
+    const { current, previous } = npfPrices.adhd_test;
+    const insert = await db.query(`insert into public.stripe_verified_payments values
+      ('pi_1','cs_1','ch_1',array[$1::text],'adhd_test',3900,'sek',true,'2026-03-28 22:00Z','2026-03-28 22:58Z','stripe_event','2026-03-30 00:00Z','[]'),
+      ('pi_2','cs_2','ch_2',array[$2::text],'adhd_test',7900,'sek',true,'2026-03-29 21:00Z','2026-03-29 22:10Z','stripe_event','2026-03-30 00:00Z',$3::jsonb),
+      ('pi_3','cs_3','ch_3',array['price_usd'],'iq_test',1199,'usd',true,'2026-03-29 22:00Z','2026-03-29 22:20Z','stripe_event','2026-03-30 00:00Z','[]'),
+      ('pi_4','cs_4','ch_4',array['price_test'],'unmapped',900,'sek',false,'2026-03-29 22:00Z','2026-03-29 23:00Z','stripe_event','2026-03-30 00:00Z','[]')`,
+    [previous.priceId, current.priceId, JSON.stringify([{ id: "re_test", kind: "refund", status: "succeeded", amount_minor: 1200, currency: "sek", created_at: "2026-03-30T00:00:00Z" }])]);
+    assert.equal(insert.affectedRows, 4);
+    await db.exec("set role rv_controlcenter_reader");
+    await assert.rejects(db.query("select * from public.stripe_verified_payments"), { code: "42501" });
+    const writable = await db.query("select has_table_privilege(current_user, 'rv_controlcenter.sales_daily', 'UPDATE') as allowed");
+    assert.equal(writable.rows[0].allowed, false);
+    await assert.rejects(db.query("update rv_controlcenter.sales_daily set orders=2"), { code: "55000" });
+    const result = await GET(request("period=custom&from=2026-03-30&to=2026-03-30", token));
+    const body = await result.json();
+    assert.equal(result.status, 200, JSON.stringify(body));
+    assert.equal(result.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(body.period, { from: "2026-03-30", to: "2026-03-30" });
+    assert.equal(body.comparison.from, "2026-03-29");
+    assert.deepEqual(body.sales.map(row => [row.day, row.currency, row.gross]).sort(), [
+      ["2026-03-30", "SEK", 7900], ["2026-03-30", "USD", 1199],
+    ], "the prior payment is 28 March in Stockholm and outside both returned periods");
+    assert.equal(body.adjustments[0].amount, 1200);
+    assert.equal(body.prices[0].firstObserved, "2026-03-30");
+    assert(!JSON.stringify(body).includes("pi_2"));
+    assert.equal((await GET(request("period=custom&from=2026-02-30&to=2026-03-30", token))).status, 400);
+
+    const { selectPeriods, stockholmDay, totals } = load(fromApp("kontrollcenter/report.ts"));
+    assert.equal(stockholmDay(new Date("2026-03-29T22:00:00Z")), "2026-03-30");
+    assert.equal(stockholmDay(new Date("2026-11-01T22:00:00Z")), "2026-11-01");
+    assert.equal(selectPeriods(new URLSearchParams("period=7"), "2026-03-30", null).period.from, "2026-03-24");
+    assert.deepEqual(totals(body.sales, body.adjustments, body.period, "SEK"), {
+      orders: 1, gross: 7900, refunds: 1200, refundCount: 1, disputes: 0, average: 7900,
+    });
+  } finally {
+    await db.close();
+  }
+});

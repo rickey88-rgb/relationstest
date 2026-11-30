@@ -11,12 +11,13 @@ export default function LocalizedDocument({ children, header, footer }: {
 }) {
   const pathname = usePathname();
   const norsk = pathname === "/no" || pathname?.startsWith("/no/");
+  const controlcenter = pathname === "/kontrollcenter";
   return <html lang={norsk ? "nb-NO" : "sv"}>
     <body className="antialiased">
-      <Analytics market={norsk ? "no" : "sv"} />
-      {!norsk && header}
+      {!controlcenter && <Analytics market={norsk ? "no" : "sv"} />}
+      {!norsk && !controlcenter && header}
       {children}
-      {!norsk && footer}
+      {!norsk && !controlcenter && footer}
     </body>
   </html>;
 }
