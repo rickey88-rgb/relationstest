@@ -3,7 +3,6 @@ import { GET as restoreCheckout } from "../../audhd-checkout/restore/route";
 import { GET as restoreRecovery } from "../../audhd-recovery/restore/route";
 import { bookAccessCookieOptions } from "../../../_lib/bookAccess.server";
 import { bookDeliveryHeaders } from "../../../_lib/bookDelivery.server";
-import { parseBookAttribution } from "../../../_lib/liteAutismProof.server";
 import { norwayStripeEnvironment } from "../../../_lib/norwayLaunch.server";
 import { norwegianBookAmount } from "../../../_lib/norwegianBook";
 import { bookCheckoutEnabled, guestBookCookieFrom, norwegianBookEdition, startGuestBookCheckout } from "../../../_lib/overthinkingBook.server";
@@ -39,7 +38,7 @@ export async function POST(request: NextRequest) {
       }
     }
     const guest = guestBookCookieFrom(request, norwegianBookEdition);
-    const { result, cookie } = await startGuestBookCheckout(guest, norwegianBookEdition, parseBookAttribution(data?.analytics), offerPrice);
+    const { result, cookie } = await startGuestBookCheckout(guest, norwegianBookEdition, null, offerPrice);
     const response = json(result);
     if (cookie) response.cookies.set(norwegianBookEdition.cookie, cookie, bookAccessCookieOptions());
     return response;

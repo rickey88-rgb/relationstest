@@ -10,8 +10,8 @@ analytics.initializeAnalytics(); analytics.pageView("/mina-sidor/analyser/privat
 assert.equal(analytics.trackEvent("page_view", { page_path: "/mina-sidor/analyser/private-purchase" }), false);
 assert.deepEqual(window.dataLayer, []);
 assert.equal(window["ga-disable-G-TEST"], true);
-assert.equal(analytics.safeLocation(window.location.href), "https://www.relationsvarning.se/mina-sidor");
-window.location.href = "https://www.relationsvarning.se/test";
+assert.equal(analytics.safeLocation(window.location.href), "");
+window.location.href = "https://www.relationsvarning.se/bocker";
 analytics.initializeAnalytics(); analytics.pageView("/test");
 assert(!JSON.stringify(window.dataLayer).includes("private-purchase"), "private paths must not leak as initial location or referrer after leaving portal");
 console.log("PASS: account views and events are excluded and private identifiers are stripped from subsequent analytics context.");

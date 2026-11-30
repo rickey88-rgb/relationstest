@@ -17,7 +17,7 @@ export default function Page() {
       <p>Stripe håndterer betalingen og betalingsopplysningene. Vi behandler kjøpsreferanse, pris og betalingsstatus for å levere kjøpet, gi kundestøtte og oppfylle regnskapsplikten. Resend leverer e-post med lenker til kjøpet. Vi bruker Vercel til nettstedet og Supabase til databasen og privat lagring av e-boka. Leverandører kan bruke underleverandører utenfor EØS. Kontakt oss for opplysninger om overføringsgrunnlag.</p>
     </section>
     <section className="space-y-3"><h2 className="text-2xl font-semibold">Valgfri statistikk</h2>
-      <p>Hvis du godtar statistikk, bruker vi Google Analytics til å måle besøk, fremdrift og kjøp. Statistikken inneholder ingen testsvar, poeng, rapporttekst eller e-postadresse. Du kan endre valget med Statistikkinnstillinger nederst på siden.</p>
+      <p>Når besøksstatistikk er aktivert og du samtykker, bruker vi Google Analytics til sidevisninger på forsiden. Funksjonen bruker informasjonskapsler med pseudonyme identifikatorer. Testforløp, resultater og kjøp inngår ikke. Du kan trekke tilbake valget med Statistikkinnstillinger nederst på siden.</p>
     </section>
     <section className="space-y-3"><h2 className="text-2xl font-semibold">Dine rettigheter</h2>
       <p>Du kan be om innsyn, retting, sletting eller begrensning, og om å få utlevert opplysninger der reglene gir deg rett til det. Du kan klage til en tilsynsmyndighet, for eksempel Datatilsynet i Norge eller Integritetsskyddsmyndigheten i Sverige. Opplysninger vi må beholde etter loven kan lagres videre.</p>

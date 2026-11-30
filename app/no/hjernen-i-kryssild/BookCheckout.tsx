@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { norwegian } from "../../_content/market";
-import { captureGa4CheckoutAttribution, trackEvent } from "../../_analytics/analytics";
+import { trackEvent } from "../../_analytics/analytics";
 
 export default function BookCheckout({ offer, enabled }: { offer: boolean; enabled: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -13,10 +13,9 @@ export default function BookCheckout({ offer, enabled }: { offer: boolean; enabl
     setBusy(true);
     setMessage("");
     try {
-      const analytics = await captureGa4CheckoutAttribution();
       const response = await fetch("/api/books/hjernen-i-kryssild", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ offer: useOffer, analytics }),
+        body: JSON.stringify({ offer: useOffer }),
       });
       const body = await response.json();
       if (response.status === 403 && body.error === "offer") {

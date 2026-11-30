@@ -60,11 +60,11 @@ export default function Quickcheck() {
   useEffect(() => {
     if (view !== "result" || !result) return;
     if (!resultViewed.current) {
-      trackEvent("quickcheck_result_view", { test_id: "red_flags_quickcheck", dominant_dimension: result.ranked[0] });
+      trackEvent("quickcheck_result_view", { test_id: "red_flags_quickcheck" });
       resultViewed.current = true;
     }
     if (!recommendationsViewed.current && result.recommendations.length) {
-      trackEvent("quickcheck_recommendation_view", { test_id: "red_flags_quickcheck", dominant_dimension: result.ranked[0] });
+      trackEvent("quickcheck_recommendation_view", { test_id: "red_flags_quickcheck" });
       recommendationsViewed.current = true;
     }
   }, [result, view]);
@@ -141,7 +141,7 @@ export default function Quickcheck() {
       <section data-flow="card" className={panel} aria-labelledby="recommendations-heading">
         <h2 id="recommendations-heading" className="text-2xl font-semibold">Fördjupa det som sticker ut</h2>
         <p className="mt-3 leading-7 text-neutral-700">Här visas bara nästa steg som passar de högst rankade områdena i dina svar.</p>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">{result.recommendations.map((recommendation, position) => <Link data-flow="inset" key={recommendation.href} href={recommendation.href} onClick={() => trackEvent("quickcheck_specialist_test_click", { target_route: recommendation.href, destination_test: recommendation.target, dominant_dimension: result.ranked[0], recommendation_position: position + 1, position: position + 1 })} className="rounded-xl border border-neutral-200 p-5 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"><h3 className="font-semibold">{recommendation.title}</h3><p className="mt-2 text-sm leading-6 text-neutral-600">{recommendation.description}</p><span className="mt-4 inline-block font-semibold underline underline-offset-4">Gå till testet</span></Link>)}</div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">{result.recommendations.map((recommendation, position) => <Link data-flow="inset" key={recommendation.href} href={recommendation.href} onClick={() => trackEvent("quickcheck_specialist_test_click", { target_route: recommendation.href, destination_test: recommendation.target, recommendation_position: position + 1, position: position + 1 })} className="rounded-xl border border-neutral-200 p-5 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"><h3 className="font-semibold">{recommendation.title}</h3><p className="mt-2 text-sm leading-6 text-neutral-600">{recommendation.description}</p><span className="mt-4 inline-block font-semibold underline underline-offset-4">Gå till testet</span></Link>)}</div>
       </section>
 
       <ShareTest

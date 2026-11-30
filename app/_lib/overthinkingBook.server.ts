@@ -10,7 +10,7 @@ import { directPortalEnabled } from "./testAccounts/directPublic";
 import { OVERTHINKING_BOOK } from "./overthinkingBook";
 import { STEINLER_BOOK } from "./steinlerBook";
 import { LITE_AUTISM_ANALYSIS_PRICE, LITE_AUTISM_BOOK, liteAutismBookAmount } from "./liteAutismBook";
-import { sealBookAttribution, type BookAttribution } from "./liteAutismProof.server";
+import { type BookAttribution } from "./liteAutismProof.server";
 import { ownedBookCheckouts, recordBookCheckout, type BookCheckout } from "./overthinkingBookStore.server";
 import { capturedBookPayment, stripeObjectId as idOf } from "./bookPayment.server";
 
@@ -305,7 +305,6 @@ async function createBookSession(stripe: Stripe, price: string, live: boolean, o
     metadata: {
       rv_product: book.product,
       ...(context.guestHash ? { rv_guest_hash: context.guestHash, rv_book_price: price } : {}),
-      ...((liteAutism || norwegianBook) && context.attribution ? { rv_book_ga4: sealBookAttribution(context.attribution) } : {}),
     },
     success_url: origin + context.successPath,
     cancel_url: origin + cancelPath,

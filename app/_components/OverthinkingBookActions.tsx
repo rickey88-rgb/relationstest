@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { captureGa4CheckoutAttribution, trackEvent, trackEventBeforeNavigation } from "../_analytics/analytics";
+import {  trackEvent } from "../_analytics/analytics";
 import { directAuthClient } from "../_lib/testAccounts/directClient";
 import { OVERTHINKING_BOOK as book } from "../_lib/overthinkingBook";
 import { STEINLER_BOOK } from "../_lib/steinlerBook";
@@ -45,9 +45,8 @@ export function OverthinkingBuyButton({ enabled, direct, className, label = "Kö
     });
 
     try {
-      const attribution = isLiteAutism ? await captureGa4CheckoutAttribution() : null;
       const checkoutPath = offer.api + (analysisOffer ? "?guest=1&offer=analysis" : "?guest=1");
-      const response = await bookRequest(checkoutPath, direct, "POST", undefined, true, attribution ? JSON.stringify(attribution) : undefined);
+      const response = await bookRequest(checkoutPath, direct, "POST", undefined, true);
       if (response.status === 401) {
         try { localStorage.setItem(pendingBookKey, String(Date.now())); } catch { /* The library is still available manually. */ }
         window.location.assign(direct ? "/mina-sidor?bok=kop#bibliotek" : "/logga-in?bok=kop");
@@ -56,12 +55,7 @@ export function OverthinkingBuyButton({ enabled, direct, className, label = "Kö
       if (!response.ok) throw new Error("Checkout unavailable");
       const result = await response.json();
       if (result.kind === "checkout" && new URL(result.url).origin === "https://checkout.stripe.com") {
-        if (isLiteAutism) {
-          trackEventBeforeNavigation("begin_checkout", {
-            value: price, currency: "SEK",
-            items: [{ item_id: offer.product, item_name: offer.title, price, quantity: 1 }],
-          }, () => window.location.assign(result.url));
-        } else window.location.assign(result.url);
+        window.location.assign(result.url);
       } else if (result.kind === "guest_return") {
         window.location.assign(offer.path + "/tack");
       } else if (result.kind === "owned" || result.kind === "pending") {

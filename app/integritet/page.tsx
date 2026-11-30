@@ -73,16 +73,11 @@ export default function IntegritetPage() {
 
       <h3 style={{ marginTop: 18, fontSize: 16 }}>Valfri besöksstatistik med Google Analytics</h3>
       <p style={{ opacity: 0.9 }}>
-        Om du godkänner statistik använder vi Google Analytics 4 för att förstå sidbesök
-        och hur test- och köpflöden används. Det omfattar testets namn, start, framsteg,
-        slutförande, tidsåtgång och köpbelopp. För AuDHD kan ett Stripe-verifierat köp
-        kopplas till Google Analytics pseudonyma klient- och sessionsidentifierare för att
-        mätningen ska räknas en gång och tillskrivas rätt besök. Testsvar, testpoäng och
-        profiltyper skickas inte.
-        Google Analytics använder cookies efter ditt godkännande. Du kan avvisa statistik
-        och ändå använda testerna och köpa resultat. Ändra eller återkalla ditt val via
-        Statistikinställningar i sidfoten; då stoppas fortsatt mätning och sajtens
-        Google Analytics-cookies tas bort.
+        När besöksstatistiken är aktiverad och du godkänner den använder vi Google Analytics
+        för sidvisningar på startsidan och boköversikten. Statistikfunktionen använder kakor
+        med pseudonyma identifierare. Teststeg, resultat och köp ingår inte. Du kan avvisa
+        statistik och ändå använda tjänsten. Statistikinställningar i sidfoten låter dig
+        återkalla ditt val och rensar sajtens statistikkakor.
       </p>
 
       <h2 style={{ marginTop: 22, fontSize: 18 }}>4. Betalningsleverantör (Stripe)</h2>

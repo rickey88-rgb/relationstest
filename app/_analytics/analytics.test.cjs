@@ -1,57 +1,65 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Executable Node regression harness. */
+/* eslint-disable @typescript-eslint/no-require-imports -- Executable network-boundary regression harness. */
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const createLoader = require("../autism-test/test/test-loader.cjs");
 
-const stored = new Map();
+const store = new Map([["rv_analytics_consent_v1", "granted"]]);
 const storage = {
-  getItem: key => stored.get(key) ?? null,
-  setItem: (key, value) => stored.set(key, String(value)),
-  removeItem: key => stored.delete(key),
-  get length() { return stored.size; },
-  key: index => [...stored.keys()][index] ?? null,
+  getItem: key => store.get(key) ?? null,
+  setItem: (key, value) => store.set(key, value),
+  removeItem: key => store.delete(key),
+  get length() { return store.size; },
+  key: index => [...store.keys()][index],
 };
 global.localStorage = storage;
-global.document = { cookie: "", referrer: "", title: "Test" };
+global.document = { cookie: "", referrer: "https://checkout.stripe.com/session/private", title: "private title" };
 global.window = {
-  localStorage: storage,
-  sessionStorage: storage,
-  location: { href: "https://www.relationsvarning.se/test", origin: "https://www.relationsvarning.se", hostname: "www.relationsvarning.se" },
+  localStorage: storage, sessionStorage: storage, dispatchEvent: () => true,
+  location: new URL("https://www.relationsvarning.se/?utm_source=tiktok&utm_medium=organic_social&utm_campaign=SECRET&session_id=SECRET"),
   dataLayer: [],
-  dispatchEvent: () => true,
 };
+const load = id => createLoader({ "./config": { GA_MEASUREMENT_ID: id } })(path.join(__dirname, "analytics.ts"));
 
-const analytics = createLoader({ "./config": { GA_MEASUREMENT_ID: "G-TEST" } })(path.join(__dirname, "analytics.ts"));
+process.env.NEXT_PUBLIC_RV_SCOPED_GA4_TAG_ID = "G-OLD123";
+const legacy = load("G-OLD123");
+legacy.initializeAnalytics();
+legacy.setConsent("granted");
+legacy.pageView("/");
+assert.deepEqual(window.dataLayer, [], "the tag connected to Google Ads cannot be selected");
+
+delete storage.getItem;
+storage.getItem = key => store.get(key) ?? null;
+store.delete("rv_analytics_consent_v2");
+process.env.NEXT_PUBLIC_RV_SCOPED_GA4_TAG_ID = "G-SAFE123";
+const analytics = load("G-OLD123");
+analytics.initializeAnalytics();
+assert.equal(analytics.statisticsPreference(), "unknown", "old consent cannot activate the new purpose");
+assert.deepEqual(window.dataLayer, []);
 analytics.setConsent("granted");
 analytics.initializeAnalytics();
-assert.equal(analytics.trackEvent("paywall_view", {
-  test_id: "autism_test",
-  test_name: "Autismtest för vuxna",
-  attempt_id: "attempt-1",
-  paywall_version: "personal-finding-v2",
-  release_id: "rv-ga4-2026-10-08-etapp-1",
-  price: 39,
-  currency: "SEK",
-  answers: "never-send",
-  score: 99,
-  profile_type: "never-send",
-}), true);
-const sent = Array.from(window.dataLayer.at(-1));
-assert.equal(sent[0], "event");
-assert.equal(sent[1], "paywall_view");
-assert.deepEqual(sent[2], {
-  test_id: "autism_test",
-  test_name: "Autismtest för vuxna",
-  attempt_id: "attempt-1",
-  paywall_version: "personal-finding-v2",
-  release_id: "rv-ga4-2026-10-08-etapp-1",
-  price: 39,
-  currency: "SEK",
-  send_to: "G-TEST",
-  transport_type: "beacon",
-});
-analytics.setConsent("denied");
+analytics.pageView("/");
+analytics.pageView("/");
+const messages = window.dataLayer.map(entry => Array.from(entry));
+assert.equal(messages.filter(entry => entry[0] === "event").length, 1);
+assert.deepEqual(messages.at(-1), ["event", "page_view", {
+  page_path: "/",
+  page_location: "https://www.relationsvarning.se/?utm_source=tiktok&utm_medium=organic_social",
+  page_title: "Relationsvarning",
+  page_referrer: "",
+  ignore_referrer: true,
+  send_to: "G-SAFE123",
+}]);
+assert.equal(analytics.trackEvent("quickcheck_result_view", { dominant_dimension: "PRIVATE" }), false);
+assert.equal(analytics.trackEvent("purchase", { item_id: "autism_test" }), false);
+
+window.location = new URL("https://www.relationsvarning.se/adhd-test/test?ad_id=SECRET");
+analytics.initializeAnalytics();
 const count = window.dataLayer.length;
-assert.equal(analytics.trackEvent("begin_checkout", { test_id: "autism_test" }), false);
+assert.equal(window["ga-disable-G-SAFE123"], true);
+assert.equal(analytics.trackEvent("page_view"), false);
+assert.equal(analytics.consent(), "denied");
+analytics.setConsent("denied");
 assert.equal(window.dataLayer.length, count);
-console.log("PASS: GA4 allowlist retains funnel identity/version/release fields, filters sensitive fields, and respects denied consent.");
+assert(!JSON.stringify(messages).includes("SECRET"));
+assert(!JSON.stringify(messages).includes("stripe.com/session"));
+console.log("PASS: explicit tag and consent, Stripe referral ignored, only generic page views, no sensitive events or purchase data.");

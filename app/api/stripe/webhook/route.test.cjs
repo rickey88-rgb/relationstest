@@ -9,7 +9,6 @@ process.env.STRIPE_WEBHOOK_SECRET = "local-webhook-test-placeholder";
 let signatureAccepted = true;
 let processed = 0;
 let processingFailure = null;
-let deliveryFailure = null;
 let eventType = "checkout.session.completed";
 let revocationCalls = 0;
 let recoveryRevocationCalls = 0;
@@ -27,14 +26,6 @@ class StripeWebhookProcessingError extends Error {
     this.source = source;
   }
 }
-class Ga4PurchaseDeliveryError extends Error {
-  constructor(stage, source) {
-    super("GA4 purchase delivery failed");
-    this.name = "Ga4PurchaseDeliveryError";
-    this.stage = stage;
-    this.source = source;
-  }
-}
 class StripeMock {
   constructor() {
     this.webhooks = { constructEvent: () => {
@@ -48,7 +39,6 @@ const route = createLoader({
   stripe: { default: StripeMock },
   "../../../_lib/stripeWebhook.server": { StripeWebhookProcessingError, processStripeWebhookEvent: async () => { processed += 1; if (processingFailure) throw processingFailure; return { kind: "recorded", duplicate: webhookDuplicate, productKey: "audhd_test", paid: true, checkoutSessionId: "cs_live_audhd123" }; } },
   "../../../_lib/paymentsDb.server": { recordVerifiedStripePayment: async () => ({ duplicate: false }) },
-  "../../../_lib/ga4PurchaseDelivery.server": { Ga4PurchaseDeliveryError, deliverPendingGa4Purchase: async sessionId => { assert.equal(sessionId, "cs_live_audhd123"); if (deliveryFailure) throw deliveryFailure; } },
   "../../../_lib/audhdCheckoutAttemptsDb.server": { revokeAudhdCheckoutAccessForPaymentIntent: async paymentIntent => { assert.equal(paymentIntent, "pi_audhd123"); revocationCalls += 1; return true; }, loadAudhdRecoveryCandidateAnswers: async input => { assert.deepEqual(input, { checkoutReferenceId: "audhd_12345678901234567890123456789012", checkoutSessionId: "cs_live_audhd123" }); return recoveryCandidate ? { ciphertext: "cipher", iv: "iv", authTag: "tag" } : null; } },
   "../../../_lib/audhdCheckoutAttempt.server": { decryptAudhdCheckoutAnswers: value => answersValid && value.ciphertext === "cipher" ? { answers: Array(48).fill(2), contextAnswers: Array(6).fill(2) } : null },
   "../../../_lib/audhdRecoveryDb.server": { revokeAudhdRecoveryGrantsForPaymentIntent: async paymentIntent => { assert.equal(paymentIntent, "pi_audhd123"); recoveryRevocationCalls += 1; return true; } },
@@ -102,16 +92,6 @@ function request(signature = "test-signature") {
   assert.equal(response.status, 200, "safety-email failure must not turn a paid webhook into a failed payment flow");
   assert.equal(safetyEmailCalls, 2);
   webhookDuplicate = true;
-
-  const originalDeliveryConsoleError = console.error;
-  const deliveryLogs = [];
-  console.error = message => deliveryLogs.push(message);
-  deliveryFailure = new Ga4PurchaseDeliveryError("transport", new Error("GA4 unavailable"));
-  response = await route.POST(request());
-  deliveryFailure = null;
-  console.error = originalDeliveryConsoleError;
-  assert.equal(response.status, 200, "a pending GA4 delivery must not fail an already-recorded Stripe webhook");
-  assert.deepEqual(deliveryLogs, [JSON.stringify({ event: "ga4_purchase_delivery_failed", stage: "transport", error_class: "Error" })]);
 
   eventType = "charge.refunded";
   response = await route.POST(request());

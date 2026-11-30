@@ -1,9 +1,6 @@
 import type Stripe from "stripe";
 import { identifyPaymentProduct } from "./paymentProductCatalog.server";
 import type { StripePaymentLineItem, VerifiedStripePayment } from "./paymentsDb.server";
-import { LITE_AUTISM_BOOK, liteAutismBookAmount } from "./liteAutismBook";
-import { NORWEGIAN_BOOK, norwegianBookAmount } from "./norwegianBook";
-import { readBookAttribution } from "./liteAutismProof.server";
 
 const SUPPORTED_EVENT_TYPES = new Set([
   "checkout.session.completed",
@@ -82,17 +79,6 @@ export async function processStripeWebhookEvent(event: Stripe.Event, dependencie
   const paymentLinkId = idOf(session.payment_link);
   const productKey = await atStage("product_map", () => identifyPaymentProduct({ priceIds: lineItems.map((item) => item.priceId), paymentLinkId }));
   const isPaid = session.status === "complete" && session.payment_status === "paid";
-  const norwegianBook = productKey === NORWEGIAN_BOOK.product;
-  const expectedBookAmount = norwegianBook ? norwegianBookAmount(lineItems[0]?.priceId) : liteAutismBookAmount(lineItems[0]?.priceId);
-  const expectedProductId = (norwegianBook ? process.env.NORWAY_BOOK_PRODUCT_ID : process.env.LITE_AUTISM_BOOK_PRODUCT_ID)?.trim();
-  const bookAttribution = (norwegianBook || productKey === LITE_AUTISM_BOOK.product) && session.livemode && isPaid &&
-    session.mode === "payment" && paymentLinkId === null && session.metadata?.rv_product === productKey &&
-    expectedBookAmount !== null && session.amount_total === expectedBookAmount && session.currency === (norwegianBook ? "nok" : "sek") &&
-    !stripeLineItems.has_more && stripeLineItems.data.length === 1 &&
-    lineItems[0]?.quantity === 1 && lineItems[0].unitAmountOre === expectedBookAmount &&
-    lineItems[0].priceId === session.metadata.rv_book_price &&
-    Boolean(lineItems[0].productId && lineItems[0].productId === expectedProductId)
-    ? readBookAttribution(session.metadata.rv_book_ga4) : null;
   const payment = {
     eventId: event.id,
     eventType: event.type,
@@ -108,7 +94,6 @@ export async function processStripeWebhookEvent(event: Stripe.Event, dependencie
     paymentStatus: session.payment_status,
     paidAt: isPaid ? new Date(event.created * 1000) : null,
     lineItems,
-    ...(bookAttribution ? { bookAttribution } : {}),
   } satisfies VerifiedStripePayment;
 
   const recorded = await atStage("database_ledger", () => dependencies.recordPayment(payment));

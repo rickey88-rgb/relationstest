@@ -4,7 +4,6 @@ import { runCleanupScope } from "../accountCleanupScope.server";
 import { adapter, registeredAdapters, flags, consentVersion } from "./adapter";
 import { paymentConfig, stripeClient } from "./payment.server";
 import { npfCurrentPrice } from "../../_content/npfPricing";
-import { npfCheckoutAnalyticsMetadata } from "./npfPurchaseAnalytics.server";
 import * as store from "./store.server";
 import * as service from "./service.server";
 import { cleanup, health } from "./operations.server";
@@ -118,7 +117,7 @@ export function directCustomerHandler(overrides: Partial<typeof defaults> = {}) 
         const id = await d.store.createAttempt(product, body.payload, secret, config.price, guestProcessingConsentVersion);
         // Identifiers are in a fragment: the Vercel HTTP request never receives them.
         const session = await stripe.checkout.sessions.create({ mode: "payment", client_reference_id: "ta:" + id,
-          metadata: { rv_flow: "direct_customer_v1", ...npfCheckoutAnalyticsMetadata(product, body.analytics) }, payment_intent_data: { metadata: { rv_flow: "direct_customer_v1" } },
+          metadata: { rv_flow: "direct_customer_v1" }, payment_intent_data: { metadata: { rv_flow: "direct_customer_v1" } },
           line_items: [{ price: config.price, quantity: 1 }], allow_promotion_codes: false,
           success_url: allowed + "/mina-sidor#attempt=" + id, cancel_url: allowed + (isV61 ? "/persona-v61" : model.testPath ?? "/" + model.slug + "-test/test"),
           expires_at: Math.floor(Date.now() / 1000) + 1800,

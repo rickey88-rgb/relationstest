@@ -60,7 +60,7 @@ async function testCheckout(amount) {
         assert.equal(input.cancel_url, origin + (isOffer ? "/autism-test/test" : "/" + slug + "#kop"));
         assert.equal(input.adaptive_pricing?.enabled, isOffer ? false : undefined);
         assert.match(options.idempotencyKey, /^lite-autism-book-[a-f0-9]{64}$/);
-        assert.deepEqual(signatures.readBookAttribution(input.metadata.rv_book_ga4), attribution);
+        assert.equal(input.metadata.rv_book_ga4, undefined, "book checkout must not contain Google attribution");
         assert.ok(!JSON.stringify(input.metadata).includes(attribution.clientId));
         return Object.assign(session, { metadata: input.metadata });
       },
@@ -135,7 +135,7 @@ async function testCheckout(amount) {
       recordPayment: async payment => { booked = payment; return { duplicate: false }; } },
   );
   assert.equal(result.productKey, "lite_autism_book");
-  assert.deepEqual(booked.bookAttribution, attribution);
+  assert.equal(booked.bookAttribution, undefined, "verified book purchases do not enqueue Google analytics");
   assert.equal(booked.amountTotalOre, amount);
   assert.equal(booked.currency, "sek");
 
@@ -163,46 +163,4 @@ async function testCheckout(amount) {
   item.price.product = "prod_other";
   assert.equal((await guest()).status, 403);
   item.price.product = product;
-}
-
-test("the existing GA4 queue sends the book's verified standard order once at 149 SEK", () => testGa4(149));
-test("the existing GA4 queue sends the book's verified cross-sell order once at 99 SEK", () => testGa4(99));
-
-async function testGa4(price) {
-  const checkout = "cs_live_bookGa4";
-  const originalFetch = global.fetch;
-  process.env.DATABASE_URL = "postgresql://fixture/example";
-  process.env.GA4_MEASUREMENT_PROTOCOL_API_SECRET = "analytics_fixture";
-  let sent = false;
-  let events;
-  const load = createLoader({
-    postgres: { default: () => async parts => {
-      const sql = parts.join(" ");
-      if (sql.includes("returning delivery.stripe_checkout_session_id")) return sent ? [] : [{
-        stripe_checkout_session_id: checkout, transaction_id: checkout, ga4_client_id: "391081.902932",
-        ga4_session_id: "1202123", paid_at: new Date(), product_key: "lite_autism_book", amount_total_ore: price * 100,
-      }];
-      if (sql.includes("set delivered_at = now()")) sent = true;
-      return [];
-    } },
-  });
-  global.fetch = async (url, input) => {
-    assert.equal(new URL(url).hostname, "www.google-analytics.com");
-    ({ events } = JSON.parse(input.body));
-    return { ok: true };
-  };
-  try {
-    const ga4 = load(path.resolve(__dirname, "../../../_lib/ga4PurchaseDelivery.server.ts"));
-    assert.deepEqual(await ga4.deliverPendingGa4Purchase(checkout), { kind: "delivered" });
-    assert.deepEqual(await ga4.deliverPendingGa4Purchase(checkout), { kind: "not_pending" });
-    assert.deepEqual(events, [{
-      name: "purchase", params: {
-        transaction_id: checkout, value: price, currency: "SEK", session_id: 1202123, engagement_time_msec: 1,
-        items: [{ item_id: "lite_autism_book", item_name: "Lite autism har väl ingen dött av", price, quantity: 1 }],
-      },
-    }]);
-  } finally {
-    global.fetch = originalFetch;
-    delete global.ga4PurchaseDeliverySql;
-  }
 }

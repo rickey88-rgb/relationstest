@@ -2,7 +2,6 @@ import type { Market } from "../../../_content/market";
 import Stripe from "stripe";
 import { NextRequest, NextResponse } from "next/server";
 import { recordVerifiedStripePayment } from "../../../_lib/paymentsDb.server";
-import { deliverPendingGa4Purchase, Ga4PurchaseDeliveryError } from "../../../_lib/ga4PurchaseDelivery.server";
 import { processStripeWebhookEvent, StripeWebhookProcessingError } from "../../../_lib/stripeWebhook.server";
 import { loadAudhdRecoveryCandidateAnswers, revokeAudhdCheckoutAccessForPaymentIntent } from "../../../_lib/audhdCheckoutAttemptsDb.server";
 import { decryptAudhdCheckoutAnswers } from "../../../_lib/audhdCheckoutAttempt.server";
@@ -38,10 +37,6 @@ function safeErrorCode(error: unknown) {
 }
 
 function logProcessingFailure(error: unknown) {
-  if (error instanceof Ga4PurchaseDeliveryError) {
-    console.error(JSON.stringify({ event: "ga4_purchase_delivery_failed", stage: error.stage, error_class: safeErrorClass(error.source) }));
-    return;
-  }
   const isStagedFailure = error instanceof StripeWebhookProcessingError;
   const source = isStagedFailure ? error.source : error;
   const commit = process.env.VERCEL_GIT_COMMIT_SHA;
@@ -98,11 +93,6 @@ export async function POST(request: NextRequest) {
       recordPayment: recordVerifiedStripePayment,
     });
     if (processed.kind === "recorded") {
-      // The payment ledger and optional GA4 outbox are already committed. A
-      // Measurement Protocol outage must not turn a verified Stripe payment
-      // into a failed webhook delivery.
-      try { await deliverPendingGa4Purchase(processed.checkoutSessionId); }
-      catch (error) { logProcessingFailure(error); }
       // Only a newly-ledgered, live verified AuDHD purchase can request the
       // personal safety email. A duplicate webhook does not send again.
       if (!processed.duplicate && (processed.productKey === "audhd_test" || processed.productKey === "audhd_test_no") && processed.paid) {
