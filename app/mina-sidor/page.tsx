@@ -13,6 +13,8 @@ import { BookLibrary } from "../_components/OverthinkingBookActions";
 import { bookLibraryEnabled } from "../_lib/overthinkingBook.server";
 import { legacyBookLibraryEnabled } from "../_lib/legacyBookLibrary.server";
 import { directPortalEnabled } from "../_lib/testAccounts/directPublic";
+import { isControlcenterAdmin } from "../kontrollcenter/access.server";
+import ControlcenterLink from "./ControlcenterLink";
 
 export const metadata: Metadata = {
   title: "Mina sidor | Relationsvarning",
@@ -74,6 +76,7 @@ export default async function MyPages({ searchParams }: { searchParams: Promise<
 
       <div className={styles.content}>
         <p className={styles.signedInAs}>Inloggad som {email}</p>
+        {isControlcenterAdmin(user) && <div className="mb-5"><ControlcenterLink /></div>}
         <TestAccountEntry />
         <section className={styles.welcome} aria-labelledby="welcome-title">
           <div className={styles.welcomeCopy}>

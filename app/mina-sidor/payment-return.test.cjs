@@ -4,12 +4,20 @@ const {renderToStaticMarkup}=require('react-dom/server'),createLoader=require('.
 const load=createLoader(),models=load(path.join(__dirname,'../_lib/testAccounts/adapter.ts')).registeredAdapters();
 const {describeAnswers}=load(path.join(__dirname,'../_lib/testAccounts/answerDescriptions.ts'));
 const id='11111111-1111-4111-8111-111111111111';
-const session=user=>({user:{id:user,email:user+'@example.invalid'}});
+const session=user=>({user:{id:user,email:user+'@example.invalid'},access_token:'synthetic-'+user});
 function fixture(product){const model=models.find(m=>m.product===product);let answers;
  for(let n=1;n<=100;n++){try{const value=Array(n).fill(0);model.parse({answers:value,questionVersion:model.questionVersion,reportVersion:model.reportVersion});answers=value;break;}catch{}}
  assert(answers);return {product,title:model.title,result:model.calculate(answers),answers:describeAnswers(product,answers),expiresAt:'2026-11-06T12:00:00Z'};}
-function harness(product,{failGuest=false,hash='#attempt='+id,pending=true,loginError=false,noSession=false,blockedStorage=false,deferGuest=false,recoveryEnabled=false}={}){
+function harness(product,{failGuest=false,hash='#attempt='+id,pending=true,loginError=false,noSession=false,blockedStorage=false,deferGuest=false,recoveryEnabled=false,controlcenterAccess=()=>403}={}){
  const slots=[],calls=[],cleanups=[];let cursor=0,effects=[],listener,tree,focused=0,scrolled=0,closed=false;
+ let currentSession=null;
+ const emit=(event,value)=>{currentSession=value;listener(event,value);};
+ const originalFetch=global.fetch;
+ global.fetch=async(url,options)=>{
+  assert.equal(url,'/api/kontrollcenter/access');
+  assert.equal(options.cache,'no-store');
+  return {status:await controlcenterAccess(options.headers.Authorization)};
+ };
  const item={id,product},entry=fixture(product),list=[{id,product,purchased_at:'2026-10-31',expires_at:entry.expiresAt}],events=new Map();
  let completeGuest;const guestReady=deferGuest?new Promise(resolve=>{completeGuest=resolve;}):Promise.resolve();
  const changed=(a,b)=>!a||!b||a.length!==b.length||a.some((v,i)=>v!==b[i]);
@@ -18,10 +26,10 @@ function harness(product,{failGuest=false,hash='#attempt='+id,pending=true,login
  global.history={replaceState:()=>{window.location.hash='';}};
  const parseClient=createLoader({'@supabase/supabase-js':{}})(path.join(__dirname,'../_lib/testAccounts/directClient.ts'));
  const parseLogin=parseClient.readLoginFragment;
- const client={directAuthClient:()=>{if(blockedStorage)throw Error('Synthetic Safari storage denial');return {auth:{onAuthStateChange:fn=>{listener=fn;return {data:{subscription:{unsubscribe:()=>{closed=true;}}}}},signOut:async()=>{listener('SIGNED_OUT',null);return {};},
+ const client={directAuthClient:()=>{if(blockedStorage)throw Error('Synthetic Safari storage denial');return {auth:{getSession:async()=>({data:{session:currentSession}}),onAuthStateChange:fn=>{listener=fn;return {data:{subscription:{unsubscribe:()=>{closed=true;}}}}},signOut:async()=>{emit('SIGNED_OUT',null);return {};},
   signInWithOtp:async body=>{calls.push({body:{action:'sendOtp',...body}});return {error:null};},
   verifyOtp:async body=>{calls.push({body:{action:'verifyOtp',...body}});assert.equal(body.type,'email');if(body.token){assert.equal(body.email,'synthetic@example.invalid');assert.equal(body.token,'123456');}if(loginError)return {error:{code:'otp_expired'},data:{session:null,user:null}};
-   if(noSession)return {error:null,data:{session:null,user:null}};const value=session('account-a');listener('SIGNED_IN',value);return {error:null,data:{session:value,user:value.user}};}}};},
+   if(noSession)return {error:null,data:{session:null,user:null}};const value=session('account-a');emit('SIGNED_IN',value);return {error:null,data:{session:value,user:value.user}};}}};},
   pendingPurchase:()=>pending?item:null,pendingPurchases:()=>pending?[item]:[],forgetPending:()=>{},readLoginFragment:parseLogin,directLoginRedirect:()=>'/mina-sidor#login',
   readGuestRecovery:parseClient.readGuestRecovery,readGuestRestore:parseClient.readGuestRestore,restoreGuestPurchase:async restored=>{const value=await client.directRequest({action:'guest',id:restored.id,product:restored.product},{possession:true});pending=true;return value;},
   directRequest:async(body,options)=>{calls.push({body,options});if(body.action==='capabilities')return {tests:models,consentVersion:'test-account-storage-v1',guestRecovery:recoveryEnabled};
@@ -41,7 +49,7 @@ function harness(product,{failGuest=false,hash='#attempt='+id,pending=true,login
  async function settle(){for(let n=0;n<4;n++){const pendingEffects=effects;effects=[];for(const effect of pendingEffects){const cleanup=effect();if(typeof cleanup==='function')cleanups.push(cleanup);}await Promise.resolve();await Promise.resolve();render();}return render();}
  function find(predicate){let found;walk(tree,node=>{if(predicate(node))found=node;});assert(found,'element must exist');return found;}
  function text(node){return Array.isArray(node)?node.map(text).join(''):node&&typeof node==='object'?text(node.props?.children):typeof node==='string'||typeof node==='number'?String(node):'';}
- return {entry,calls,render,settle,event:value=>listener('AUTH',value),focus:()=>({focused,scrolled}),
+ return {entry,calls,render,settle,event:value=>emit('AUTH',value),focus:()=>({focused,scrolled}),
   click:async label=>{const button=find(n=>n.type==='button'&&text(n.props.children)===label);assert(!button.props.disabled);button.props.onClick();return settle();},
   consent:value=>{find(n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:value}});render();},
   sendCode:async()=>{find(n=>n.type==='input'&&n.props.type==='email').props.onChange({target:{value:'synthetic@example.invalid'}});render();find(n=>n.type==='form').props.onSubmit({preventDefault:()=>{}});return settle();},
@@ -49,7 +57,7 @@ function harness(product,{failGuest=false,hash='#attempt='+id,pending=true,login
   enterCode:value=>{find(n=>n.type==='input'&&n.props.autoComplete==='one-time-code').props.onChange({target:{value}});render();},
   submitCode:async()=>{find(n=>n.type==='form').props.onSubmit({preventDefault:()=>{}});return settle();},
   returnHash:(value,event='hashchange')=>{window.location.hash=value;events.get(event)?.();render();},resolveGuest:()=>completeGuest?.(),
-  cleanup:()=>{cleanups.forEach(fn=>fn());assert.equal(events.size,0);assert(closed||blockedStorage);}};
+  cleanup:()=>{global.fetch=originalFetch;cleanups.forEach(fn=>fn());assert.equal(events.size,0);assert(closed||blockedStorage);}};
 }
 async function renderVerifiedReturn(product='adhd_test'){const h=harness(product);h.render();await h.settle();return h.render();}
 async function run(){
@@ -70,6 +78,21 @@ async function run(){
  }
  for(const options of [{failGuest:true},{hash:'#attempt=22222222-2222-4222-8222-222222222222'},{pending:false}]){
   const h=harness('adhd_test',options);h.render();const html=await h.settle();assert(!html.includes('data-paid-analysis'));assert(!html.includes('Betalningen lyckades'));assert(html.includes('Mina sidor'));h.cleanup();}
+ let resolveAdmin, adminRequests=0;
+ const adminAnswer=new Promise(resolve=>{resolveAdmin=resolve;});
+ const h=harness('adhd_test',{pending:false,controlcenterAccess:authorization=>{
+  if(authorization!=='Bearer synthetic-admin')return 403;
+  return ++adminRequests===1?adminAnswer:204;
+ }});
+ const hasAdminLink=html=>html.includes('Öppna Kontrollcentret');
+ h.render();assert(!hasAdminLink(await h.settle()));
+ h.event(session('admin'));assert(!hasAdminLink(await h.settle()),'pending permissions keep the link hidden');
+ h.event(session('customer'));resolveAdmin(204);
+ assert(!hasAdminLink(await h.settle()),'a late admin response cannot show the button on a different account');
+ h.event(session('admin'));
+ assert.match(await h.settle(),/href="\/kontrollcenter"[^>]*>Öppna Kontrollcentret/);
+ h.event(null);assert(!hasAdminLink(await h.settle()),'logout immediately hides the admin button');
+ h.cleanup();
  console.log('PASS: all 15 real report returns: verified result first, no pre-result login/storage, focus/scroll, full answers, explicit save, late Auth, ownership switch/logout, reopening and rejected/unmatched purchase.');
 }
 if(require.main===module)run().catch(error=>{console.error(error);process.exitCode=1;});

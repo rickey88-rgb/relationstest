@@ -12,6 +12,7 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
   const migration = name => fs.readFileSync(path.join(__dirname, "../../../supabase/migrations", name), "utf8");
   const identity = "15207de8-f63a-48de-a12f-8a8eedcf7a63";
   const token = "Bearer synthetic-admin-only";
+  let cookieUser = null;
   let queries = 0;
   const sql = async (strings, ...params) => {
     queries += 1;
@@ -26,16 +27,35 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     await db.exec(migration("202611300003_controlcenter_sales_views.sql"));
     const load = loadModule({
       postgres: { default: () => sql },
-      "../_lib/authSession.server": { authenticatedUser: async () => null },
+      "../_lib/authSession.server": { authenticatedUser: async () => cookieUser },
       "../_lib/testAccounts/directAuth.server": { directIdentity: async actual => actual === token ? { userId: identity } : actual === "Bearer customer" ? { userId: "other" } : null },
     });
     const { npfPrices } = load(fromApp("_content/npfPricing.ts"));
     const { GET } = load(path.join(__dirname, "route.ts"));
+    const { GET: access } = load(path.join(__dirname, "access/route.ts"));
     const request = (query, header) => new Request("https://example.test/api/kontrollcenter?" + query, { headers: header ? { authorization: header } : undefined });
+    const cookieRequest = new Request("https://example.test/api/kontrollcenter/access", { headers: { cookie: "session=synthetic" } });
     process.env.RV_CONTROLCENTER_ADMIN_USER_IDS = identity;
     process.env.RV_CONTROLCENTER_DATABASE_URL = "postgres://rv_controlcenter_reader@isolated.example.test/postgres";
     assert.equal((await GET(request("period=all"))).status, 401);
     assert.equal((await GET(request("period=all", "Bearer customer"))).status, 403);
+    assert.equal((await access(request(""))).status, 401);
+    assert.equal((await access(request("", "Bearer customer"))).status, 403);
+    const allowed = await access(request("", token));
+    assert.equal(allowed.status, 204);
+    assert.equal(allowed.headers.get("cache-control"), "private, no-store");
+    assert.equal(await allowed.text(), "");
+    cookieUser = { id: identity };
+    assert.equal((await access(cookieRequest)).status, 401);
+    cookieUser = { id: identity, email_confirmed_at: "2026-01-01", is_anonymous: true };
+    assert.equal((await access(cookieRequest)).status, 401);
+    cookieUser = { id: "other", email_confirmed_at: "2026-01-01" };
+    assert.equal((await access(cookieRequest)).status, 403);
+    cookieUser = { id: identity, email_confirmed_at: "2026-01-01" };
+    assert.equal((await access(cookieRequest)).status, 204);
+    delete process.env.RV_CONTROLCENTER_ADMIN_USER_IDS;
+    assert.equal((await access(request("", token))).status, 503);
+    process.env.RV_CONTROLCENTER_ADMIN_USER_IDS = identity;
     assert.equal(queries, 0, "do not read report data until the verified administrator is authorized");
 
     const { current, previous } = npfPrices.adhd_test;

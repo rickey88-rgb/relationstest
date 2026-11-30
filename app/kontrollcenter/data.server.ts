@@ -3,8 +3,6 @@ import { testConfig } from "../_analytics/config";
 import { npfPrices } from "../_content/npfPricing";
 import { BOOK_CATALOG } from "../_lib/bookCatalog";
 import { NORWEGIAN_BOOK } from "../_lib/norwegianBook";
-import { directIdentity } from "../_lib/testAccounts/directAuth.server";
-import { authenticatedUser } from "../_lib/authSession.server";
 import { selectPeriods, stockholmDay, type AdjustmentDay, type Product, type Report, type SalesDay } from "./report";
 
 let sql: ReturnType<typeof postgres> | undefined;
@@ -15,17 +13,6 @@ const productNames: Record<string, Product> = {
   persona_test: { name: "PERSONA", type: "test" },
   unmapped: { name: "Okänd produkt", type: "unknown" },
 };
-
-export async function controlcenterAccess(request: Request) {
-  const users = (process.env.RV_CONTROLCENTER_ADMIN_USER_IDS ?? "").toLowerCase().split(/[,\s]+/).filter(Boolean);
-  if (!users.length) return "unavailable";
-  const bearer = request.headers.get("authorization");
-  const identity = bearer ? await directIdentity(bearer) : null;
-  if (bearer) return identity && users.includes(identity.userId.toLowerCase()) ? "allowed" : identity ? "denied" : "login";
-  const user = request.headers.has("cookie") ? await authenticatedUser() : null;
-  if (!user || user.is_anonymous || !user.email_confirmed_at) return "login";
-  return users.includes(user.id.toLowerCase()) ? "allowed" : "denied";
-}
 
 function database() {
   const url = process.env.RV_CONTROLCENTER_DATABASE_URL?.trim();

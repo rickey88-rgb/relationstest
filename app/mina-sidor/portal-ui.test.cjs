@@ -28,6 +28,10 @@ function preview(name, html) {
   assert.match(html, /Välkommen till din samling/);
   assert.doesNotMatch(html, /Öppna min analys/);
   assert.doesNotMatch(html, /kan inte hämtas just nu/);
+  assert.doesNotMatch(html, /Öppna Kontrollcentret/);
+  process.env.RV_CONTROLCENTER_ADMIN_USER_IDS = "11111111-1111-4111-8111-111111111111";
+  assert.match(await render(), /href="\/kontrollcenter"[^>]*>Öppna Kontrollcentret/);
+  delete process.env.RV_CONTROLCENTER_ADMIN_USER_IDS;
   purchases = [{ id: "22222222-2222-4222-8222-222222222222", productKey: "audhd_test", status: "available",
     purchasedAt: new Date("2026-10-01"), analysisExpiresAt: new Date("2027-09-30"), amountTotalOre: 7900, currency: "sek" }];
   html = await render(); preview("purchased", html); assert.match(html, /Öppna min analys/); assert.match(html, /Radera sparad analys/);

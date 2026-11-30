@@ -161,7 +161,7 @@ export default function Controlcenter() {
       </section>
       {result?.report ? <ReportView report={result.report} /> : <section className={styles.panel} aria-live="polite">
         <h2>{result ? result.error : "Hämtar verifierad försäljning…"}</h2>
-        {result?.status === 401 && <p><Link href="/mina-sidor">Logga in via Mina sidor</Link> och öppna sedan Kontrollcenter i samma flik.</p>}
+        {result?.status === 401 && <p><Link href="/mina-sidor">Logga in på Mina sidor</Link> och välj Öppna Kontrollcentret.</p>}
       </section>}
     </div>
   </main>;

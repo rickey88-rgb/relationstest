@@ -1,4 +1,5 @@
-import { controlcenterAccess, readReport } from "../../kontrollcenter/data.server";
+import { controlcenterAccess } from "../../kontrollcenter/access.server";
+import { readReport } from "../../kontrollcenter/data.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -6,6 +6,7 @@ import AudhdReport from "../audhd-test/test/ReportView";
 import type { Report as AudhdResult } from "../audhd-test/test/model";
 import type { AnswerDescription } from "../_lib/testAccounts/answerDescriptions";
 import { directAuthClient, directLoginRedirect, directRequest, forgetPending, pendingPurchase, pendingPurchases, readLoginFragment, readGuestRestore, readGuestRecovery, restoreGuestPurchase, type PendingPurchase } from "../_lib/testAccounts/directClient";
+import ControlcenterLink from "./ControlcenterLink";
 
 type Purchase = { id: string; product: string; purchased_at: string; expires_at: string | null };
 type Entry = { product: string; title: string; result: unknown; answers: AnswerDescription[]; expiresAt: string };
@@ -29,6 +30,7 @@ export default function DirectAccountPortal({ bookLibrary = false, bookReturn = 
   const [opening, setOpening] = useState(true);
   const [recoveryEnabled,setRecoveryEnabled]=useState(false),[recoveryEmail,setRecoveryEmail]=useState("");
   const [recoveryToken,setRecoveryToken]=useState<string|null>(null);
+  const [controlcenterAdminId, setControlcenterAdminId] = useState<string | null>(null);
   const analysis = useRef<HTMLElement>(null), entryOwner = useRef<string | null>(null);
   const loginReturn = useRef<string | null>(null), loginInFlight = useRef(false), viewRevision = useRef(0);
   const fail = useCallback(() => setNotice("Det gick inte att genomföra åtgärden. Försök igen. Dina befintliga köp påverkas inte."), []);
@@ -107,6 +109,7 @@ export default function DirectAccountPortal({ bookLibrary = false, bookReturn = 
       const next = session?.user.id ?? null;
       setUserId(next);
       if (authUser.current !== next) {
+        setControlcenterAdminId(null);
         setPurchases([]);
         // Guest access is possession-verified and must survive initial Auth/login.
         // Account-owned results still disappear immediately on logout/account switch.
@@ -133,6 +136,26 @@ export default function DirectAccountPortal({ bookLibrary = false, bookReturn = 
     finally{setBusy(false);}
   }
   useEffect(() => { if (userId) void refresh().catch(fail); }, [userId, refresh, fail]);
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    async function checkAccess() {
+      const { data: { session } } = await directAuthClient().auth.getSession();
+      if (session?.user.id !== userId || controller.signal.aborted) return;
+      const response = await fetch("/api/kontrollcenter/access", {
+        cache: "no-store",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        signal: controller.signal,
+      });
+      if (response.status === 204 && !controller.signal.aborted && authUser.current === userId) {
+        setControlcenterAdminId(userId);
+      }
+    }
+    void checkAccess().catch(() => { /* Keep the link hidden if authorization cannot be checked. */ });
+    return () => controller.abort();
+  }, [userId]);
   async function login() {
     setBusy(true); setNotice("");
     try {
@@ -223,7 +246,10 @@ export default function DirectAccountPortal({ bookLibrary = false, bookReturn = 
     {recoveryToken && <section className={card}><h2 className="text-xl font-semibold">Återöppna din köpta analys</h2><p className="my-4">Konto krävs inte. Tryck för att använda engångslänken.</p><button className={button} disabled={busy} onClick={()=>void confirmRecovery()}>Öppna min analys</button></section>}
     {recoveryEnabled && !entry && <form className={card} onSubmit={event=>{event.preventDefault();void requestRecovery();}}><h2 className="text-xl font-semibold">Hitta din köpta analys</h2><p className="mt-3">Ange mejladressen från betalningen. Du behöver inget konto eller din gamla webbläsarflik. Återställning gäller inom analysens ursprungliga sjudagarsperiod.</p><label className="my-4 block">Köpmejl<input type="email" required autoComplete="email" value={recoveryEmail} onChange={event=>setRecoveryEmail(event.target.value)} className="mt-2 block min-h-12 w-full rounded-xl border p-3"/></label><button className={button} disabled={busy}>Skicka återställningslänk</button></form>}
     {loginToken && <section className={card}><h2 className="text-xl font-semibold">Bekräfta din inloggning</h2><p className="my-4">Tryck här för att använda din personliga inloggningslänk.</p><button className={button} disabled={busy} onClick={() => void confirmLogin()}>Logga in</button></section>}
-    {userEmail ? <section className={card}><p>Inloggad som {userEmail}</p><button className="mt-3 underline" disabled={busy} onClick={() => void logout()}>Logga ut</button></section>
+    {userEmail ? <section className={card}><div className="flex flex-wrap items-center justify-between gap-4">
+      <div><p>Inloggad som {userEmail}</p><button className="mt-3 underline" disabled={busy} onClick={() => void logout()}>Logga ut</button></div>
+      {userId && controlcenterAdminId === userId && <ControlcenterLink />}
+    </div></section>
       : !loginToken && (codeEmail ? <form className={card} onSubmit={event => { event.preventDefault(); void confirmLogin("code"); }}><h2 className="text-xl font-semibold">Skriv in koden från mejlet</h2><p className="mt-3">Stanna i den här fliken för att behålla åtkomsten till ditt köp.</p><label className="my-4 block">Engångskod<input type="text" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6,10}" maxLength={14} value={loginCode} onChange={event => setLoginCode(event.target.value.replace(/\D/g, "").slice(0, 10))} className="mt-2 block min-h-12 w-full rounded-xl border p-3 text-xl tracking-widest" /></label><button className={button} disabled={busy || !/^[0-9]{6,10}$/.test(loginCode)}>Logga in med koden</button><button type="button" className="mt-4 block min-h-11 underline" disabled={busy} onClick={() => { setCodeEmail(null); setLoginCode(""); setNotice(""); }}>Ändra mejladress eller begär ny kod</button></form>
         : <form className={card} onSubmit={event => { event.preventDefault(); void login(); }}><h2 className="text-xl font-semibold">Logga in med mejl</h2><p className="mt-3">{bookIntent ? "Ange mejladressen du använde vid köpet och bekräfta den med engångskoden." : "Få en engångskod och skriv in den här. Du behöver inget lösenord."}</p><label className="my-4 block">Mejladress<input type="email" required autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} className="mt-2 block min-h-12 w-full rounded-xl border p-3" /></label><button className={button} disabled={busy}>Skicka inloggningskod</button></form>)}
     {pending.length > 0 && <section className={card}><h2 className="text-xl font-semibold">Köp i den här webbläsaren</h2><p className="my-3">Öppna ditt betalda resultat. Välj sedan om du vill spara det på kontot. Gäståtkomsten gäller i högst sju dagar.</p><ul className="space-y-3">{pending.map(item => <li key={item.id}><button className="min-h-11 underline" disabled={busy} onClick={() => void guest(item)}>Öppna {title(item.product)}</button></li>)}</ul></section>}
