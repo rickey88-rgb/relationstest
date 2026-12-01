@@ -270,7 +270,7 @@ export default function AudhdTestPage() {
       const preparedBody = prepared.ok ? await prepared.json() as { attemptId?: unknown } | null : null;
       const attemptId = preparedBody?.attemptId;
       if (typeof attemptId !== "string") throw new Error("Checkout preparation failed");
-      const browser = isNorway ? conversionBrowser() : undefined;
+      const browser = isNorway ? conversionBrowser("audhd_test_no") : undefined;
       const started = await fetch(audhdApi("/api/audhd-checkout/start", market), {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ attemptId, ...(browser ? { conversionBrowser: browser } : {}) }),
@@ -279,7 +279,7 @@ export default function AudhdTestPage() {
       const startedBody = started.ok ? await started.json() as { checkoutUrl?: unknown; conversionProof?: unknown } | null : null;
       const checkoutUrl = validCheckoutUrl(startedBody?.checkoutUrl);
       if (!checkoutUrl) throw new Error("Checkout start failed");
-      if (browser) recordConversionCheckout(browser, startedBody?.conversionProof);
+      if (browser) await recordConversionCheckout("audhd_test_no", browser, startedBody?.conversionProof);
       standardAnalytics.checkout(() => { window.location.assign(checkoutUrl); });
     } catch { checkoutPending.current = false; setCheckoutUnavailable(true); }
   }

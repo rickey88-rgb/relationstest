@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { AnalyticsSettings } from "../_analytics/AnalyticsProvider";
+import { ConversionPilotSettings } from "../_analytics/ConversionPilotSettings";
+import { conversionSandboxStudy } from "../_analytics/conversionPilot.server";
 import { NewsletterFooterSignup } from "./NewsletterSignup";
 
 export default function SiteFooter() {
+  const study = conversionSandboxStudy();
   return (
     <footer className="border-t border-neutral-200/70 bg-white text-neutral-600">
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
@@ -32,6 +35,7 @@ export default function SiteFooter() {
             </ul>
           </nav>
         </div>
+        {study?.id === "sv-audhd-v1" && <div className="mt-2 text-sm"><ConversionPilotSettings study={study.id} /></div>}
         <div className="mt-2 flex flex-col gap-2 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-6">
           <p>Integritet först • Inloggning är frivillig • Statistik endast med samtycke</p>
           <a

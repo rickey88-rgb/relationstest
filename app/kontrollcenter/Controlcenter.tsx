@@ -5,7 +5,7 @@ import Link from "next/link";
 import { directAuthClient } from "../_lib/testAccounts/directClient";
 import { dateShift, inPeriod, periodLength, presets, stockholmDay, testSalesComparison, totals, type Period, type Preset, type Report, type TestPriceVersion } from "./report";
 import { conversionPeriod, conversionRateBasis, type ConversionRate, type ConversionWeek } from "./conversions";
-import { conversionOffer, conversionPaywall, conversionProduct } from "../_analytics/conversionPilot";
+import { conversionStudies } from "../_analytics/conversionPilot";
 import styles from "./controlcenter.module.css";
 
 const numberFormat = new Intl.NumberFormat("sv-SE");
@@ -80,13 +80,15 @@ const rateFormat = new Intl.NumberFormat("sv-SE", { style: "percent", maximumFra
 const norwayProducts = new Set(["audhd_test_no", "hjernen_i_kryssild"]);
 
 function ConversionPanel({ rows, report }: { rows: ConversionWeek[]; report: Report }) {
+  const study = conversionStudies[report.conversionStudy ?? "no-audhd-v1"];
+  const currency = study.currency.toUpperCase();
   const [selected, setSelected] = useState("");
   const [selectedPrior, setSelectedPrior] = useState("");
   const keyOf = (row: ConversionWeek) => row.offer + "/" + row.paywall;
   const versions = Array.from(new Map(rows.filter(row => row.channel === "all").map(row => [keyOf(row), row])).values());
   const variant = versions.find(row => keyOf(row) === selected) ?? versions[0];
-  const offer = variant?.offer ?? conversionOffer;
-  const paywall = variant?.paywall ?? conversionPaywall;
+  const offer = variant?.offer ?? study.offer;
+  const paywall = variant?.paywall ?? study.paywall;
   const priorVariant = versions.find(row => keyOf(row) === selectedPrior);
   const compare = (channel: ConversionWeek["channel"] = "all") => ({
     current: conversionPeriod(rows, report.period, channel, offer, paywall),
@@ -102,12 +104,16 @@ function ConversionPanel({ rows, report }: { rows: ConversionWeek[]; report: Rep
       {numberFormat.format(basis.numerator)} av {numberFormat.format(basis.denominator)}
     </span></>;
   };
-  const formatMoney = (value: number | null) => value === null ? "Saknas" : money(value, "NOK");
+  const formatMoney = (value: number | null) => value === null ? "Saknas" : money(value, currency);
+  const revenuePerVisitor = (stats: typeof current) => stats.revenuePerVisitor === null ? "Saknas" : <>
+    <strong>{formatMoney(stats.revenuePerVisitor)}</strong>
+    <span className={styles.rateBasis}>{money(stats.gross, currency)} / {formatCount(stats.visits)} uppmätta besöksperioder</span>
+  </>;
   const coverage = (weeks: string[]) => weeks.length ? weeks.map(week => dates({ from: week, to: dateShift(week, 6) })).join(", ") : "Inga redovisade veckor";
   const metrics = [
     { label: "Uppmätta besöksperioder", render: (stats: typeof current) => formatCount(stats.visits) },
-    { label: "Besökarkonvertering i piloturvalet", render: (stats: typeof current) => formatRate(stats, "visitorConversion") },
-    { label: "Intäkt per uppmätt besöksperiod", render: (stats: typeof current) => formatMoney(stats.revenuePerVisitor) },
+    { label: "Total besökarkonvertering i piloturvalet", render: (stats: typeof current) => formatRate(stats, "visitorConversion") },
+    { label: "Intäkt per uppmätt besöksperiod", render: revenuePerVisitor },
     { label: "Landningsbesök för testet", render: (stats: typeof current) => formatCount(stats.landings) },
     { label: "Teststarter", render: (stats: typeof current) => formatCount(stats.starts) },
     { label: "Slutförda tester", render: (stats: typeof current) => formatCount(stats.completions) },
@@ -128,7 +134,7 @@ function ConversionPanel({ rows, report }: { rows: ConversionWeek[]; report: Rep
   return <section className={styles.panel} aria-labelledby="conversion-heading">
     <div className={styles.sectionHeading}><div>
       <h2 id="conversion-heading">Konvertering i testmiljön</h2>
-      <p>{report.products[conversionProduct]?.name ?? "Norska AuDHD-testet"} · {dates(report.period)} · Jämförelse {dates(report.comparison)}</p>
+      <p>{report.products[study.product]?.name ?? (study.product === "audhd_test" ? "Svenska AuDHD-testet" : "Norska AuDHD-testet")} · {dates(report.period)} · Jämförelse {dates(report.comparison)}</p>
     </div></div>
     {versions.length > 1 && <>
       <p className={styles.note}>Pris- och betalväggsversion i vald period</p>
@@ -154,7 +160,7 @@ function ConversionPanel({ rows, report }: { rows: ConversionWeek[]; report: Rep
         return <tr key={source}><th scope="row">{channelNames[source]}</th><td>{formatRate(current, "visitorConversion")}</td><td>{formatRate(prior, "visitorConversion")}</td><td>{current.weeks.length}</td><td>{prior.weeks.length}</td></tr>;
       })}</tbody>
     </table></div>}
-    <p className={styles.note}>En besöksperiod börjar med ett frivilligt samtycke för en webbläsarkod och följs i sju dagar. En webbläsare kan räknas igen med en ny kod. Andelarna avser samma uppmätta resor i varje kolumn. Små grupper och ofullständiga veckor döljs. Debiterade testbelopp i NOK visas före återbetalningar.</p>
+    <p className={styles.note}>En besöksperiod börjar med ett frivilligt samtycke för en webbläsarkod och följs i sju dagar. En webbläsare kan räknas igen med en ny kod. Andelarna gäller enbart samma frivilligt uppmätta resor i varje kolumn. Små grupper och ofullständiga veckor döljs. Debiterade testbelopp i {currency} visas före återbetalningar.</p>
   </section>;
 }
 

@@ -1,12 +1,17 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { conversionIdPattern, conversionOffer, conversionPaywall, conversionPilotEnabled } from "./conversionPilot";
+import { conversionIdPattern, conversionPilotEnabled, conversionStudies, isConversionStudy } from "./conversionPilot";
 
 const digestPattern = /^[a-f0-9]{64}$/;
 
-export function conversionSandboxActive() {
-  return conversionPilotEnabled && process.env.VERCEL_ENV !== "production"
-    && process.env.RV_CONVERSION_MODE === "sandbox" && process.env.NORWAY_CHECKOUT_MODE === "test";
+export function conversionSandboxStudy() {
+  const id = process.env.RV_CONVERSION_SANDBOX_STUDY ?? "no-audhd-v1";
+  if (!conversionPilotEnabled || process.env.VERCEL_ENV !== "preview"
+    || process.env.RV_CONVERSION_MODE !== "sandbox" || !isConversionStudy(id)
+    || (id === "no-audhd-v1" && process.env.NORWAY_CHECKOUT_MODE !== "test")) return null;
+  return { id, ...conversionStudies[id] };
 }
+
+export function conversionSandboxActive() { return Boolean(conversionSandboxStudy()); }
 
 export function conversionDigest(value: string) {
   return createHash("sha256").update(value).digest("hex");
@@ -18,20 +23,22 @@ function sign(value: string) {
   return createHmac("sha256", Buffer.from(key, "hex")).update(value).digest("hex");
 }
 
-export function conversionCheckoutProof(session: string, browser: unknown, price: string) {
-  if (!conversionSandboxActive() || typeof browser !== "string" || !conversionIdPattern.test(browser)
+export function conversionCheckoutProof(session: string, browser: unknown, price: string, product = "audhd_test_no") {
+  const study = conversionSandboxStudy();
+  if (study?.product !== product || typeof browser !== "string" || !conversionIdPattern.test(browser)
     || !/^cs_test_[a-zA-Z0-9]+$/.test(session) || !/^price_[a-zA-Z0-9]+$/.test(price)) return undefined;
   const payload = [conversionDigest(session), conversionDigest(price), Math.floor(Date.now() / 1000)].join(".");
-  return payload + "." + sign([browser, conversionOffer, conversionPaywall, payload].join("."));
+  return payload + "." + sign([browser, study.id, study.product, study.currency, study.offer, study.paywall, payload].join("."));
 }
 
 export function verifyConversionCheckout(browser: string, proof: unknown) {
-  if (typeof proof !== "string" || proof.length > 205 || !conversionIdPattern.test(browser)) return null;
+  const study = conversionSandboxStudy();
+  if (!study || typeof proof !== "string" || proof.length > 205 || !conversionIdPattern.test(browser)) return null;
   const [session, price, issued, signature, extra] = proof.split(".");
   if (extra !== undefined || !digestPattern.test(session) || !digestPattern.test(price)
     || !/^\d{10}$/.test(issued) || !digestPattern.test(signature)) return null;
   const age = Math.floor(Date.now() / 1000) - Number(issued);
   if (age < -30 || age > 300) return null;
-  const expected = sign([browser, conversionOffer, conversionPaywall, [session, price, issued].join(".")].join("."));
+  const expected = sign([browser, study.id, study.product, study.currency, study.offer, study.paywall, session, price, issued].join("."));
   return timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(expected, "hex")) ? { session, price } : null;
 }

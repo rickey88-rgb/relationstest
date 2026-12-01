@@ -12,6 +12,7 @@ import { directIdentity } from "./directAuth.server";
 import { guestProcessingConsentVersion } from "./consent";
 import { directStripeWebhook } from "./directWebhook.server";
 import { guestRecoveryEnabled, requestGuestRecovery, redeemGuestRecovery } from "./guestRecovery.server";
+import { conversionCheckoutProof, conversionSandboxStudy } from "../../_analytics/conversionPilot.server";
 
 const defaults = { adapter, registeredAdapters, flags, paymentConfig, stripeClient, store, service, cleanup, health, describeAnswers, directIdentity };
 const neutral = { error: "Åtgärden kunde inte genomföras. Försök igen från Mina sidor." };
@@ -110,8 +111,12 @@ export function directCustomerHandler(overrides: Partial<typeof defaults> = {}) 
         if (isV61) (await import("./personaV61Commerce.server")).prepareV61Checkout(body.payload);
         else model.parse(body.payload); // complete versioned answers; paid/email/owner fields are not purchase proof
         const config = d.paymentConfig(product), stripe = d.stripeClient();
+        const live = config.live !== false;
+        // Only the isolated integration harness injects a test payment configuration.
+        if (!live && (process.env.VERCEL_ENV !== "preview" || conversionSandboxStudy()?.product !== product
+          || !overrides.paymentConfig || !overrides.stripeClient)) throw new Error("Sandbox checkout unavailable");
         const price = await stripe.prices.retrieve(config.price);
-        if (!price.livemode || !price.active || price.type !== "one_time" || price.unit_amount !== model.amount || price.currency !== "sek") throw new Error("Price unavailable");
+        if (price.livemode !== live || !price.active || price.type !== "one_time" || price.unit_amount !== model.amount || price.currency !== "sek") throw new Error("Price unavailable");
         const supplied = request.headers.get("x-test-possession") ?? "";
         const secret = /^[A-Za-z0-9_-]{43}$/.test(supplied) ? supplied : randomBytes(32).toString("base64url");
         const id = await d.store.createAttempt(product, body.payload, secret, config.price, guestProcessingConsentVersion);
@@ -122,9 +127,15 @@ export function directCustomerHandler(overrides: Partial<typeof defaults> = {}) 
           success_url: allowed + "/mina-sidor#attempt=" + id, cancel_url: allowed + (isV61 ? "/persona-v61" : model.testPath ?? "/" + model.slug + "-test/test"),
           expires_at: Math.floor(Date.now() / 1000) + 1800,
         }, { idempotencyKey: "test-account:" + id });
-        if (!session.livemode || !session.url || new URL(session.url).origin !== "https://checkout.stripe.com") throw new Error("Checkout unavailable");
+        if (session.livemode !== live || !session.url || new URL(session.url).origin !== "https://checkout.stripe.com"
+          || (!live && session.client_reference_id !== "ta:" + id)) throw new Error("Checkout unavailable");
         await d.store.bindCheckout(id, session.id);
-        return respond({ id, secret, url: session.url }, 201);
+        let proof;
+        if (!live && body.conversionBrowser) {
+          try { proof = conversionCheckoutProof(session.id, body.conversionBrowser, config.price, product); }
+          catch { /* Optional measurement cannot affect checkout. */ }
+        }
+        return respond({ id, secret, url: session.url, ...(proof ? { conversionProof: proof } : {}) }, 201);
       }
       const id = typeof body.id === "string" ? body.id : "";
       if (!d.store.validId(id)) return respond(neutral, 404);

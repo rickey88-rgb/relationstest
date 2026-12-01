@@ -4,7 +4,7 @@ import { npfPrices } from "../_content/npfPricing";
 import { BOOK_CATALOG } from "../_lib/bookCatalog";
 import { NORWEGIAN_BOOK } from "../_lib/norwegianBook";
 import { firstPartyEnabled } from "../_analytics/firstParty";
-import { conversionSandboxActive } from "../_analytics/conversionPilot.server";
+import { conversionSandboxStudy } from "../_analytics/conversionPilot.server";
 import type { ConversionWeek } from "./conversions";
 import { selectPeriods, stockholmDay, type AdjustmentDay, type AdsDay, type EngagementWeek, type FunnelWeek, type Product, type Report, type SalesDay, type TestPriceVersion, type TrafficWeek } from "./report";
 
@@ -38,6 +38,7 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
   `;
   const { period, comparison } = selectPeriods(params, today, bounds.first_day);
   const verifiedPrices = Array.from(testPriceVersions.keys());
+  const study = conversionSandboxStudy();
   const [sales, adjustments, evidence, priceSales, engagement, traffic, funnel, norwayAds, conversion] = await Promise.all([
     db<SalesDay[]>`
       select day::text, product_key as product, upper(currency) as currency,
@@ -95,12 +96,13 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
       where day between ${period.from}::date and ${period.to}::date
       order by day desc
     `.catch(() => null) : undefined,
-    conversionSandboxActive() ? db<ConversionWeek[]>`
+    study ? db<ConversionWeek[]>`
       select week::text, channel, offer, paywall, visits::float8, landings::float8, starts::float8,
              completions::float8, paywalls::float8, checkouts::float8, buyers::float8, orders::float8, gross_minor::float8 as gross
       from rv_conversion.report
-      where (week >= ${period.from}::date and week + 6 <= ${period.to}::date)
-         or (week >= ${comparison.from}::date and week + 6 <= ${comparison.to}::date)
+      where product = ${study.product} and currency = ${study.currency}
+        and ((week >= ${period.from}::date and week + 6 <= ${period.to}::date)
+          or (week >= ${comparison.from}::date and week + 6 <= ${comparison.to}::date))
       order by week, offer, paywall, channel
     `.catch(() => null) : undefined,
   ]);
@@ -119,5 +121,5 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
     products: Object.keys(npfPrices),
   };
   return { today, period, comparison, firstDay: bounds.first_day, observedAt: bounds.observed_at?.toISOString() ?? null,
-    products: productNames, sales, adjustments, prices, testPriceSales, engagement, traffic, funnel, norwayAds, conversion };
+    products: productNames, sales, adjustments, prices, testPriceSales, engagement, traffic, funnel, norwayAds, conversion, conversionStudy: study?.id };
 }

@@ -1,8 +1,8 @@
 import postgres from "postgres";
 import {
-  conversionConsentVersion, conversionIdPattern, conversionOffer, conversionPaywall, isConversionSource,
+  conversionConsentVersion, conversionIdPattern, isConversionSource,
 } from "../../_analytics/conversionPilot";
-import { conversionDigest, conversionSandboxActive, verifyConversionCheckout } from "../../_analytics/conversionPilot.server";
+import { conversionDigest, conversionSandboxStudy, verifyConversionCheckout } from "../../_analytics/conversionPilot.server";
 import { readSmallJson } from "../../_analytics/readSmallBody.server";
 
 export const runtime = "nodejs";
@@ -24,7 +24,8 @@ function database(url: string) {
 
 export async function POST(request: Request) {
   const url = process.env.RV_CONVERSION_DATABASE_URL?.trim();
-  if (!conversionSandboxActive() || !url) return reply(404);
+  const study = conversionSandboxStudy();
+  if (!study || !url) return reply(404);
   if (request.headers.get("sec-fetch-site") !== "same-origin"
     || request.headers.get("origin") !== new URL(request.url).origin
     || request.headers.has("authorization") || request.headers.has("cookie") || request.headers.has("referer")
@@ -40,13 +41,13 @@ export async function POST(request: Request) {
   try {
     if (keys === 3 && body.event === "enroll" && "channel" in body && isConversionSource(body.channel)) {
       const [row] = await database(url)<{ accepted: boolean }[]>`
-        select rv_conversion.enroll(${token}, ${body.channel}, ${conversionOffer}, ${conversionPaywall}) as accepted
+        select rv_conversion.enroll(${token}, ${body.channel}, ${study.offer}, ${study.paywall}, ${study.product}, ${study.currency}) as accepted
       `;
       return reply(row.accepted ? 204 : 422);
     }
     if (keys === 2 && stage) {
       const [row] = await database(url)<{ accepted: boolean }[]>`
-        select rv_conversion.advance(${token}, ${stage}::integer) as accepted
+        select rv_conversion.advance(${token}, ${stage}::integer, ${study.product}) as accepted
       `;
       return reply(row.accepted ? 204 : 422);
     }
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
       const verified = verifyConversionCheckout(body.browser, body.proof);
       if (!verified) return reply(400);
       const [row] = await database(url)<{ accepted: boolean }[]>`
-        select rv_conversion.checkout(${token}, ${verified.session}, ${verified.price}) as accepted
+        select rv_conversion.checkout(${token}, ${verified.session}, ${verified.price}, ${study.product}, ${study.offer}, ${study.paywall}) as accepted
       `;
       return reply(row.accepted ? 204 : 422);
     }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { firstPartyEnabled } from "../_analytics/firstParty";
+import { ga4NeutralConfiguration } from "../_analytics/ga4Neutral.server";
 export const metadata: Metadata = {
   title: "Integritetspolicy | Relationsvarning",
   description: "Läs hur Relationsvarning hanterar uppgifter, testsvar och lokal lagring samt hur du kontaktar oss i integritetsfrågor.",
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 
 
 export default function IntegritetPage() {
+  const neutralGa4 = ga4NeutralConfiguration()?.mode === "production";
   return (
     <main
       style={{
@@ -75,12 +77,19 @@ export default function IntegritetPage() {
       <h3 style={{ marginTop: 18, fontSize: 16 }}>Valfri besöksstatistik</h3>
       {firstPartyEnabled ? <p style={{ opacity: 0.9 }}>
         Om du godkänner valfri statistik räknar vi vissa sidvisningar, flikbesök, breda trafikkällor och steg i test- och köpflöden i vår egen databas. Fliken sparar senaste mättid. En slumpmässig kod knyter ihop en teststart, ett slutfört test och en övergång till betalning. Koden gäller i två timmar och en kontrollsumma rensas inom 15 minuter därefter. Antal per dag rensas efter 365 dagar. Statistikförfrågningar innehåller inga konton, testnamn, svar, resultat, webbadresser eller köpidentifierare. Du kan ändra ditt val under Statistikinställningar. Vid återkallelse upphör nya statistiköverföringar.
-      </p> : <p style={{ opacity: 0.9 }}>
+      </p> : !neutralGa4 && <p style={{ opacity: 0.9 }}>
         När besöksstatistiken är aktiverad och du godkänner den använder vi Google Analytics
         för sidvisningar på startsidan och boköversikten. Statistikfunktionen använder kakor
         med pseudonyma identifierare. Teststeg, resultat och köp ingår inte. Du kan avvisa
         statistik och ändå använda tjänsten. Statistikinställningar i sidfoten låter dig
         återkalla ditt val och rensar sajtens statistikkakor.
+      </p>}
+      {neutralGa4 && <p style={{ opacity: 0.9 }}>
+        Google Analytics har ett separat, frivilligt samtycke i Statistikinställningar i sidfoten. Om du samtycker skickar vi en tillfällig slumpkod,
+        en sidkategori och en bred trafikkategori till Google för att mäta besök på startsidan och boköversikten. Koden byts efter 30 minuters inaktivitet.
+        Statistikflödet utesluter webbadresser, testsvar, testhändelser, konton, köp och annonsidentifierare. När du återkallar ditt samtycke rensas
+        den lokala flikkoden och nya överföringar upphör. Google kan behandla uppgifter utanför EES enligt{" "}
+        <a href="https://business.safety.google/adsdatatransfers/" rel="noreferrer">Googles villkor för dataöverföringar</a>.
       </p>}
 
       <h2 style={{ marginTop: 22, fontSize: 18 }}>4. Betalningsleverantör (Stripe)</h2>

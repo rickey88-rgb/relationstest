@@ -32,5 +32,5 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return <LocalizedDocument header={<SiteHeader />} footer={<SiteFooter />} ga4Sandbox={Boolean(ga4NeutralConfiguration())}>{children}</LocalizedDocument>;
+  return <LocalizedDocument header={<SiteHeader />} footer={<SiteFooter />} ga4Mode={ga4NeutralConfiguration()?.mode}>{children}</LocalizedDocument>;
 }

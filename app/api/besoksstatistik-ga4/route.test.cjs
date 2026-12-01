@@ -75,5 +75,34 @@ test("GA4 has separate opt-in and forwards only neutral traffic to the configure
     process.env.VERCEL_ENV = "production";
     assert.equal((await request(body)).status, 404);
     assert.equal(external.length, 2);
-  } finally { global.fetch = originalFetch; }
+
+    Object.assign(process.env, {
+      RV_GA4_NEUTRAL_MODE: "production", RV_GA4_NEUTRAL_PRODUCTION_MEASUREMENT_ID: "G-PRODUCTION123",
+      RV_GA4_NEUTRAL_PRODUCTION_SECRET: "production-fixture",
+    });
+    const productionConsent = { "x-rv-external-statistics": "ga4-neutral-v1" };
+    assert.equal((await request(body, productionConsent)).status, 404, "requires verified production setup");
+    process.env.RV_GA4_NEUTRAL_PRODUCTION_REVIEW = "neutral-v1-approved";
+    assert.equal((await request(body)).status, 403, "test consent cannot be used in production");
+    for (const id of ["G-EBHPW97SVD", "G-EXAMPLE123", "G-XWVSHHNY7G"]) {
+      process.env.RV_GA4_NEUTRAL_PRODUCTION_MEASUREMENT_ID = id;
+      assert.equal((await request(body, productionConsent)).status, 404, "synthetic and legacy streams are forbidden");
+    }
+    process.env.RV_GA4_NEUTRAL_PRODUCTION_MEASUREMENT_ID = "G-PRODUCTION123";
+    client.setGa4NeutralChoice(true);
+    global.location = new URL(origin + "/");
+    client.recordGa4NeutralPage("/", "production");
+    assert.equal(network.length, 2, "test browser consent cannot be reused");
+    client.setGa4NeutralChoice(true, "production");
+    client.recordGa4NeutralPage("/", "production");
+    assert.equal((await pending.at(-1)).status, 204);
+    assert.equal(external.at(-1).url.searchParams.get("measurement_id"), "G-PRODUCTION123");
+    client.setGa4NeutralChoice(false, "production");
+    assert.equal((await request({ ...body, page: "test" }, productionConsent)).status, 400);
+    assert.equal(external.length, 3);
+  } finally {
+    global.fetch = originalFetch;
+    for (const key of ["RV_GA4_NEUTRAL_MODE", "RV_GA4_NEUTRAL_TEST_MEASUREMENT_ID", "RV_GA4_NEUTRAL_TEST_SECRET",
+      "RV_GA4_NEUTRAL_PRODUCTION_MEASUREMENT_ID", "RV_GA4_NEUTRAL_PRODUCTION_SECRET", "RV_GA4_NEUTRAL_PRODUCTION_REVIEW", "VERCEL_ENV"]) delete process.env[key];
+  }
 });

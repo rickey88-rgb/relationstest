@@ -1,4 +1,4 @@
-import { ga4NeutralConsentVersion, neutralTrafficPayload } from "../../_analytics/ga4Neutral";
+import { ga4ConsentVersion, neutralTrafficPayload } from "../../_analytics/ga4Neutral";
 import { ga4NeutralConfiguration } from "../../_analytics/ga4Neutral.server";
 import { readSmallJson } from "../../_analytics/readSmallBody.server";
 
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (request.headers.get("sec-fetch-site") !== "same-origin"
     || request.headers.get("origin") !== new URL(request.url).origin
     || request.headers.has("authorization") || request.headers.has("cookie") || request.headers.has("referer")
-    || request.headers.get("x-rv-external-statistics") !== ga4NeutralConsentVersion) return reply(403);
+    || request.headers.get("x-rv-external-statistics") !== ga4ConsentVersion(configuration.mode)) return reply(403);
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return reply(400);
   let payload;
   try { payload = neutralTrafficPayload(await readSmallJson(request, 120)); }

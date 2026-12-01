@@ -3,7 +3,7 @@ import Brand from "../_components/Brand";
 import { MarketProvider } from "../_components/MarketProvider";
 import { AnalyticsSettings } from "../_analytics/AnalyticsProvider";
 import { ConversionPilotSettings } from "../_analytics/ConversionPilotSettings";
-import { conversionSandboxActive } from "../_analytics/conversionPilot.server";
+import { conversionSandboxStudy } from "../_analytics/conversionPilot.server";
 import { norwegian } from "../_content/market";
 import { NorwegianLanguageLink } from "./_components/NorwegianLanguageLink";
 
@@ -31,7 +31,7 @@ export default function NorwegianLayout({ children }: { children: React.ReactNod
           <AnalyticsSettings market="no" />
           <NorwegianLanguageLink placement="footer" />
         </nav>
-        {conversionSandboxActive() && <ConversionPilotSettings />}
+        {conversionSandboxStudy()?.id === "no-audhd-v1" && <ConversionPilotSettings study="no-audhd-v1" />}
       </div>
     </footer>
   </MarketProvider>;

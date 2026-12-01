@@ -1,6 +1,10 @@
 import { trafficChannels } from "./firstParty";
 
 export const ga4NeutralConsentVersion = "ga4-neutral-sandbox-v1";
+export type Ga4NeutralMode = "sandbox" | "production";
+export function ga4ConsentVersion(mode: Ga4NeutralMode) {
+  return mode === "sandbox" ? ga4NeutralConsentVersion : "ga4-neutral-v1";
+}
 export const ga4NeutralPages = { "/": "home", "/bocker": "catalog" } as const;
 export const ga4NeutralClientPattern = /^[1-9]\d{0,9}\.[1-9]\d{0,9}$/;
 

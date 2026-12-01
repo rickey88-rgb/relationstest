@@ -1,10 +1,10 @@
-import { conversionConsentVersion, conversionIdPattern, conversionPilotEnabled, conversionStudyDays } from "./conversionPilot";
+import { conversionConsentVersion, conversionIdPattern, conversionPilotEnabled, conversionStudies, conversionStudyDays, isConversionStudy, type ConversionStudyId } from "./conversionPilot";
 import { visitAttribution } from "./firstParty";
 
-const storageKey = "rv_conversion_sandbox_v1";
+const storageKey = "rv_conversion_sandbox_v2";
 const lifetime = conversionStudyDays * 86_400_000;
 const retention = 17 * 86_400_000;
-type Choice = { browser: string; created: number; withdrawn?: true };
+type Choice = { browser: string; created: number; study: ConversionStudyId; withdrawn?: true };
 let queue = Promise.resolve();
 let pendingWithdrawal: Choice | null = null;
 let withdrawnBrowser: string | null = null;
@@ -18,7 +18,7 @@ function stored(): Choice | null {
       localStorage.removeItem(storageKey);
       return null;
     }
-    return choice && conversionIdPattern.test(choice.browser) && Number.isFinite(choice.created) ? choice : null;
+    return choice && conversionIdPattern.test(choice.browser) && Number.isFinite(choice.created) && isConversionStudy(choice.study) ? choice : null;
   } catch { return null; }
 }
 
@@ -38,26 +38,30 @@ async function send(browser: string, event: string, extra = {}) {
   } catch { return false; }
 }
 
-export function conversionBrowser() {
+export function conversionBrowser(product: string) {
   const choice = stored();
-  return choice && !choice.withdrawn && choice.browser !== withdrawnBrowser
+  return choice && conversionStudies[choice.study].product === product && !choice.withdrawn && choice.browser !== withdrawnBrowser
     && Date.now() >= choice.created && Date.now() - choice.created < lifetime ? choice.browser : undefined;
 }
 
-export async function grantConversion() {
-  if (!conversionPilotEnabled || typeof crypto?.randomUUID !== "function" || stored()?.withdrawn || pendingWithdrawal) return false;
-  if (conversionBrowser()) return true;
+export async function grantConversion(study: ConversionStudyId) {
+  const choice = stored();
+  if (!conversionPilotEnabled || typeof crypto?.randomUUID !== "function" || choice?.withdrawn || pendingWithdrawal) return false;
+  const { product, publicPath, landing } = conversionStudies[study];
+  if (conversionBrowser(product)) return true;
+  if (choice && choice.study !== study && !await withdrawConversion()) return false;
   const browser = crypto.randomUUID();
   const current = new URL(location.href);
   const navigation = performance.getEntriesByType("navigation")[0];
-  const knownLanding = current.pathname === "/no" && navigation?.name === current.href;
+  if (current.pathname !== publicPath && current.pathname !== landing) return false;
+  const knownLanding = current.pathname === publicPath && navigation?.name === current.href;
   const { channel } = visitAttribution(current, document.referrer, knownLanding);
-  if (!store({ browser, created: Date.now() })) return false;
+  if (!store({ browser, created: Date.now(), study })) return false;
   const registration = send(browser, "enroll", { channel });
   queue = registration.then(() => {});
   const enrolled = await registration;
   if (!enrolled) await withdrawConversion();
-  return enrolled && conversionBrowser() === browser;
+  return enrolled && conversionBrowser(product) === browser;
 }
 
 export async function withdrawConversion() {
@@ -82,17 +86,21 @@ export function retryConversionWithdrawal() {
   if (pendingWithdrawal || stored()?.withdrawn) void withdrawConversion();
 }
 
-export function recordConversionStage(event: "land" | "start" | "complete" | "paywall") {
-  const browser = conversionBrowser();
+export function recordConversionStage(product: string, event: "land" | "start" | "complete" | "paywall") {
+  const browser = conversionBrowser(product);
   if (!browser) return;
   const id = browser + event;
   if (recorded.has(id)) return;
   recorded.add(id);
   queue = queue.then(async () => {
-    if (conversionBrowser() !== browser || !await send(browser, event)) recorded.delete(id);
+    if (conversionBrowser(product) !== browser || !await send(browser, event)) recorded.delete(id);
   });
 }
 
-export function recordConversionCheckout(browser: string | undefined, proof: unknown) {
-  if (browser && typeof proof === "string" && conversionBrowser() === browser) void send(browser, "checkout", { proof });
+export async function recordConversionCheckout(product: string, browser: string | undefined, proof: unknown) {
+  if (!browser || typeof proof !== "string" || conversionBrowser(product) !== browser) return;
+  const submit = queue.then(() => conversionBrowser(product) === browser && send(browser, "checkout", { proof }));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try { await Promise.race([submit, new Promise(resolve => { timer = setTimeout(resolve, 600); })]); }
+  finally { clearTimeout(timer); }
 }

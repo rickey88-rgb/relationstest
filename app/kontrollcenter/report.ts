@@ -22,6 +22,7 @@ export type Report = {
   sales: SalesDay[]; adjustments: AdjustmentDay[]; products: Record<string, Product>; prices: PriceChange[];
   testPriceSales?: TestPriceSales | null;
   conversion?: ConversionWeek[] | null;
+  conversionStudy?: import("../_analytics/conversionPilot").ConversionStudyId;
   engagement?: EngagementWeek[] | null;
   traffic?: TrafficWeek[] | null;
   funnel?: FunnelWeek[] | null;
