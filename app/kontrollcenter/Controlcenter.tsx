@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { directAuthClient } from "../_lib/testAccounts/directClient";
-import { dateShift, inPeriod, periodLength, presets, stockholmDay, totals, type Period, type Preset, type Report } from "./report";
+import { dateShift, inPeriod, periodLength, presets, stockholmDay, testSalesComparison, totals, type Period, type Preset, type Report, type TestPriceVersion } from "./report";
 import styles from "./controlcenter.module.css";
 
 const numberFormat = new Intl.NumberFormat("sv-SE");
@@ -77,6 +77,54 @@ const channelNames = { paid_search: "Betald sök (taggad)", organic_search: "Org
 const rateFormat = new Intl.NumberFormat("sv-SE", { style: "percent", maximumFractionDigits: 1 });
 const norwayProducts = new Set(["audhd_test_no", "hjernen_i_kryssild"]);
 
+const testSalesColumns = [
+  ["current", "orders", "Verifierade köp"],
+  ["prior", "orders", "Köp i jämförelsen"],
+  ["current", "gross", "Debiterat"],
+  ["prior", "gross", "Debiterat i jämförelsen"],
+] as const;
+
+function TestSales({ report, currency }: { report: Report; currency: string }) {
+  const [sort, setSort] = useState({ index: 0, descending: true });
+  const [version, setVersion] = useState<"all" | TestPriceVersion>("all");
+  const hasVersions = currency === "SEK" && Boolean(report.testPriceSales);
+  const activeVersion = hasVersions ? version : "all";
+  const [period, metric] = testSalesColumns[sort.index];
+  const rows = testSalesComparison(report, currency, activeVersion).sort((left, right) => {
+    const a = left[period]?.[metric];
+    const b = right[period]?.[metric];
+    if (a === undefined || b === undefined || a === b) {
+      return Number(a === undefined) - Number(b === undefined) || left.name.localeCompare(right.name, "sv");
+    }
+    return sort.descending ? b - a : a - b;
+  });
+  return <section className={styles.panel} aria-labelledby="test-sales-heading">
+    <div className={styles.sectionHeading}>
+      <div><h2 id="test-sales-heading">Verifierade testköp</h2><p>{dates(report.period)} · Jämförelse {dates(report.comparison)} · {currency}</p></div>
+      {hasVersions && <div className={`${styles.segments} ${styles.priceFilters}`} role="group" aria-label="Prisversion">
+        {([["all", "Alla priser"], ["previous", "Tidigare listpris"], ["current", "Nuvarande listpris"]] as const).map(([id, label]) =>
+          <button key={id} type="button" aria-pressed={activeVersion === id} onClick={() => setVersion(id)}>{label}</button>)}
+      </div>}
+    </div>
+    <div className={styles.scrollTable}><table><thead><tr><th scope="col">Test</th>
+      {testSalesColumns.map(([interval, field, label], index) => <th key={interval + field} scope="col"
+        aria-sort={sort.index === index ? (sort.descending ? "descending" : "ascending") : undefined}>
+        <button type="button" className={styles.sortButton} onClick={() => setSort({ index, descending: sort.index !== index || !sort.descending })}>
+          {label}{sort.index === index && <span aria-hidden="true"> {sort.descending ? "↓" : "↑"}</span>}
+        </button>
+      </th>)}</tr></thead><tbody>
+      {rows.map(row => <tr key={row.product}><th scope="row">{row.name}</th>
+        {testSalesColumns.map(([interval, field]) => {
+          const value = row[interval]?.[field];
+          return <td key={interval + field}>{value === undefined ? "Saknas" : field === "orders" ? numberFormat.format(value) : money(value, currency)}</td>;
+        })}
+      </tr>)}
+    </tbody></table></div>
+    <p className={styles.note}>Prisversionerna bygger på journalens Stripe-pris för ADHD- och autismtestet. Debiterat visar betalt belopp efter rabatter och före återbetalningar.</p>
+    <p className={styles.note}>Besökskonvertering, intäkt per besökare, mått per teststeg och konvertering per trafikkälla, pris- eller betalväggsversion kräver ett gemensamt mätunderlag. De visas när det finns verifierad täckning.</p>
+  </section>;
+}
+
 function NorwayCampaign({ report }: { report: Report }) {
   const ads = report.norwayAds;
   const datesCovered = new Set(ads?.map(row => row.day));
@@ -140,6 +188,7 @@ export function ReportView({ report }: { report: Report }) {
         {!revenue.length && <tr><td colSpan={5} className={styles.empty}>Inga verifierade produktrader i urvalet.</td></tr>}
       </tbody></table></div>
     </section>
+    <TestSales report={report} currency={currency} />
     <section className={styles.panel} aria-labelledby="price-heading">
       <div className={styles.sectionHeading}><div><h2 id="price-heading">Verifierade prisversioner</h2><p>Listpriser med minst ett verifierat köp på vardera prisversionen</p></div></div>
       {report.prices.some(item => item.currency === currency) ? <div className={styles.scrollTable}><table><thead><tr><th>Produkt</th><th>Tidigare</th><th>Nytt pris</th><th>Första verifierade köp med nytt pris</th></tr></thead><tbody>

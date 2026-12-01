@@ -10,6 +10,8 @@ export type SalesDay = { day: string; product: string; currency: string; orders:
 export type AdjustmentDay = { day: string; product: string; currency: string; kind: "refund" | "dispute"; status: string; count: number; amount: number };
 export type Product = { name: string; type: "test" | "book" | "unknown" };
 export type PriceChange = { product: string; currency: string; previous: number; current: number; firstObserved: string };
+export type TestPriceVersion = "previous" | "current";
+export type TestPriceSales = { rows: (SalesDay & { version: TestPriceVersion })[]; products: string[] };
 export type EngagementWeek = { week: string; market: "sv" | "no"; event: string; count: number };
 export type TrafficWeek = { week: string; landing: LandingGroup; channel: TrafficChannel; visits: number };
 export type FunnelWeek = { week: string; market: "sv" | "no"; started: number; completed: number | null; checkout: number | null };
@@ -17,6 +19,7 @@ export type AdsDay = { day: string; currency: string; spend: number; impressions
 export type Report = {
   period: Period; comparison: Period; firstDay: string | null; today: string; observedAt: string | null;
   sales: SalesDay[]; adjustments: AdjustmentDay[]; products: Record<string, Product>; prices: PriceChange[];
+  testPriceSales?: TestPriceSales | null;
   engagement?: EngagementWeek[] | null;
   traffic?: TrafficWeek[] | null;
   funnel?: FunnelWeek[] | null;
@@ -72,6 +75,23 @@ export function selectPeriods(params: URLSearchParams, today: string, firstDay: 
 
 export function inPeriod(day: string, period: Period) {
   return day >= period.from && day <= period.to;
+}
+
+export function testSalesComparison(report: Report, currency: string, version: "all" | TestPriceVersion) {
+  const priceSales = report.testPriceSales;
+  const rows = version === "all" ? report.sales : priceSales?.rows.filter(row => row.version === version) ?? [];
+  const sales = rows.filter(row => row.currency === currency);
+  const summarize = (productSales: SalesDay[], period: Period) => {
+    if (!report.firstDay || period.from < report.firstDay) return null;
+    return productSales.reduce((sum, row) => inPeriod(row.day, period)
+      ? { orders: sum.orders + row.orders, gross: sum.gross + row.gross } : sum, { orders: 0, gross: 0 });
+  };
+  return Object.entries(report.products).filter(([product, details]) => details.type === "test"
+    && (version === "all" || (currency === "SEK" && priceSales?.products.includes(product))))
+    .map(([product, details]) => {
+      const productSales = sales.filter(row => row.product === product);
+      return { product, name: details.name, current: summarize(productSales, report.period), prior: summarize(productSales, report.comparison) };
+    });
 }
 
 export function totals(sales: SalesDay[], adjustments: AdjustmentDay[], period: Period, currency: string) {

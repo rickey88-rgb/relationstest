@@ -4,7 +4,7 @@ import { npfPrices } from "../_content/npfPricing";
 import { BOOK_CATALOG } from "../_lib/bookCatalog";
 import { NORWEGIAN_BOOK } from "../_lib/norwegianBook";
 import { firstPartyEnabled } from "../_analytics/firstParty";
-import { selectPeriods, stockholmDay, type AdjustmentDay, type AdsDay, type EngagementWeek, type FunnelWeek, type Product, type Report, type SalesDay, type TrafficWeek } from "./report";
+import { selectPeriods, stockholmDay, type AdjustmentDay, type AdsDay, type EngagementWeek, type FunnelWeek, type Product, type Report, type SalesDay, type TestPriceVersion, type TrafficWeek } from "./report";
 
 let sql: ReturnType<typeof postgres> | undefined;
 const productNames: Record<string, Product> = {
@@ -14,6 +14,8 @@ const productNames: Record<string, Product> = {
   persona_test: { name: "PERSONA", type: "test" },
   unmapped: { name: "Okänd produkt", type: "unknown" },
 };
+const testPriceVersions = new Map<string, { product: string; version: TestPriceVersion }>(Object.entries(npfPrices).flatMap(([product, prices]) =>
+  (["previous", "current"] as const).map(version => [prices[version].priceId, { product, version }] as const)));
 
 function database() {
   const url = process.env.RV_CONTROLCENTER_DATABASE_URL?.trim();
@@ -33,8 +35,8 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
     select min(day)::text as first_day, max(observed_at) as observed_at from rv_controlcenter.sales_daily
   `;
   const { period, comparison } = selectPeriods(params, today, bounds.first_day);
-  const verifiedPrices = Object.values(npfPrices).flatMap(item => [item.previous.priceId, item.current.priceId]);
-  const [sales, adjustments, evidence, engagement, traffic, funnel, norwayAds] = await Promise.all([
+  const verifiedPrices = Array.from(testPriceVersions.keys());
+  const [sales, adjustments, evidence, priceSales, engagement, traffic, funnel, norwayAds] = await Promise.all([
     db<SalesDay[]>`
       select day::text, product_key as product, upper(currency) as currency,
              orders::float8 as orders, gross_minor::float8 as gross
@@ -55,6 +57,15 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
       select price_id, first_day::text from rv_controlcenter.price_evidence
       where currency = 'sek' and price_id = any(${db.array(verifiedPrices)}::text[])
     `,
+    db<(SalesDay & { price_id: string })[]>`
+      select day::text, product_key as product, upper(currency) as currency, price_id,
+             orders::float8 as orders, gross_minor::float8 as gross
+      from rv_controlcenter.price_sales_daily
+      where currency = 'sek' and price_id = any(${db.array(verifiedPrices)}::text[])
+        and (day between ${period.from}::date and ${period.to}::date
+          or day between ${comparison.from}::date and ${comparison.to}::date)
+      order by day
+    `.catch(() => null),
     firstPartyEnabled ? db<EngagementWeek[]>`
       select week_start::text as week, market, event, count::float8 as count
       from rv_first_party.closed_week_counts
@@ -90,6 +101,13 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
       ? [{ product: key, currency: "SEK", previous: data.previous.amount, current: data.current.amount, firstObserved }]
       : [];
   });
+  const testPriceSales = priceSales === null ? null : {
+    rows: priceSales.flatMap(({ price_id, ...row }) => {
+      const known = testPriceVersions.get(price_id);
+      return known?.product === row.product ? [{ ...row, version: known.version }] : [];
+    }),
+    products: Object.keys(npfPrices),
+  };
   return { today, period, comparison, firstDay: bounds.first_day, observedAt: bounds.observed_at?.toISOString() ?? null,
-    products: productNames, sales, adjustments, prices, engagement, traffic, funnel, norwayAds };
+    products: productNames, sales, adjustments, prices, testPriceSales, engagement, traffic, funnel, norwayAds };
 }

@@ -28,6 +28,7 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     await db.exec(migration("202611300004_controlcenter_first_party_counts.sql"));
     await db.exec(migration("202611300005_controlcenter_traffic_and_funnel.sql"));
     await db.exec(migration("202611300006_controlcenter_norway_ads_cost.sql"));
+    await db.exec(migration("202612010001_controlcenter_price_sales.sql"));
     process.env.NEXT_PUBLIC_RV_FIRST_PARTY_ANALYTICS = "1";
     const load = loadModule({
       postgres: { default: () => sql },
@@ -80,6 +81,8 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     const writable = await db.query("select has_table_privilege(current_user, 'rv_controlcenter.sales_daily', 'UPDATE') as allowed");
     assert.equal(writable.rows[0].allowed, false);
     await assert.rejects(db.query("update rv_controlcenter.sales_daily set orders=2"), { code: "55000" });
+    const priceViewWrite = await db.query("select has_table_privilege(current_user, 'rv_controlcenter.price_sales_daily', 'INSERT,UPDATE,DELETE') as allowed");
+    assert.equal(priceViewWrite.rows[0].allowed, false);
     const result = await GET(request("period=custom&from=2026-03-30&to=2026-03-30", token));
     const body = await result.json();
     assert.equal(result.status, 200, JSON.stringify(body));
@@ -92,6 +95,10 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     assert.equal(body.adjustments[0].amount, 1200);
     assert.equal(body.prices[0].firstObserved, "2026-03-30");
     assert(!JSON.stringify(body).includes("pi_2"));
+    assert(!JSON.stringify(body).includes(current.priceId));
+    assert.deepEqual(body.testPriceSales.rows, [
+      { day: "2026-03-30", product: "adhd_test", currency: "SEK", orders: 1, gross: 7900, version: "current" },
+    ]);
     assert.deepEqual(body.engagement, []);
     const fullReport = await (await GET(request("period=all", token))).json();
     assert.deepEqual(fullReport.engagement, [{ week: "2026-03-30", market: "sv", event: "public_view", count: 14 }]);
@@ -102,13 +109,22 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     assert.deepEqual(fullReport.sales.map(row => row.gross).sort((a, b) => a - b), [1199, 3900, 7900]);
     assert.equal((await GET(request("period=custom&from=2026-02-30&to=2026-03-30", token))).status, 400);
 
-    const { selectPeriods, stockholmDay, totals } = load(fromApp("kontrollcenter/report.ts"));
+    const { selectPeriods, stockholmDay, testSalesComparison, totals } = load(fromApp("kontrollcenter/report.ts"));
     assert.equal(stockholmDay(new Date("2026-03-29T22:00:00Z")), "2026-03-30");
     assert.equal(stockholmDay(new Date("2026-11-01T22:00:00Z")), "2026-11-01");
     assert.equal(selectPeriods(new URLSearchParams("period=7"), "2026-03-30", null).period.from, "2026-03-24");
     assert.deepEqual(totals(body.sales, body.adjustments, body.period, "SEK"), {
       orders: 1, gross: 7900, refunds: 1200, refundCount: 1, disputes: 0, average: 7900,
     });
+    const compared = { ...fullReport, period: body.period, comparison: { from: "2026-03-28", to: "2026-03-28" } };
+    const adhd = (version) => testSalesComparison(compared, "SEK", version).find(row => row.product === "adhd_test");
+    assert.deepEqual(adhd("all").current, { orders: 1, gross: 7900 });
+    assert.deepEqual(adhd("all").prior, { orders: 1, gross: 3900 });
+    assert.deepEqual(adhd("previous").current, { orders: 0, gross: 0 });
+    assert.deepEqual(adhd("previous").prior, { orders: 1, gross: 3900 });
+    assert.deepEqual(adhd("current").prior, { orders: 0, gross: 0 });
+    assert.deepEqual(testSalesComparison(compared, "USD", "current"), []);
+    assert.equal(testSalesComparison(fullReport, "SEK", "all")[0].prior, null);
   } finally {
     await db.close();
   }

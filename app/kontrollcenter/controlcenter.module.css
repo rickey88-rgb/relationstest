@@ -65,6 +65,9 @@
 .scrollTable table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; }
 .scrollTable th, .scrollTable td { padding: .72rem .55rem; text-align: right; border-bottom: 1px solid var(--line); }
 .scrollTable thead th { font-weight: 650; color: var(--muted); background: #f1f6f4; }
+.sortButton { min-height: 2rem; text-decoration: underline; text-underline-offset: .17em; }
+.sortButton:hover { color: var(--accent); }
+.priceFilters { flex-wrap: wrap; max-width: 100%; }
 .scrollTable th:first-child, .scrollTable td:first-child { text-align: left; min-width: 8rem; }
 .scrollTable tbody th { color: var(--ink); font-weight: 650; }
 .scrollTable tbody tr:last-child > * { border-bottom: 0; }
