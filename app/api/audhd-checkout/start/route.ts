@@ -1,9 +1,10 @@
-import { norwegianReportForSale, norwayStripeEnvironment } from "../../../_lib/norwayLaunch.server";
+import { norwegianReportForSale, norwegianReportStripe, norwayStripeEnvironment } from "../../../_lib/norwayLaunch.server";
 import { checkoutMarket, marketCookie } from "../../../_content/market";
 import { NextRequest, NextResponse } from "next/server";
 import { AUDHD_CHECKOUT_ATTEMPT_COOKIE, hashAudhdCheckoutBrowserSecret } from "../../../_lib/audhdCheckoutAttempt.server";
 import { bindAudhdCheckoutSession, releaseAudhdCheckoutReservation, releaseExpiredAudhdCheckoutSession, reserveAudhdCheckoutAttempt } from "../../../_lib/audhdCheckoutAttemptsDb.server";
 import { createAudhdStripeCheckout, existingAudhdStripeCheckout } from "../../../_lib/audhdCheckoutStripe.server";
+import { conversionCheckoutProof, conversionSandboxActive } from "../../../_analytics/conversionPilot.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +24,16 @@ function isAttemptId(value: unknown): value is string {
 
 function response(body: Record<string, string>, status: number) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" } });
+}
+
+function checkoutResponse(checkout: { checkoutUrl: string; checkoutSessionId: string }, status: number, browser: unknown, market: string) {
+  if (market === "no" && typeof browser === "string" && conversionSandboxActive()) {
+    try {
+      const proof = conversionCheckoutProof(checkout.checkoutSessionId, browser, norwegianReportStripe().priceId);
+      if (proof) return response({ checkoutUrl: checkout.checkoutUrl, conversionProof: proof }, status);
+    } catch { /* Optional statistics never interrupts payment. */ }
+  }
+  return response({ checkoutUrl: checkout.checkoutUrl }, status);
 }
 
 type CheckoutStartStage = "price_config" | "reserve" | "stripe_price" | "stripe_create" | "bind";
@@ -65,6 +76,7 @@ export async function POST(request: NextRequest) {
   try {
     const body: unknown = await request.json();
     const attemptId = body && typeof body === "object" && !Array.isArray(body) ? (body as { attemptId?: unknown }).attemptId : null;
+    const conversionBrowser = body && typeof body === "object" && "conversionBrowser" in body ? body.conversionBrowser : undefined;
     const browserSecret = request.cookies.get(marketCookie(AUDHD_CHECKOUT_ATTEMPT_COOKIE, market))?.value ?? "";
     if (!isAttemptId(attemptId) || !/^[A-Za-z0-9_-]{43}$/.test(browserSecret)) return response({ error: "Checkout attempt is unavailable." }, 404);
 
@@ -76,7 +88,7 @@ export async function POST(request: NextRequest) {
     if (reservation.kind === "existing") {
       stage = "stripe_create";
       const checkout = await existingAudhdStripeCheckout(reservation.checkoutSessionId, reservation.checkoutReferenceId, market);
-      if (checkout.kind === "open") return response({ checkoutUrl: checkout.checkoutUrl }, 200);
+      if (checkout.kind === "open") return checkoutResponse(checkout, 200, conversionBrowser, market);
       if (checkout.kind !== "expired") return response({ error: "Checkout is no longer available." }, 409);
 
       stage = "reserve";
@@ -90,7 +102,7 @@ export async function POST(request: NextRequest) {
       stage = "bind";
       await bindAudhdCheckoutSession({ attemptId, browserSecretHash, checkoutReferenceId: retry.checkoutReferenceId, checkoutSessionId: renewedCheckout.checkoutSessionId }, market);
       pendingReservation = null;
-      return response({ checkoutUrl: renewedCheckout.checkoutUrl }, 201);
+      return checkoutResponse(renewedCheckout, 201, conversionBrowser, market);
     }
 
     pendingReservation = { attemptId, browserSecretHash, checkoutReferenceId: reservation.checkoutReferenceId };
@@ -99,7 +111,7 @@ export async function POST(request: NextRequest) {
     stage = "bind";
     await bindAudhdCheckoutSession({ attemptId, browserSecretHash, checkoutReferenceId: reservation.checkoutReferenceId, checkoutSessionId: checkout.checkoutSessionId }, market);
     pendingReservation = null;
-    return response({ checkoutUrl: checkout.checkoutUrl }, 201);
+    return checkoutResponse(checkout, 201, conversionBrowser, market);
   } catch (error) {
     logCheckoutStartFailure(stageFromError(error, stage), error);
     if (pendingReservation) {

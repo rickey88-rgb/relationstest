@@ -2,6 +2,8 @@ import { ATTEMPT_PREFIX, consent, firstPartyConsentGranted, trackEvent, trackEve
 import { firstPartyEnabled, marketFor, sendTestStage } from "./firstParty";
 import { ANALYTICS_RELEASE_ID, testConfig, type TestId } from "./config";
 import { npfPrices } from "../_content/npfPricing";
+import { conversionProduct } from "./conversionPilot";
+import { recordConversionStage } from "./conversionPilot.client";
 
 type Attempt = { version: 1; updatedAt: number; id: string; startedAt: number | null; completedAt: number | null; started: boolean; milestones: number[]; complete: boolean; teaser?: boolean; paywall: boolean; purchase: boolean; checkoutPrice?: number };
 const memory = new Map<TestId, Attempt>();
@@ -54,6 +56,10 @@ function progressInternalAttempt(product: string, stage: "test_complete" | "test
 
 export function answerEvent(id: TestId, answered: number, currentQuestion: number, total: number) {
   try {
+    if (id === conversionProduct && total > 0) {
+      if (answered === 1) recordConversionStage("start");
+      if (answered >= total) recordConversionStage("complete");
+    }
     if (firstPartyEnabled && firstPartyConsentGranted() && total > 0) {
       if (answered === 1 && !internalAttempts.has(id) && typeof crypto?.randomUUID === "function") {
         const flow = crypto.randomUUID();
@@ -80,7 +86,9 @@ export function answerEvent(id: TestId, answered: number, currentQuestion: numbe
   } catch { /* Tracking never changes test behavior. */ }
 }
 export function paywallEvent(id: TestId) {
-  try { if (consent() !== "granted") return; const attempt=read(id); if (attempt.paywall) return;
+  try {
+    if (id === conversionProduct) recordConversionStage("paywall");
+    if (consent() !== "granted") return; const attempt=read(id); if (attempt.paywall) return;
     attempt.paywall=trackEvent("paywall_view",{...commerce(id,attempt),price:testConfig[id].price}); save(id,attempt);
   } catch { /* Optional measurement. */ }
 }

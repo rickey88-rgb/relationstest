@@ -1,0 +1,79 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- executable integration test. */
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { test } = require("node:test");
+const loadModule = require("../../autism-test/test/test-loader.cjs");
+
+test("GA4 has separate opt-in and forwards only neutral traffic to the configured test destination", async () => {
+  const load = loadModule();
+  const { POST } = load(path.join(__dirname, "route.ts"));
+  const client = load(path.resolve(__dirname, "../../_analytics/ga4Neutral.client.ts"));
+  const values = () => {
+    const data = new Map();
+    return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) };
+  };
+  const origin = "https://sandbox.example.test";
+  const network = [];
+  const external = [];
+  const pending = [];
+  const request = (body, extra = {}) => {
+    const headers = new Headers({ origin, "sec-fetch-site": "same-origin", "content-type": "application/json",
+      "x-rv-external-statistics": "ga4-neutral-sandbox-v1" });
+    for (const [name, value] of Object.entries(extra)) headers.set(name, value);
+    return POST(new Request(origin + "/api/besoksstatistik-ga4", { method: "POST", headers, body: JSON.stringify(body) }));
+  };
+  const originalFetch = global.fetch;
+  global.fetch = (url, options) => {
+    if (typeof url === "string" && url.startsWith("/")) {
+      network.push({ url, options });
+      const response = request(JSON.parse(options.body), options.headers);
+      pending.push(response);
+      return response;
+    }
+    external.push({ url, options });
+    return Promise.resolve(new Response(null, { status: 204 }));
+  };
+  global.location = new URL(origin + "/?utm_source=google&utm_medium=cpc&private_parameter=hidden");
+  global.document = { referrer: "https://www.google.com/?q=hidden" };
+  global.localStorage = values();
+  global.sessionStorage = values();
+  try {
+    Object.assign(process.env, {
+      RV_GA4_NEUTRAL_MODE: "sandbox", RV_GA4_NEUTRAL_TEST_MEASUREMENT_ID: "G-EXAMPLE123",
+      RV_GA4_NEUTRAL_TEST_SECRET: "sandbox-fixture", VERCEL_ENV: "preview",
+    });
+    const body = { client: "123.456", page: "home", channel: "paid_search" };
+    assert.equal((await request(body, { "x-rv-external-statistics": "conversion-sandbox-v1" })).status, 403);
+    assert.equal((await request(body, { cookie: "customer=mock" })).status, 403);
+    assert.equal((await request(body, { referer: origin + "/adhd-test" })).status, 403);
+    assert.equal((await request({ ...body, page: "/adhd-test" })).status, 400);
+    assert.equal((await request({ ...body, purchase: true })).status, 400);
+    assert.equal((await request({ ...body, channel: "https://example.test/hidden" })).status, 400);
+    localStorage.setItem("rv_internal_analytics_consent_v2", "granted");
+    client.recordGa4NeutralPage("/");
+    assert.equal(network.length, 0, "internal statistics consent does not grant GA4");
+    client.setGa4NeutralChoice(true);
+    client.recordGa4NeutralPage("/");
+    client.recordGa4NeutralPage("/");
+    global.location = new URL(origin + "/adhd-test/test");
+    client.recordGa4NeutralPage("/adhd-test/test");
+    global.location = new URL(origin + "/bocker");
+    client.recordGa4NeutralPage("/bocker");
+    client.setGa4NeutralChoice(false);
+    client.recordGa4NeutralPage("/bocker");
+    assert.deepEqual((await Promise.all(pending)).map(response => response.status), [204, 204]);
+    assert.equal(network.length, 2);
+    assert.equal(external.length, 2);
+    assert(network.every(call => call.options.credentials === "omit" && call.options.referrerPolicy === "no-referrer"));
+    assert(external.every(call => call.url.hostname === "region1.google-analytics.com"
+      && call.url.searchParams.get("measurement_id") === "G-EXAMPLE123"));
+    const forwarded = external.map(call => JSON.parse(call.options.body));
+    assert.deepEqual(forwarded.map(event => event.events[0].params.page_group), ["home", "catalog"]);
+    assert(forwarded.every(event => event.events[0].name === "neutral_visit" && event.consent.ad_user_data === "DENIED"));
+    assert.equal(forwarded[0].client_id, forwarded[1].client_id);
+    assert(!JSON.stringify(forwarded).match(/hidden|google\.com|sandbox\.example|adhd-test|purchase|page_location|page_referrer/));
+    process.env.VERCEL_ENV = "production";
+    assert.equal((await request(body)).status, 404);
+    assert.equal(external.length, 2);
+  } finally { global.fetch = originalFetch; }
+});

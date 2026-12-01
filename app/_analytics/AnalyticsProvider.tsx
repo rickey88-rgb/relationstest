@@ -5,14 +5,16 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { marketText, type Market } from "../_content/market";
 import { firstPartyEnabled, firstPartyPage } from "./firstParty";
+import { ga4NeutralGranted, recordGa4NeutralPage, setGa4NeutralChoice } from "./ga4Neutral.client";
 import { clearLegacyStatistics, CONSENT_EVENT, CONSENT_KEY, initializeAnalytics, pageView, privateAnalyticsPath, scopedGa4Tag, setConsent, SETTINGS_EVENT, statisticsPreference, type Consent } from "./analytics";
 
-export default function Analytics({ market = "sv" }: { market?: Market }) {
+export default function Analytics({ market = "sv", ga4Sandbox = false }: { market?: Market; ga4Sandbox?: boolean }) {
   const pathname = usePathname();
   const privatePage = privateAnalyticsPath(pathname);
   const [choice,setChoice] = useState<Consent>("unknown");
   const [open,setOpen] = useState(false);
   const [settingsRequested, setSettingsRequested] = useState(false);
+  const [ga4Granted, setGa4Granted] = useState(false);
   const available = firstPartyEnabled || Boolean(scopedGa4Tag);
   const promptHere = firstPartyEnabled ? firstPartyPage(pathname) : Boolean(scopedGa4Tag && !privatePage);
   useEffect(() => {
@@ -29,11 +31,23 @@ export default function Analytics({ market = "sv" }: { market?: Market }) {
     window.addEventListener(CONSENT_EVENT,update); window.addEventListener(SETTINGS_EVENT,show); window.addEventListener("storage",storage);
     return () => { window.removeEventListener(CONSENT_EVENT,update); window.removeEventListener(SETTINGS_EVENT,show); window.removeEventListener("storage",storage); };
   },[]);
-  useEffect(() => { initializeAnalytics(); if (choice === "granted") pageView(pathname); },[choice,pathname]);
+  useEffect(() => { if (!ga4Sandbox) initializeAnalytics(); if (choice === "granted") pageView(pathname); }, [choice, pathname, ga4Sandbox]);
+  useEffect(() => {
+    if (!ga4Sandbox) return;
+    const update = () => setGa4Granted(ga4NeutralGranted());
+    update();
+    window.addEventListener("storage", update);
+    return () => window.removeEventListener("storage", update);
+  }, [ga4Sandbox]);
+  useEffect(() => { if (ga4Sandbox && ga4Granted) recordGa4NeutralPage(pathname); }, [ga4Sandbox, ga4Granted, pathname]);
   function close() { setOpen(false); setSettingsRequested(false); }
   function choose(value: "granted" | "denied") { setConsent(value); close(); }
+  function chooseGa4(allowed: boolean) {
+    setGa4NeutralChoice(allowed);
+    setGa4Granted(ga4NeutralGranted());
+  }
   return <>
-    {scopedGa4Tag && choice === "granted" && !privatePage && <Script id="relationsvarning-ga4" src={`https://www.googletagmanager.com/gtag/js?id=${scopedGa4Tag}`} strategy="afterInteractive" />}
+    {!ga4Sandbox && scopedGa4Tag && choice === "granted" && !privatePage && <Script id="relationsvarning-ga4" src={`https://www.googletagmanager.com/gtag/js?id=${scopedGa4Tag}`} strategy="afterInteractive" />}
     {open && (settingsRequested || promptHere) && <aside aria-label={marketText(market, "Statistikinställningar", "Statistikkinnstillinger")} className="fixed inset-x-2 bottom-2 z-50 mx-auto max-w-[340px] rounded-xl border border-neutral-300 bg-white p-3 text-neutral-900 shadow-lg">
       <h2 className="text-sm font-semibold">{marketText(market, "Valfri besöksstatistik", "Valgfri besøksstatistikk")}</h2>
       <p className="mt-1 text-xs leading-5">{firstPartyEnabled
@@ -42,6 +56,18 @@ export default function Analytics({ market = "sv" }: { market?: Market }) {
           ? marketText(market, "Med ditt godkännande använder vi Google Analytics för sidvisningar på startsidan och boköversikten. Du kan ändra valet när som helst.", "Med ditt samtykke bruker vi Google Analytics for sidevisninger på forsiden og bokoversikten. Du kan endre valget når som helst.")
           : marketText(market, "Besöksstatistiken är pausad. Här kan du rensa ett tidigare val.", "Besøksstatistikken er satt på pause. Her kan du fjerne et tidligere valg.")}</p>
       <div className="mt-2 flex flex-wrap gap-2">{available && <button type="button" onClick={() => choose("granted")} className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2">{marketText(market, "Godkänn", "Godta")}</button>}<button type="button" onClick={() => choose("denied")} className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2">{marketText(market, "Avvisa", "Avslå")}</button>{(choice !== "unknown" || settingsRequested) && <button type="button" onClick={close} className="min-h-11 px-2 py-2 text-xs underline underline-offset-4">{marketText(market, "Stäng", "Lukk")}</button>}</div>
+      {ga4Sandbox && settingsRequested && <div className="mt-3 border-t border-neutral-200 pt-2">
+        <h3 className="text-sm font-semibold">Google Analytics i testmiljön</h3>
+        <p className="mt-1 text-xs leading-5">Om du godkänner skickas en tillfällig kod, bred trafikkälla och sidkategori för startsidan och boköversikten till Google Analytics. Valet är frivilligt och separat från vår interna statistik.</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {!ga4Granted && <button type="button" onClick={() => chooseGa4(true)} className="min-h-11 rounded-lg border border-neutral-300 px-3 text-xs font-semibold">
+            Godkänn Google Analytics
+          </button>}
+          <button type="button" onClick={() => { chooseGa4(false); close(); }} className="min-h-11 rounded-lg border border-neutral-300 px-3 text-xs font-semibold">
+            {ga4Granted ? "Återkalla Google Analytics" : "Avvisa Google Analytics"}
+          </button>
+        </div>
+      </div>}
     </aside>}
   </>;
 }

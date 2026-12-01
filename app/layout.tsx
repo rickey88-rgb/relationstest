@@ -3,6 +3,7 @@ import "./globals.css";
 import LocalizedDocument from "./_components/LocalizedDocument";
 import SiteFooter from "./_components/SiteFooter";
 import SiteHeader from "./_components/SiteHeader";
+import { ga4NeutralConfiguration } from "./_analytics/ga4Neutral.server";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.relationsvarning.se"),
@@ -31,5 +32,5 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return <LocalizedDocument header={<SiteHeader />} footer={<SiteFooter />}>{children}</LocalizedDocument>;
+  return <LocalizedDocument header={<SiteHeader />} footer={<SiteFooter />} ga4Sandbox={Boolean(ga4NeutralConfiguration())}>{children}</LocalizedDocument>;
 }

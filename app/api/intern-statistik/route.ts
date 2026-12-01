@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import postgres from "postgres";
+import { readSmallJson } from "../../_analytics/readSmallBody.server";
 import {
   firstPartyConsentVersion, firstPartyEnabled, firstPartyEvents, landingGroups,
   testStages, trafficChannels,
@@ -11,28 +12,6 @@ export const dynamic = "force-dynamic";
 
 let sql: ReturnType<typeof postgres> | undefined;
 const response = (status: number) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
-
-async function readSmallBody(request: Request) {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let size = 0;
-  let text = "";
-  try {
-    for (;;) {
-      const part = await reader.read();
-      if (part.done) return JSON.parse(text + decoder.decode()) as unknown;
-      size += part.value.byteLength;
-      if (size > 160) {
-        await reader.cancel();
-        return null;
-      }
-      text += decoder.decode(part.value, { stream: true });
-    }
-  } finally {
-    reader.releaseLock();
-  }
-}
 
 function database(url: string) {
   if (decodeURIComponent(new URL(url).username).split(".")[0] !== "rv_first_party_writer") {
@@ -54,7 +33,7 @@ export async function POST(request: Request) {
     || request.headers.get("x-rv-statistics-consent") !== firstPartyConsentVersion) return response(403);
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return response(400);
   let body: unknown;
-  try { body = await readSmallBody(request); }
+  try { body = await readSmallJson(request, 160); }
   catch { return response(400); }
   if (!body || typeof body !== "object" || Array.isArray(body) || !("event" in body)) return response(400);
   const fields = Object.keys(body).length;

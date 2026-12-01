@@ -29,7 +29,9 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     await db.exec(migration("202611300005_controlcenter_traffic_and_funnel.sql"));
     await db.exec(migration("202611300006_controlcenter_norway_ads_cost.sql"));
     await db.exec(migration("202612010001_controlcenter_price_sales.sql"));
+    await db.exec(fs.readFileSync(path.join(__dirname, "../../../supabase/sandbox/conversion.sql"), "utf8"));
     process.env.NEXT_PUBLIC_RV_FIRST_PARTY_ANALYTICS = "1";
+    process.env.NEXT_PUBLIC_RV_CONVERSION_PILOT = "sandbox-v1";
     const load = loadModule({
       postgres: { default: () => sql },
       "../_lib/authSession.server": { authenticatedUser: async () => cookieUser },
@@ -75,7 +77,8 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
       ('2026-03-30', 'public_view', 'sv', 14), ('2026-03-30', 'test_start', 'sv', 20);
       insert into rv_first_party.traffic_daily values ('2026-03-30','home_sv','organic_search',15);
       insert into rv_first_party.test_funnel_daily values ('2026-03-30','sv',40,25,11);
-      insert into rv_first_party.norway_ads_daily values ('2026-03-30','SEK',1234,100,6,'2026-03-31 13:15Z',false)`);
+      insert into rv_first_party.norway_ads_daily values ('2026-03-30','SEK',1234,100,6,'2026-03-31 13:15Z',false);
+      insert into rv_conversion.weekly values ('2026-03-30','all','fixture-offer','fixture-paywall',60,50,40,30,30,20,10,10,1234)`);
     await db.exec("set role rv_controlcenter_reader");
     await assert.rejects(db.query("select * from public.stripe_verified_payments"), { code: "42501" });
     const writable = await db.query("select has_table_privilege(current_user, 'rv_controlcenter.sales_daily', 'UPDATE') as allowed");
@@ -103,6 +106,7 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     const fullReport = await (await GET(request("period=all", token))).json();
     assert.deepEqual(fullReport.engagement, [{ week: "2026-03-30", market: "sv", event: "public_view", count: 14 }]);
     assert.deepEqual(fullReport.traffic, [{ week: "2026-03-30", landing: "home_sv", channel: "organic_search", visits: 15 }]);
+    assert.equal(fullReport.conversion, undefined);
     assert.deepEqual(fullReport.funnel, [{ week: "2026-03-30", market: "sv", started: 40, completed: 25, checkout: 11 }]);
     assert.deepEqual(fullReport.norwayAds, [{ day: "2026-03-30", currency: "SEK", spend: 1234, impressions: 100, clicks: 6,
       importedAt: "2026-03-31T13:15:00Z", partial: false }]);
@@ -125,6 +129,11 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     assert.deepEqual(adhd("current").prior, { orders: 0, gross: 0 });
     assert.deepEqual(testSalesComparison(compared, "USD", "current"), []);
     assert.equal(testSalesComparison(fullReport, "SEK", "all")[0].prior, null);
+    Object.assign(process.env, { RV_CONVERSION_MODE: "sandbox", NORWAY_CHECKOUT_MODE: "test", VERCEL_ENV: "preview" });
+    const withPilot = await (await GET(request("period=all", token))).json();
+    assert.deepEqual(withPilot.conversion, [{ week: "2026-03-30", channel: "all", offer: "fixture-offer", paywall: "fixture-paywall",
+      visits: 60, landings: 50, starts: 40, completions: 30, paywalls: 30, checkouts: 20, buyers: 10, orders: 10, gross: 1234 }]);
+    assert.equal((await GET(request("period=all", "Bearer customer"))).status, 403);
   } finally {
     await db.close();
   }

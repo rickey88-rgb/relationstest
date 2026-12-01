@@ -1,4 +1,5 @@
 import type { LandingGroup, TrafficChannel } from "../_analytics/firstParty";
+import type { ConversionWeek } from "./conversions";
 
 export const presets = [
   ["today", "Idag"], ["yesterday", "Igår"], ["7", "Senaste 7 dagarna"], ["28", "Senaste 28 dagarna"],
@@ -20,6 +21,7 @@ export type Report = {
   period: Period; comparison: Period; firstDay: string | null; today: string; observedAt: string | null;
   sales: SalesDay[]; adjustments: AdjustmentDay[]; products: Record<string, Product>; prices: PriceChange[];
   testPriceSales?: TestPriceSales | null;
+  conversion?: ConversionWeek[] | null;
   engagement?: EngagementWeek[] | null;
   traffic?: TrafficWeek[] | null;
   funnel?: FunnelWeek[] | null;
