@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { directAuthClient } from "../_lib/testAccounts/directClient";
 import { dateShift, inPeriod, periodLength, presets, stockholmDay, testSalesComparison, totals, type Period, type Preset, type Report, type TestPriceVersion } from "./report";
-import { conversionPeriod, type ConversionWeek } from "./conversions";
+import { conversionPeriod, conversionRateBasis, type ConversionRate, type ConversionWeek } from "./conversions";
 import { conversionOffer, conversionPaywall, conversionProduct } from "../_analytics/conversionPilot";
 import styles from "./controlcenter.module.css";
 
@@ -94,26 +94,33 @@ function ConversionPanel({ rows, report }: { rows: ConversionWeek[]; report: Rep
   });
   const { current, prior } = compare();
   const formatCount = (value: number | null) => value === null ? "Saknas" : numberFormat.format(value);
-  const formatRate = (value: number | null) => value === null ? "Saknas" : rateFormat.format(value);
+  const formatRate = (stats: typeof current, key: ConversionRate) => {
+    const value = stats[key];
+    const basis = conversionRateBasis(stats, key);
+    if (value === null || !basis) return "Saknas";
+    return <><strong>{rateFormat.format(value)}</strong><span className={styles.rateBasis}>
+      {numberFormat.format(basis.numerator)} av {numberFormat.format(basis.denominator)}
+    </span></>;
+  };
   const formatMoney = (value: number | null) => value === null ? "Saknas" : money(value, "NOK");
   const coverage = (weeks: string[]) => weeks.length ? weeks.map(week => dates({ from: week, to: dateShift(week, 6) })).join(", ") : "Inga redovisade veckor";
   const metrics = [
-    ["Uppmätta besöksperioder", "visits", formatCount],
-    ["Besökarkonvertering i piloturvalet", "visitorConversion", formatRate],
-    ["Intäkt per uppmätt besöksperiod", "revenuePerVisitor", formatMoney],
-    ["Landningsbesök för testet", "landings", formatCount],
-    ["Teststarter", "starts", formatCount],
-    ["Slutförda tester", "completions", formatCount],
-    ["Visad betalvägg", "paywalls", formatCount],
-    ["Påbörjade checkouts", "checkouts", formatCount],
-    ["Verifierade och matchade testköp", "orders", formatCount],
-    ["Slutförandegrad", "completionRate", formatRate],
-    ["Betalväggskonvertering", "paywallConversion", formatRate],
-    ["Checkoutkonvertering", "checkoutConversion", formatRate],
-    ["Total testkonvertering från landning", "landingConversion", formatRate],
-    ["Intäkt per teststart", "revenuePerStart", formatMoney],
-    ["Intäkt per betalväggsvisning", "revenuePerPaywall", formatMoney],
-  ] as const;
+    { label: "Uppmätta besöksperioder", render: (stats: typeof current) => formatCount(stats.visits) },
+    { label: "Besökarkonvertering i piloturvalet", render: (stats: typeof current) => formatRate(stats, "visitorConversion") },
+    { label: "Intäkt per uppmätt besöksperiod", render: (stats: typeof current) => formatMoney(stats.revenuePerVisitor) },
+    { label: "Landningsbesök för testet", render: (stats: typeof current) => formatCount(stats.landings) },
+    { label: "Teststarter", render: (stats: typeof current) => formatCount(stats.starts) },
+    { label: "Slutförda tester", render: (stats: typeof current) => formatCount(stats.completions) },
+    { label: "Visad betalvägg", render: (stats: typeof current) => formatCount(stats.paywalls) },
+    { label: "Påbörjade checkouts", render: (stats: typeof current) => formatCount(stats.checkouts) },
+    { label: "Verifierade och matchade testköp", render: (stats: typeof current) => formatCount(stats.orders) },
+    { label: "Slutförandegrad", render: (stats: typeof current) => formatRate(stats, "completionRate") },
+    { label: "Betalväggskonvertering", render: (stats: typeof current) => formatRate(stats, "paywallConversion") },
+    { label: "Checkoutkonvertering", render: (stats: typeof current) => formatRate(stats, "checkoutConversion") },
+    { label: "Total testkonvertering från landning", render: (stats: typeof current) => formatRate(stats, "landingConversion") },
+    { label: "Intäkt per teststart", render: (stats: typeof current) => formatMoney(stats.revenuePerStart) },
+    { label: "Intäkt per betalväggsvisning", render: (stats: typeof current) => formatMoney(stats.revenuePerPaywall) },
+  ];
   const selectedSources = Array.from(new Set(rows.flatMap(row => row.channel !== "all"
     && ((row.offer === offer && row.paywall === paywall) || (priorVariant && keyOf(row) === keyOf(priorVariant)))
     ? [row.channel] : []))).sort();
@@ -139,12 +146,12 @@ function ConversionPanel({ rows, report }: { rows: ConversionWeek[]; report: Rep
     {variant && <p className={styles.note}>Prisversion {offer} · Betalväggsversion {paywall}</p>}
     <p className={styles.note}>Redovisade startveckor {coverage(current.weeks)}. I jämförelsen {coverage(prior.weeks)}.</p>
     <div className={styles.scrollTable}><table><thead><tr><th scope="col">Nyckeltal</th><th scope="col">Vald period</th><th scope="col">Jämförelse</th></tr></thead>
-      <tbody>{metrics.map(([label, key, format]) => <tr key={key}><th scope="row">{label}</th><td>{format(current[key])}</td><td>{format(prior[key])}</td></tr>)}</tbody>
+      <tbody>{metrics.map(({ label, render }) => <tr key={label}><th scope="row">{label}</th><td>{render(current)}</td><td>{render(prior)}</td></tr>)}</tbody>
     </table></div>
     {selectedSources.length > 0 && <div className={styles.scrollTable}><table><thead><tr><th scope="col">Trafikkälla</th><th scope="col">Konvertering</th><th scope="col">Jämförelse</th><th scope="col">Redovisade veckor</th><th scope="col">Veckor i jämförelsen</th></tr></thead>
       <tbody>{selectedSources.map(source => {
         const { current, prior } = compare(source);
-        return <tr key={source}><th scope="row">{channelNames[source]}</th><td>{formatRate(current.visitorConversion)}</td><td>{formatRate(prior.visitorConversion)}</td><td>{current.weeks.length}</td><td>{prior.weeks.length}</td></tr>;
+        return <tr key={source}><th scope="row">{channelNames[source]}</th><td>{formatRate(current, "visitorConversion")}</td><td>{formatRate(prior, "visitorConversion")}</td><td>{current.weeks.length}</td><td>{prior.weeks.length}</td></tr>;
       })}</tbody>
     </table></div>}
     <p className={styles.note}>En besöksperiod börjar med ett frivilligt samtycke för en webbläsarkod och följs i sju dagar. En webbläsare kan räknas igen med en ny kod. Andelarna avser samma uppmätta resor i varje kolumn. Små grupper och ofullständiga veckor döljs. Debiterade testbelopp i NOK visas före återbetalningar.</p>

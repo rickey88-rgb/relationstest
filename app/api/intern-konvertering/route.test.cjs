@@ -115,19 +115,22 @@ test("the conversion sandbox records only consented, ordered journeys and seals 
       checkouts: 30, buyers: 20, orders: 20, gross_minor: 398000 });
     assert.deepEqual(rows.slice(1).map(row => [row.channel, row.visits, row.buyers]), [["organic_search", 40, 10], ["unknown", 40, 10]]);
     assert(rows.slice(1).every(row => row.landings === null));
-    const { conversionPeriod } = load(path.resolve(__dirname, "../../kontrollcenter/conversions.ts"));
+    const { conversionPeriod, conversionRateBasis } = load(path.resolve(__dirname, "../../kontrollcenter/conversions.ts"));
     const { dateShift } = load(path.resolve(__dirname, "../../kontrollcenter/report.ts"));
     const weekly = (await db.query("select week::text, channel, offer, paywall, visits::int, landings::int, starts::int, completions::int, paywalls::int, checkouts::int, buyers::int, orders::int, gross_minor::int as gross from rv_conversion.report")).rows;
     const { week, offer, paywall } = weekly.find(row => row.channel === "all");
     const period = { from: week, to: dateShift(week, 6) };
     const measured = conversionPeriod(weekly, period, "all", offer, paywall);
     assert.equal(measured.visitorConversion, 20 / 80);
+    assert.deepEqual(conversionRateBasis(measured, "visitorConversion"), { numerator: 20, denominator: 80 });
     assert.equal(measured.completionRate, 40 / 60);
     assert.equal(measured.paywallConversion, 20 / 40);
+    assert.deepEqual(conversionRateBasis(measured, "paywallConversion"), { numerator: 20, denominator: 40 });
     assert.equal(measured.checkoutConversion, 20 / 30);
     assert.equal(measured.revenuePerStart, 398000 / 60);
     assert.equal(conversionPeriod(weekly, period, "unknown", offer, paywall).visitorConversion, 10 / 40);
     assert.equal(conversionPeriod(weekly, period, "unknown", offer, paywall).completionRate, null);
+    assert.equal(conversionRateBasis(conversionPeriod(weekly, period, "unknown", offer, paywall), "completionRate"), null);
     assert.equal(conversionPeriod(weekly, { from: week, to: dateShift(week, 5) }, "all", offer, paywall).visitorConversion, null);
     assert.equal(conversionPeriod(weekly, period, "all", "other-price", paywall).orders, null);
   } finally { await db.close(); }

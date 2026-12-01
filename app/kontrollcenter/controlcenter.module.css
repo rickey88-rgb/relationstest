@@ -68,6 +68,7 @@
 .sortButton { min-height: 2rem; text-decoration: underline; text-underline-offset: .17em; }
 .sortButton:hover { color: var(--accent); }
 .priceFilters { flex-wrap: wrap; max-width: 100%; }
+.rateBasis { display: block; color: var(--muted); font-size: .8rem; }
 .scrollTable th:first-child, .scrollTable td:first-child { text-align: left; min-width: 8rem; }
 .scrollTable tbody th { color: var(--ink); font-weight: 650; }
 .scrollTable tbody tr:last-child > * { border-bottom: 0; }
