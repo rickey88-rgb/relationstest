@@ -110,7 +110,8 @@ test("first-party collection respects explicit consent and releases only private
     assert.equal((await POST(outsideBrowser({ ...valid, market: "x".repeat(200) }))).status, 400);
     assert.equal((await POST(outsideBrowser({ ...valid, event: "purchase" }))).status, 400);
     assert.equal((await POST(outsideBrowser(valid))).status, 400, "current test steps require a receipt");
-    assert.equal((await POST(outsideBrowser(transmitted[1], { "x-rv-statistics-consent": "internal-v1" }))).status, 400);
+    assert.equal((await POST(outsideBrowser(transmitted[1], { "x-rv-statistics-consent": "internal-v1" }))).status, 403);
+    assert.equal((await POST(outsideBrowser(valid, { "x-rv-statistics-consent": "internal-v1" }))).status, 403);
     assert.equal((await POST(outsideBrowser({ event: "visit", landing: "unknown", channel: "paid_search" }))).status, 400);
     assert.equal((await POST(outsideBrowser({ ...transmitted[3], market: "sv" }))).status, 422, "completion requires a matching recorded start");
     for (const [, options] of requests) {

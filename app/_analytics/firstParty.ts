@@ -1,6 +1,5 @@
 export const firstPartyEnabled = process.env.NEXT_PUBLIC_RV_FIRST_PARTY_ANALYTICS === "1";
 export const firstPartyConsentVersion = "internal-v2";
-export const previousFirstPartyConsentVersion = "internal-v1";
 
 export const firstPartyEvents = [
   "public_view", "book_view", "book_checkout", "test_start", "test_complete", "test_checkout",

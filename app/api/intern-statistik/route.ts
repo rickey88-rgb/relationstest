@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import postgres from "postgres";
 import {
-  firstPartyConsentVersion, firstPartyEnabled, firstPartyEvents, landingGroups, previousFirstPartyConsentVersion,
+  firstPartyConsentVersion, firstPartyEnabled, firstPartyEvents, landingGroups,
   testStages, trafficChannels,
 } from "../../_analytics/firstParty";
 
@@ -48,12 +48,10 @@ export async function POST(request: Request) {
   const url = process.env.RV_FIRST_PARTY_DATABASE_URL;
   if (!firstPartyEnabled || !url) return response(404);
   const origin = request.headers.get("origin");
-  const consent = request.headers.get("x-rv-statistics-consent");
-  const currentConsent = consent === firstPartyConsentVersion;
   if (request.headers.get("sec-fetch-site") !== "same-origin"
     || (origin && origin !== "null" && origin !== new URL(request.url).origin)
     || request.headers.has("authorization") || request.headers.has("cookie") || request.headers.has("referer")
-    || (!currentConsent && consent !== previousFirstPartyConsentVersion)) return response(403);
+    || request.headers.get("x-rv-statistics-consent") !== firstPartyConsentVersion) return response(403);
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return response(400);
   let body: unknown;
   try { body = await readSmallBody(request); }
@@ -61,7 +59,7 @@ export async function POST(request: Request) {
   if (!body || typeof body !== "object" || Array.isArray(body) || !("event" in body)) return response(400);
   const fields = Object.keys(body).length;
   try {
-    if (body.event === "visit" && currentConsent && fields === 3 && "landing" in body && "channel" in body
+    if (body.event === "visit" && fields === 3 && "landing" in body && "channel" in body
       && landingGroups.some(group => group === body.landing) && trafficChannels.some(channel => channel === body.channel)
       && (body.landing !== "unknown" || body.channel === "unknown")) {
       await database(url)`select rv_first_party.record_visit(${body.landing as string}, ${body.channel as string})`;
@@ -69,7 +67,7 @@ export async function POST(request: Request) {
     }
     if (!("market" in body) || (body.market !== "sv" && body.market !== "no")) return response(400);
     const stage = testStages.findIndex(event => event === body.event) + 1;
-    if (stage && currentConsent && fields === 3 && "flow" in body && typeof body.flow === "string"
+    if (stage && fields === 3 && "flow" in body && typeof body.flow === "string"
       && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(body.flow)) {
       const digest = createHash("sha256").update(body.flow).digest("hex");
       const [result] = await database(url)<{ accepted: boolean }[]>`
@@ -77,7 +75,7 @@ export async function POST(request: Request) {
       `;
       return response(result.accepted ? 204 : 422);
     }
-    if (fields === 2 && (!stage || !currentConsent) && firstPartyEvents.some(event => event === body.event)) {
+    if (fields === 2 && !stage && firstPartyEvents.some(event => event === body.event)) {
       await database(url)`select rv_first_party.record_count(${body.event as string}, ${body.market})`;
       return response(204);
     }
