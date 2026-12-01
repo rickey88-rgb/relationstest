@@ -2,6 +2,12 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
+Install the local Git checks with `npm run git:install-public-data-guard`. They
+check staged changes and commits before publication. Keep internal reports and
+exports outside the checkout or under the ignored `.private/` directory.
+Repository documentation may describe methods and use synthetic examples.
+Production figures belong in the access-controlled dashboard.
+
 First, run the development server:
 
 ```bash

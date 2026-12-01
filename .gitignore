@@ -85,6 +85,18 @@ out
 
 # Local visual QA captures
 .artifacts/
+# Internal reports, data extracts and business exports
+.private/
+internal-reports/
+business-data/
+exports/
+*.csv
+*.tsv
+*.xlsx
+*.xls
+*.ods
+*.parquet
+*.dump
 
 # Nuxt.js build / generate output
 .nuxt
