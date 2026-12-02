@@ -35,6 +35,8 @@ export type Report = {
   siteStatistics?: { firstDay: string | null; days: SiteDay[]; traffic: SiteTrafficDay[] } | null;
   productStatistics?: ProductWeek[] | null;
 };
+export type ReportStatistics = Pick<Report, "engagement" | "traffic" | "funnel" | "norwayAds"
+  | "conversion" | "conversionStudy" | "siteStatistics" | "productStatistics">;
 
 const dayMs = 86_400_000;
 const calendar = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit" });

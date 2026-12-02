@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { directAuthClient } from "../_lib/testAccounts/directClient";
-import { dateShift, inPeriod, periodLength, presets, stockholmDay, testSalesComparison, totals, type Period, type Preset, type RealtimeVisits, type Report, type TestPriceVersion } from "./report";
+import { dateShift, inPeriod, periodLength, presets, stockholmDay, testSalesComparison, totals, type Period, type Preset, type RealtimeVisits, type Report, type ReportStatistics, type TestPriceVersion } from "./report";
 import { conversionPeriod, conversionRateBasis, type ConversionRate, type ConversionWeek } from "./conversions";
 import { conversionStudies } from "../_analytics/conversionPilot";
 import { AggregateTests, AggregateTraffic } from "./AggregateStatistics";
@@ -386,10 +386,24 @@ export default function Controlcenter() {
   const [result, setResult] = useState<Result | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    void requestReport(query, controller.signal).then(next => {
-      if (!controller.signal.aborted) setResult(next);
+    const { signal } = controller;
+    void requestReport(query, signal).then(async next => {
+      if (signal.aborted) return;
+      setResult(next);
+      if (!next.report) return;
+      const params = new URLSearchParams(query);
+      params.set("view", "statistics");
+      let statistics: ReportStatistics;
+      try {
+        const reply = await requestControlcenter(params, signal);
+        if (!reply.ok) throw new Error("Statistics unavailable");
+        statistics = await reply.json() as ReportStatistics;
+      } catch {
+        statistics = { siteStatistics: null, productStatistics: null };
+      }
+      if (!signal.aborted) setResult({ report: { ...next.report, ...statistics } });
     }, () => {
-      if (!controller.signal.aborted) setResult({ error: "Försäljningsunderlaget kunde inte hämtas." });
+      if (!signal.aborted) setResult({ error: "Försäljningsunderlaget kunde inte hämtas." });
     });
     return () => controller.abort();
   }, [query]);

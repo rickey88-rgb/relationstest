@@ -6,9 +6,10 @@ import { NORWEGIAN_BOOK } from "../_lib/norwegianBook";
 import { firstPartyEnabled } from "../_analytics/firstParty";
 import { conversionSandboxStudy } from "../_analytics/conversionPilot.server";
 import type { ConversionWeek } from "./conversions";
-import { selectPeriods, stockholmDay, type AdjustmentDay, type AdsDay, type EngagementWeek, type FunnelWeek, type Product, type ProductWeek, type RealtimeVisits, type Report, type SalesDay, type SiteDay, type SiteTrafficDay, type TestPriceVersion, type TrafficWeek } from "./report";
+import { selectPeriods, stockholmDay, type AdjustmentDay, type AdsDay, type EngagementWeek, type FunnelWeek, type Product, type ProductWeek, type RealtimeVisits, type Report, type ReportStatistics, type SalesDay, type SiteDay, type SiteTrafficDay, type TestPriceVersion, type TrafficWeek } from "./report";
 
 let sql: ReturnType<typeof postgres> | undefined;
+let statisticsSql: ReturnType<typeof postgres> | undefined;
 const productNames: Record<string, Product> = {
   ...Object.fromEntries(Object.entries(testConfig).map(([key, value]) => [key, { name: value.name, type: "test" }])),
   ...Object.fromEntries(BOOK_CATALOG.map(book => ["product" in book ? book.product : book.id.replaceAll("-", "_"), { name: book.title, type: "book" }])),
@@ -23,16 +24,18 @@ function database() {
   const url = process.env.RV_CONTROLCENTER_DATABASE_URL?.trim();
   if (!url) throw new Error("Controlcenter database unavailable");
   const ca = process.env.RV_CONTROLCENTER_DATABASE_CA?.trim().replace(/\\n/g, "\n");
-  const username = decodeURIComponent(new URL(url).username).split(".")[0];
+  const connectionUrl = new URL(url);
+  const username = decodeURIComponent(connectionUrl.username).split(".")[0];
   if (username !== "rv_controlcenter_reader") throw new Error("Controlcenter requires its reporting role");
-  sql ??= postgres(url, { max: 1, prepare: false, idle_timeout: 20, connect_timeout: 6,
+  connectionUrl.searchParams.set("max_pipeline", "1");
+  return postgres(connectionUrl.toString(), { max: 1, prepare: false, idle_timeout: 20, connect_timeout: 6,
     ssl: { rejectUnauthorized: true, ...(ca ? { ca } : {}) } });
-  return sql;
 }
 
 export async function readRealtimeVisits(): Promise<RealtimeVisits | null> {
   if (!firstPartyEnabled) return null;
-  const windows = await database()<RealtimeVisits["windows"]>`
+  const db = (statisticsSql ??= database());
+  const windows = await db<RealtimeVisits["windows"]>`
     select window_minutes as minutes, minimum_views::float8 as "minimumViews",
            minimum_visits::float8 as "minimumVisits"
     from rv_first_party.site_live order by window_minutes
@@ -40,16 +43,21 @@ export async function readRealtimeVisits(): Promise<RealtimeVisits | null> {
   return { windows, checkedAt: new Date().toISOString() };
 }
 
-export async function readReport(params: URLSearchParams): Promise<Report> {
-  const db = database();
+async function reportPeriods(db: ReturnType<typeof postgres>, params: URLSearchParams) {
   const today = stockholmDay();
   const [bounds] = await db<{ first_day: string | null; observed_at: Date | null }[]>`
     select min(day)::text as first_day, max(observed_at) as observed_at from rv_controlcenter.sales_daily
   `;
   const { period, comparison } = selectPeriods(params, today, bounds.first_day);
+  return { today, period, comparison, firstDay: bounds.first_day, observedAt: bounds.observed_at?.toISOString() ?? null };
+}
+
+export async function readReport(params: URLSearchParams): Promise<Report> {
+  const db = (sql ??= database());
+  const dates = await reportPeriods(db, params);
+  const { period, comparison } = dates;
   const verifiedPrices = Array.from(testPriceVersions.keys());
-  const study = conversionSandboxStudy();
-  const [sales, adjustments, evidence, priceSales, engagement, traffic, funnel, norwayAds, conversion, siteStatistics, productStatistics] = await Promise.all([
+  const [sales, adjustments, evidence, priceSales] = await Promise.all([
     db<SalesDay[]>`
       select day::text, product_key as product, upper(currency) as currency,
              orders::float8 as orders, gross_minor::float8 as gross
@@ -79,6 +87,29 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
           or day between ${comparison.from}::date and ${comparison.to}::date)
       order by day
     `.catch(() => null),
+  ]);
+  const observedPrices = new Map(evidence.map(row => [row.price_id, row.first_day]));
+  const prices = Object.entries(npfPrices).flatMap(([key, data]) => {
+    const firstObserved = observedPrices.get(data.current.priceId);
+    return firstObserved && observedPrices.has(data.previous.priceId) && firstObserved >= period.from && firstObserved <= period.to
+      ? [{ product: key, currency: "SEK", previous: data.previous.amount, current: data.current.amount, firstObserved }]
+      : [];
+  });
+  const testPriceSales = priceSales === null ? null : {
+    rows: priceSales.flatMap(({ price_id, ...row }) => {
+      const known = testPriceVersions.get(price_id);
+      return known?.product === row.product ? [{ ...row, version: known.version }] : [];
+    }),
+    products: Object.keys(npfPrices),
+  };
+  return { ...dates, products: productNames, sales, adjustments, prices, testPriceSales };
+}
+
+export async function readStatistics(params: URLSearchParams): Promise<ReportStatistics> {
+  const db = (statisticsSql ??= database());
+  const { period, comparison } = await reportPeriods(db, params);
+  const study = conversionSandboxStudy();
+  const [engagement, traffic, funnel, norwayAds, conversion, siteStatistics, productStatistics] = await Promise.all([
     firstPartyEnabled ? db<EngagementWeek[]>`
       select week_start::text as week, market, event, count::float8 as count
       from rv_first_party.closed_week_counts
@@ -135,21 +166,6 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
          or (week_start >= ${comparison.from}::date and week_start + 6 <= ${comparison.to}::date)
     `.catch(() => null) : undefined,
   ]);
-  const observedPrices = new Map(evidence.map(row => [row.price_id, row.first_day]));
-  const prices = Object.entries(npfPrices).flatMap(([key, data]) => {
-    const firstObserved = observedPrices.get(data.current.priceId);
-    return firstObserved && observedPrices.has(data.previous.priceId) && firstObserved >= period.from && firstObserved <= period.to
-      ? [{ product: key, currency: "SEK", previous: data.previous.amount, current: data.current.amount, firstObserved }]
-      : [];
-  });
-  const testPriceSales = priceSales === null ? null : {
-    rows: priceSales.flatMap(({ price_id, ...row }) => {
-      const known = testPriceVersions.get(price_id);
-      return known?.product === row.product ? [{ ...row, version: known.version }] : [];
-    }),
-    products: Object.keys(npfPrices),
-  };
-  return { today, period, comparison, firstDay: bounds.first_day, observedAt: bounds.observed_at?.toISOString() ?? null,
-    products: productNames, sales, adjustments, prices, testPriceSales, engagement, traffic, funnel, norwayAds, conversion,
+  return { engagement, traffic, funnel, norwayAds, conversion,
     conversionStudy: study?.id, siteStatistics, productStatistics };
 }
