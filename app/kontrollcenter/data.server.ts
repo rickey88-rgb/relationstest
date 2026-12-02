@@ -27,7 +27,9 @@ function database() {
   const connectionUrl = new URL(url);
   const username = decodeURIComponent(connectionUrl.username).split(".")[0];
   if (username !== "rv_controlcenter_reader") throw new Error("Controlcenter requires its reporting role");
-  connectionUrl.searchParams.set("max_pipeline", "1");
+  // Supavisor transaction pooling can stall when multiple queries are in flight
+  // on one connection. In postgres.js a limit of 1 still allows one queued query.
+  connectionUrl.searchParams.set("max_pipeline", "0");
   return postgres(connectionUrl.toString(), { max: 1, prepare: false, idle_timeout: 20, connect_timeout: 6,
     ssl: { rejectUnauthorized: true, ...(ca ? { ca } : {}) } });
 }

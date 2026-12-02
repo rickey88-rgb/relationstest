@@ -39,7 +39,10 @@ test("the dashboard is admin-only and reads Stripe facts as Stockholm days and s
     process.env.NEXT_PUBLIC_RV_FIRST_PARTY_ANALYTICS = "1";
     process.env.NEXT_PUBLIC_RV_CONVERSION_PILOT = "sandbox-v1";
     const load = loadModule({
-      postgres: { default: () => sql },
+      postgres: { default: url => {
+        assert.equal(new URL(url).searchParams.get("max_pipeline"), "0");
+        return sql;
+      } },
       "../_lib/authSession.server": { authenticatedUser: async () => cookieUser },
       "../_lib/testAccounts/directAuth.server": { directIdentity: async actual => actual === token ? { userId: identity } : actual === "Bearer customer" ? { userId: "other" } : null },
     });
