@@ -25,12 +25,18 @@ function dates(period: Period) {
 type Result = { report?: Report; status?: number; error?: string };
 
 async function requestControlcenter(params: URLSearchParams, signal: AbortSignal) {
-  const token = await (async () => {
+  const session = (async () => {
     try { return (await directAuthClient().auth.getSession()).data.session?.access_token; }
     catch { return undefined; }
   })();
+  const authDeadline = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
+  const token = await Promise.race([session, new Promise<undefined>(resolve => {
+    if (authDeadline.aborted) resolve(undefined);
+    else authDeadline.addEventListener("abort", () => resolve(undefined), { once: true });
+  })]);
   return fetch(`/api/kontrollcenter?${params}`, {
-    cache: "no-store", signal, headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(22_000)]),
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
 }
 
@@ -376,11 +382,11 @@ export function ReportView({ report }: { report: Report }) {
 export default function Controlcenter() {
   const today = stockholmDay();
   const [preset, setPreset] = useState<Preset>("28");
-  const [query, setQuery] = useState("period=28");
+  const [query, setQuery] = useState(() => new URLSearchParams({ period: "28" }));
   const [result, setResult] = useState<Result | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    void requestReport(new URLSearchParams(query), controller.signal).then(next => {
+    void requestReport(query, controller.signal).then(next => {
       if (!controller.signal.aborted) setResult(next);
     }, () => {
       if (!controller.signal.aborted) setResult({ error: "Försäljningsunderlaget kunde inte hämtas." });
@@ -396,7 +402,8 @@ export default function Controlcenter() {
       const value = form.get(key);
       if (typeof value === "string" && value && (preset === "custom" || key.startsWith("compare"))) params.set(key, value);
     }
-    if (query !== params.toString()) { setResult(null); setQuery(params.toString()); }
+    setResult(null);
+    setQuery(params);
   }
 
   return <main className={styles.shell}>

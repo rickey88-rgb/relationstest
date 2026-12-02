@@ -4,6 +4,7 @@ import { readRealtimeVisits, readReport } from "../../kontrollcenter/data.server
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const preferredRegion = "arn1";
+export const maxDuration = 20;
 
 const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow", "X-Content-Type-Options": "nosniff" };
 

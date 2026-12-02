@@ -24,6 +24,7 @@ const quietTime = 30 * 60 * 1000;
 const siteActivityKey = "rv_internal_tab_v3";
 const excludedPathParts = new Set(["api", "mina-sidor", "kontrollcenter", "checkout", "tack", "takk", "betalning",
   "bekrafta", "avsluta", "logga-in", "login", "admin", "preview", "uppdrag-granskning-adhd"]);
+const inlineQuestionnaires = new Set(["/ar-min-relation-sund", "/roda-flaggor-relation-test", "/persona-v61"]);
 const socialHosts = new Set(["facebook.com", "www.facebook.com", "l.facebook.com", "instagram.com", "l.instagram.com", "www.instagram.com", "tiktok.com", "www.tiktok.com"]);
 
 function pathKey(path: string) { return path.replace(/\/$/, "") || "/"; }
@@ -34,7 +35,7 @@ export function isPublicStatisticsPath(path: string) {
 }
 
 export function automaticStatisticsPrompt(path: string) {
-  return isPublicStatisticsPath(path) && !path.split("/").some(part => part === "test" || part === "persona-v61");
+  return isPublicStatisticsPath(path) && !inlineQuestionnaires.has(pathKey(path)) && !path.split("/").includes("test");
 }
 
 export function firstPartyBook(path: string) {

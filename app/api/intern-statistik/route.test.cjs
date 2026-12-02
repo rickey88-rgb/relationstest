@@ -63,7 +63,8 @@ test("separate consent, minimal inputs, aggregate counts and restricted reportin
     flow.answerEvent("audhd_test_no", 1, 1, 2);
     assert.equal(requests.length, 0, "previous consent cannot authorize the new collection");
     assert.equal(automaticStatisticsPrompt("/no/audhd-test"), true);
-    for (const p of ["/test", "/no/audhd-test/test", "/persona/test", "/persona-v61", "/mina-sidor", "/logga-in", "/audhd-bok/tack/klart"]) {
+    for (const p of ["/test", "/no/audhd-test/test", "/persona/test", "/persona-v61", "/ar-min-relation-sund",
+      "/roda-flaggor-relation-test", "/mina-sidor", "/logga-in", "/audhd-bok/tack/klart"]) {
       assert.equal(automaticStatisticsPrompt(p), false, p);
     }
     analytics.setConsent("granted");
