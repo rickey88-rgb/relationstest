@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { firstPartyEnabled } from "../_analytics/firstParty";
 import { ga4NeutralConfiguration } from "../_analytics/ga4Neutral.server";
+import { conversionSandboxStudy } from "../_analytics/conversionPilot.server";
 export const metadata: Metadata = {
   title: "Integritetspolicy | Relationsvarning",
   description: "Läs hur Relationsvarning hanterar uppgifter, testsvar och lokal lagring samt hur du kontaktar oss i integritetsfrågor.",
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 
 export default function IntegritetPage() {
   const neutralGa4 = ga4NeutralConfiguration()?.mode === "production";
+  const study = conversionSandboxStudy();
   return (
     <main
       style={{
@@ -91,6 +93,13 @@ export default function IntegritetPage() {
         den lokala flikkoden och nya överföringar upphör. Google kan behandla uppgifter utanför EES enligt{" "}
         <a href="https://business.safety.google/adsdatatransfers/" rel="noreferrer">Googles villkor för dataöverföringar</a>.
       </p>}
+      {study?.id === "sv-audhd-v1" && <section aria-labelledby="audhd-pilot">
+        <h3 id="audhd-pilot" style={{ marginTop: 18, fontSize: 16 }}>Frivillig statistik för svenska AuDHD-testet i testmiljön</h3>
+        <p>Den planerade piloten omfattar personer som intygar att de är minst 18 år. Den pågår i 30 dagar och använder ett separat uttryckligt samtycke enligt GDPR artikel 6.1 a och 9.2 a. Syftet är att förstå vilka steg i test- och köpflödet som används. Valet påverkar varken test, köp eller rapportåtkomst.</p>
+        <p>En slumpkod länkar besök, bred trafikkategori, teststart, slutförande, visning av rapporterbjudandet och ett eventuellt verifierat köp. Statistikunderlaget utesluter svar, resultat och kontouppgifter. Det skickas ingen pilotstatistik till Google Analytics eller Stripe. Den interna statistiken hanteras i webb- och databasdriften hos Vercel och Supabase. Endast behöriga administratörer ser skyddade gruppsummor. Här görs inga automatiserade beslut om dig.</p>
+        <p>Koden används i högst sju dagar och användningen upphör när piloten stänger. Kodanknutna uppgifter gallras ur statistikdatabasen inom 17 dagar vid normal drift. Gruppstatistik sparas högst 180 dagar. Återkalla i sidfoten under Frivillig konverteringsmätning. Då stoppas ny mätning i webbläsaren och dess aktiva koppling raderas när begäran når servern. Redan anonymiserade summor kan vara kvar. Återkallelsen påverkar inte tidigare laglig behandling.</p>
+        <p>Personuppgiftsansvarig och kontakt finns under <Link href="/juridisk-information">Juridisk information</Link>. Du kan begära tillgång, rättelse, radering, begränsning och, när det är tillämpligt, dataportabilitet via <a href="mailto:support@relationsvarning.se">support@relationsvarning.se</a>. Skicka inga testsvar. Du kan lämna klagomål till <a href="https://www.imy.se/privatperson/utfora-arenden/lamna-ett-klagomal/" rel="noreferrer">IMY</a>. Produktionsbesked om biträden, överföringar och säkerhetskopior tillkommer före eventuell start.</p>
+      </section>}
 
       <h2 style={{ marginTop: 22, fontSize: 18 }}>4. Betalningsleverantör (Stripe)</h2>
       <p style={{ opacity: 0.9 }}>

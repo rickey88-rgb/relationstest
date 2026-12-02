@@ -15,7 +15,9 @@ create table rv_conversion.browsers (
   offer text not null,
   paywall text not null,
   product text,
-  currency text check (currency ~ '^[a-z]{3}$')
+  currency text check (currency ~ '^[a-z]{3}$'),
+  consent_version text,
+  check (channel is null or consent_version is not null)
 );
 create index on rv_conversion.browsers (joined_at);
 
@@ -49,14 +51,17 @@ alter table rv_conversion.browsers enable row level security;
 alter table rv_conversion.checkouts enable row level security;
 alter table rv_conversion.weekly enable row level security;
 
-create function rv_conversion.enroll(browser_code text, source text, offer_version text, paywall_version text, product_key text, currency_code text)
+create function rv_conversion.enroll(browser_code text, source text, offer_version text, paywall_version text, product_key text,
+  currency_code text, terms_version text, consent_until timestamptz)
 returns boolean language sql security definer set search_path = pg_catalog as $$
-  insert into rv_conversion.browsers (code, channel, offer, paywall, product, currency)
-  values (browser_code, source, offer_version, paywall_version, product_key, currency_code)
+  insert into rv_conversion.browsers (code, channel, offer, paywall, product, currency, consent_version, expires_at)
+  select browser_code, source, offer_version, paywall_version, product_key, currency_code, terms_version,
+    least(now() + interval '168 hours', consent_until)
+  where consent_until is null or consent_until > now()
   on conflict (code) do update set channel = browsers.channel
     where browsers.channel is not null and browsers.expires_at > now()
       and browsers.product = product_key and browsers.currency = currency_code
-      and browsers.offer = offer_version and browsers.paywall = paywall_version
+      and browsers.offer = offer_version and browsers.paywall = paywall_version and browsers.consent_version = terms_version
   returning true;
 $$;
 
@@ -68,13 +73,16 @@ returns boolean language sql security definer set search_path = pg_catalog as $$
   returning true;
 $$;
 
-create function rv_conversion.withdraw(browser_code text)
+create function rv_conversion.withdraw(browser_code text, allow_tombstone boolean)
 returns void language plpgsql security definer set search_path = pg_catalog as $$
 begin
   -- The disabled hash expires with its cohort and prevents delayed requests reopening it.
   insert into rv_conversion.browsers (code, channel, offer, paywall)
-  values (browser_code, null, '', '')
-  on conflict (code) do update set channel = null, stage = 0, offer = '', paywall = '', product = null, currency = null;
+  select browser_code, null, '', '' where allow_tombstone
+  on conflict (code) do nothing;
+  update rv_conversion.browsers
+  set channel = null, stage = 0, offer = '', paywall = '', product = null, currency = null, consent_version = null
+  where code = browser_code;
   delete from rv_conversion.checkouts where browser = browser_code;
 end;
 $$;
@@ -181,8 +189,8 @@ select * from rv_conversion.weekly;
 revoke all on all tables in schema rv_conversion from public, anon, authenticated;
 revoke all on all functions in schema rv_conversion from public, anon, authenticated;
 grant select on rv_conversion.report to rv_controlcenter_reader;
-grant execute on function rv_conversion.enroll(text,text,text,text,text,text), rv_conversion.advance(text,integer,text),
-  rv_conversion.withdraw(text), rv_conversion.checkout(text,text,text,text,text,text) to rv_conversion_writer;
+grant execute on function rv_conversion.enroll(text,text,text,text,text,text,text,timestamptz), rv_conversion.advance(text,integer,text),
+  rv_conversion.withdraw(text,boolean), rv_conversion.checkout(text,text,text,text,text,text) to rv_conversion_writer;
 
 do $$
 begin

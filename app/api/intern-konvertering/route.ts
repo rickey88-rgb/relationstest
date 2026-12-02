@@ -1,8 +1,8 @@
 import postgres from "postgres";
 import {
-  conversionConsentVersion, conversionIdPattern, isConversionSource,
+  conversionConsentVersion, conversionIdPattern, isConversionSource, swedishPilotConsentVersion,
 } from "../../_analytics/conversionPilot";
-import { conversionDigest, conversionSandboxStudy, verifyConversionCheckout } from "../../_analytics/conversionPilot.server";
+import { conversionDigest, conversionSandboxStudy, verifyConversionCheckout, withinConversionWindow } from "../../_analytics/conversionPilot.server";
 import { readSmallJson } from "../../_analytics/readSmallBody.server";
 
 export const runtime = "nodejs";
@@ -39,9 +39,20 @@ export async function POST(request: Request) {
   const keys = Object.keys(body).length;
   const stage = stepCodes.indexOf(body.event) + 1;
   try {
-    if (keys === 3 && body.event === "enroll" && "channel" in body && isConversionSource(body.channel)) {
+    if (keys === 2 && body.event === "withdraw") {
+      await database(url)`select rv_conversion.withdraw(${token}, ${withinConversionWindow(study.window)})`;
+      return reply(204);
+    }
+    if (!withinConversionWindow(study.window)) return reply(410);
+    if (body.event === "enroll" && "channel" in body && isConversionSource(body.channel)) {
+      const version = study.id === "sv-audhd-v1" ? swedishPilotConsentVersion : conversionConsentVersion;
+      const valid = study.id === "sv-audhd-v1"
+        ? keys === 5 && "adult" in body && body.adult === true && "terms" in body && body.terms === version
+        : keys === 3;
+      if (!valid) return reply(400);
+      const end = study.window ? new Date(study.window.until).toISOString() : null;
       const [row] = await database(url)<{ accepted: boolean }[]>`
-        select rv_conversion.enroll(${token}, ${body.channel}, ${study.offer}, ${study.paywall}, ${study.product}, ${study.currency}) as accepted
+        select rv_conversion.enroll(${token}, ${body.channel}, ${study.offer}, ${study.paywall}, ${study.product}, ${study.currency}, ${version}, ${end}::timestamptz) as accepted
       `;
       return reply(row.accepted ? 204 : 422);
     }
@@ -50,10 +61,6 @@ export async function POST(request: Request) {
         select rv_conversion.advance(${token}, ${stage}::integer, ${study.product}) as accepted
       `;
       return reply(row.accepted ? 204 : 422);
-    }
-    if (keys === 2 && body.event === "withdraw") {
-      await database(url)`select rv_conversion.withdraw(${token})`;
-      return reply(204);
     }
     if (keys === 3 && body.event === "checkout" && "proof" in body) {
       const verified = verifyConversionCheckout(body.browser, body.proof);

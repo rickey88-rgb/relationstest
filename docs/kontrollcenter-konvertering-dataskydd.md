@@ -52,3 +52,9 @@ I testegendomens realtidsrapport syntes två syntetiska `neutral_visit`. Lokala 
 | Övriga personliga tester | IQ, PERSONA, anknytning och kostnadsfria relationstest | Bedöm produktens sammanhang och målgrupp separat. Om ett flöde saknar checkout eller verifierbar matchning har det mätetal för teststeg först. |
 
 Återanvänd samma ordning för varje produkt. Börja med fast produkt-ID, tillåtna steg och valutabundet provpris. Verifiera samtycke, återkallelse, observerad betalvägg oberoende av resultat, betalning utan tacksida, upprepade journalavstämningar och rapportens nämnare i en isolerad miljö. Aktivera en produkt i taget efter beslut och jämför enbart avslutade kohorter. Test utan säker betalningsmatchning visas med saknat konverteringsunderlag.
+
+## Slutsats före pilotstart
+
+30 dagar för svenska AuDHD och personer från 18 år, med separat uttryckligt samtycke enligt GDPR artikel 6.1 a och 9.2 a. Förhandsprovet använder egen åldersförsäkran och sparar varken födelsedatum eller identitet. Det kontrollerar att samtyckesversion krävs, att insamling stänger vid bryttiden och att återkallelse fungerar även efter stängning. Återkallelse vid nätavbrott spärrar ny mätning i webbläsaren medan raderingsbegäran väntar.
+
+En observerad testresa kan fortfarande röja hälsouppgifter. Felaktig åldersförsäkran och obehörig åtkomst är möjliga. Den kvarstående risken kan ännu inte bedömas som under hög för verklig drift. Driftprovet av gallring, loggar, säkerhetskopior och återställning samt bekräftade biträdes- och överföringsvillkor återstår. Användarinformationen ska kompletteras med dessa faktiska driftvillkor innan den visas för verkliga deltagare. Håll insamlingen avstängd tills det är gjort och den personuppgiftsansvarige har fastställt bedömningen. Ett kvarstående högt utfall kräver förhandssamråd. [IMY om förhandssamråd](https://www.imy.se/verksamhet/dataskydd/det-har-galler-enligt-gdpr/forhandssamrad/)

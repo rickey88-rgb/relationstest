@@ -35,7 +35,7 @@ export default function SiteFooter() {
             </ul>
           </nav>
         </div>
-        {study?.id === "sv-audhd-v1" && <div className="mt-2 text-sm"><ConversionPilotSettings study={study.id} /></div>}
+        {study?.id === "sv-audhd-v1" && <div className="mt-2 text-sm"><ConversionPilotSettings study={study.id} window={study.window} /></div>}
         <div className="mt-2 flex flex-col gap-2 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-6">
           <p>Integritet först • Inloggning är frivillig • Statistik endast med samtycke</p>
           <a

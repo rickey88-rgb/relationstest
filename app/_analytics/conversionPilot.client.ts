@@ -1,10 +1,10 @@
-import { conversionConsentVersion, conversionIdPattern, conversionPilotEnabled, conversionStudies, conversionStudyDays, isConversionStudy, type ConversionStudyId } from "./conversionPilot";
+import { conversionConsentVersion, conversionIdPattern, conversionPilotEnabled, conversionStudies, conversionStudyDays, isConversionStudy, swedishPilotConsentVersion, type ConversionStudyId } from "./conversionPilot";
 import { visitAttribution } from "./firstParty";
 
 const storageKey = "rv_conversion_sandbox_v2";
 const lifetime = conversionStudyDays * 86_400_000;
 const retention = 17 * 86_400_000;
-type Choice = { browser: string; created: number; study: ConversionStudyId; withdrawn?: true };
+type Choice = { browser: string; created: number; study: ConversionStudyId; until?: number; withdrawn?: true };
 let queue = Promise.resolve();
 let pendingWithdrawal: Choice | null = null;
 let withdrawnBrowser: string | null = null;
@@ -40,13 +40,23 @@ async function send(browser: string, event: string, extra = {}) {
 
 export function conversionBrowser(product: string) {
   const choice = stored();
+  const now = Date.now();
   return choice && conversionStudies[choice.study].product === product && !choice.withdrawn && choice.browser !== withdrawnBrowser
-    && Date.now() >= choice.created && Date.now() - choice.created < lifetime ? choice.browser : undefined;
+    && now >= choice.created && now - choice.created < lifetime
+    && (choice.study !== "sv-audhd-v1" || (typeof choice.until === "number" && now < choice.until)) ? choice.browser : undefined;
 }
 
-export async function grantConversion(study: ConversionStudyId) {
+export function canWithdrawConversion(product: string) {
+  const choice = stored();
+  return Boolean(choice && conversionStudies[choice.study].product === product && !choice.withdrawn);
+}
+
+export async function grantConversion(study: ConversionStudyId, adult = false, window: { from: number; until: number } | null = null) {
   const choice = stored();
   if (!conversionPilotEnabled || typeof crypto?.randomUUID !== "function" || choice?.withdrawn || pendingWithdrawal) return false;
+  const now = Date.now();
+  const swedish = study === "sv-audhd-v1";
+  if (swedish && (!adult || !window || now < window.from || now >= window.until)) return false;
   const { product, publicPath, landing } = conversionStudies[study];
   if (conversionBrowser(product)) return true;
   if (choice && choice.study !== study && !await withdrawConversion()) return false;
@@ -56,8 +66,8 @@ export async function grantConversion(study: ConversionStudyId) {
   if (current.pathname !== publicPath && current.pathname !== landing) return false;
   const knownLanding = current.pathname === publicPath && navigation?.name === current.href;
   const { channel } = visitAttribution(current, document.referrer, knownLanding);
-  if (!store({ browser, created: Date.now(), study })) return false;
-  const registration = send(browser, "enroll", { channel });
+  if (!store({ browser, created: now, study, until: window?.until })) return false;
+  const registration = send(browser, "enroll", { channel, ...(swedish ? { adult: true, terms: swedishPilotConsentVersion } : {}) });
   queue = registration.then(() => {});
   const enrolled = await registration;
   if (!enrolled) await withdrawConversion();

@@ -16,6 +16,7 @@ export type TestPriceSales = { rows: (SalesDay & { version: TestPriceVersion })[
 export type EngagementWeek = { week: string; market: "sv" | "no"; event: string; count: number };
 export type TrafficWeek = { week: string; landing: LandingGroup; channel: TrafficChannel; visits: number };
 export type FunnelWeek = { week: string; market: "sv" | "no"; started: number; completed: number | null; checkout: number | null };
+export type RealtimeVisits = { minimumVisits: number | null; checkedAt: string };
 export type AdsDay = { day: string; currency: string; spend: number; impressions: number; clicks: number; importedAt: string; partial: boolean };
 export type Report = {
   period: Period; comparison: Period; firstDay: string | null; today: string; observedAt: string | null;

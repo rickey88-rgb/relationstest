@@ -6,7 +6,7 @@ import { NORWEGIAN_BOOK } from "../_lib/norwegianBook";
 import { firstPartyEnabled } from "../_analytics/firstParty";
 import { conversionSandboxStudy } from "../_analytics/conversionPilot.server";
 import type { ConversionWeek } from "./conversions";
-import { selectPeriods, stockholmDay, type AdjustmentDay, type AdsDay, type EngagementWeek, type FunnelWeek, type Product, type Report, type SalesDay, type TestPriceVersion, type TrafficWeek } from "./report";
+import { selectPeriods, stockholmDay, type AdjustmentDay, type AdsDay, type EngagementWeek, type FunnelWeek, type Product, type RealtimeVisits, type Report, type SalesDay, type TestPriceVersion, type TrafficWeek } from "./report";
 
 let sql: ReturnType<typeof postgres> | undefined;
 const productNames: Record<string, Product> = {
@@ -28,6 +28,14 @@ function database() {
   sql ??= postgres(url, { max: 1, prepare: false, idle_timeout: 20, connect_timeout: 6,
     ssl: { rejectUnauthorized: true, ...(ca ? { ca } : {}) } });
   return sql;
+}
+
+export async function readRealtimeVisits(): Promise<RealtimeVisits | null> {
+  if (!firstPartyEnabled) return null;
+  const [row] = await database()<{ minimum_visits: number | null }[]>`
+    select minimum_visits::float8 from rv_first_party.today_public_visits
+  `;
+  return { minimumVisits: row.minimum_visits, checkedAt: new Date().toISOString() };
 }
 
 export async function readReport(params: URLSearchParams): Promise<Report> {

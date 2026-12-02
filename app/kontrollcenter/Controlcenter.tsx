@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { directAuthClient } from "../_lib/testAccounts/directClient";
-import { dateShift, inPeriod, periodLength, presets, stockholmDay, testSalesComparison, totals, type Period, type Preset, type Report, type TestPriceVersion } from "./report";
+import { dateShift, inPeriod, periodLength, presets, stockholmDay, testSalesComparison, totals, type Period, type Preset, type RealtimeVisits, type Report, type TestPriceVersion } from "./report";
 import { conversionPeriod, conversionRateBasis, type ConversionRate, type ConversionWeek } from "./conversions";
 import { conversionStudies } from "../_analytics/conversionPilot";
 import styles from "./controlcenter.module.css";
@@ -23,16 +23,60 @@ function dates(period: Period) {
 
 type Result = { report?: Report; status?: number; error?: string };
 
-async function requestReport(params: URLSearchParams, signal: AbortSignal): Promise<Result> {
+async function requestControlcenter(params: URLSearchParams, signal: AbortSignal) {
   const token = await (async () => {
     try { return (await directAuthClient().auth.getSession()).data.session?.access_token; }
     catch { return undefined; }
   })();
-  const response = await fetch(`/api/kontrollcenter?${params}`, {
+  return fetch(`/api/kontrollcenter?${params}`, {
     cache: "no-store", signal, headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
+}
+
+async function requestReport(params: URLSearchParams, signal: AbortSignal): Promise<Result> {
+  const response = await requestControlcenter(params, signal);
   const body = await response.json();
   return response.ok ? { report: body as Report } : { error: body.error, status: response.status };
+}
+
+function RealtimePanel() {
+  const [snapshot, setSnapshot] = useState<RealtimeVisits | "unavailable" | null>(null);
+  useEffect(() => {
+    let active: AbortController | undefined;
+    async function refresh() {
+      if (document.visibilityState !== "visible" || active) return;
+      const request = new AbortController();
+      active = request;
+      try {
+        const reply = await requestControlcenter(new URLSearchParams({ view: "live" }), request.signal);
+        const body = reply.ok ? await reply.json() as { live: RealtimeVisits | null } : null;
+        if (!request.signal.aborted) setSnapshot(body?.live ?? "unavailable");
+      } catch {
+        if (!request.signal.aborted) setSnapshot("unavailable");
+      } finally { active = undefined; }
+    }
+    void refresh();
+    const timer = setInterval(() => void refresh(), 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      active?.abort();
+    };
+  }, []);
+  const reading = snapshot && snapshot !== "unavailable" ? snapshot : null;
+  return <section className={styles.panel} aria-labelledby="live-heading">
+    <div className={styles.sectionHeading}><div>
+      <h2 id="live-heading">Trafik i dag</h2>
+      <p>Samtyckta flikbesök som började på en startsida eller i boköversikten. Svensk tid.</p>
+    </div><span>Uppdateras varje minut</span></div>
+    <p aria-live="polite">
+      {snapshot === "unavailable" ? "Realtidsstatistiken är tillfälligt otillgänglig." : !reading ? "Hämtar dagens trafik…"
+        : reading.minimumVisits === null ? "Underlaget är ännu för litet för att visas."
+        : <strong>Minst {numberFormat.format(reading.minimumVisits)} uppmätta flikbesök</strong>}
+    </p>
+    {reading && <p className={styles.note}>Kontrollerat {dateFormat.format(new Date(reading.checkedAt))}. Värdet avrundas nedåt till tiotal.</p>}
+  </section>;
 }
 
 function changeText(value: number | null, before: number | null) {
@@ -362,7 +406,7 @@ export default function Controlcenter() {
         </form>
         <p className={styles.freshness}><strong>Stripe-verifierad journal</strong><span>{result?.report?.observedAt ? "Senaste journalobservation " + dateFormat.format(new Date(result.report.observedAt)) : "Europe/Stockholm"}</span></p>
       </section>
-      {result?.report ? <ReportView report={result.report} /> : <section className={styles.panel} aria-live="polite">
+      {result?.report ? <><RealtimePanel /><ReportView report={result.report} /></> : <section className={styles.panel} aria-live="polite">
         <h2>{result ? result.error : "Hämtar verifierad försäljning…"}</h2>
         {result?.status === 401 && <p><Link href="/mina-sidor">Logga in på Mina sidor</Link> och välj Öppna Kontrollcentret.</p>}
       </section>}
