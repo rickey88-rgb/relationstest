@@ -1,5 +1,6 @@
 import type { LandingGroup, TrafficChannel } from "../_analytics/firstParty";
 import type { ConversionWeek } from "./conversions";
+import type { ProductMetric } from "../_analytics/firstParty";
 
 export const presets = [
   ["today", "Idag"], ["yesterday", "Igår"], ["7", "Senaste 7 dagarna"], ["28", "Senaste 28 dagarna"],
@@ -16,7 +17,10 @@ export type TestPriceSales = { rows: (SalesDay & { version: TestPriceVersion })[
 export type EngagementWeek = { week: string; market: "sv" | "no"; event: string; count: number };
 export type TrafficWeek = { week: string; landing: LandingGroup; channel: TrafficChannel; visits: number };
 export type FunnelWeek = { week: string; market: "sv" | "no"; started: number; completed: number | null; checkout: number | null };
-export type RealtimeVisits = { minimumVisits: number | null; checkedAt: string };
+export type RealtimeVisits = { windows: { minutes: number; minimumViews: number; minimumVisits: number }[]; checkedAt: string };
+export type SiteDay = { day: string; views: number; visits: number };
+export type SiteTrafficDay = { day: string; dimension: "landing" | "channel"; category: string; visits: number };
+export type ProductWeek = { week: string; product: string; metric: ProductMetric; total: number };
 export type AdsDay = { day: string; currency: string; spend: number; impressions: number; clicks: number; importedAt: string; partial: boolean };
 export type Report = {
   period: Period; comparison: Period; firstDay: string | null; today: string; observedAt: string | null;
@@ -28,6 +32,8 @@ export type Report = {
   traffic?: TrafficWeek[] | null;
   funnel?: FunnelWeek[] | null;
   norwayAds?: AdsDay[] | null;
+  siteStatistics?: { firstDay: string | null; days: SiteDay[]; traffic: SiteTrafficDay[] } | null;
+  productStatistics?: ProductWeek[] | null;
 };
 
 const dayMs = 86_400_000;

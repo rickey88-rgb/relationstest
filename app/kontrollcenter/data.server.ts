@@ -6,7 +6,7 @@ import { NORWEGIAN_BOOK } from "../_lib/norwegianBook";
 import { firstPartyEnabled } from "../_analytics/firstParty";
 import { conversionSandboxStudy } from "../_analytics/conversionPilot.server";
 import type { ConversionWeek } from "./conversions";
-import { selectPeriods, stockholmDay, type AdjustmentDay, type AdsDay, type EngagementWeek, type FunnelWeek, type Product, type RealtimeVisits, type Report, type SalesDay, type TestPriceVersion, type TrafficWeek } from "./report";
+import { selectPeriods, stockholmDay, type AdjustmentDay, type AdsDay, type EngagementWeek, type FunnelWeek, type Product, type ProductWeek, type RealtimeVisits, type Report, type SalesDay, type SiteDay, type SiteTrafficDay, type TestPriceVersion, type TrafficWeek } from "./report";
 
 let sql: ReturnType<typeof postgres> | undefined;
 const productNames: Record<string, Product> = {
@@ -32,10 +32,12 @@ function database() {
 
 export async function readRealtimeVisits(): Promise<RealtimeVisits | null> {
   if (!firstPartyEnabled) return null;
-  const [row] = await database()<{ minimum_visits: number | null }[]>`
-    select minimum_visits::float8 from rv_first_party.today_public_visits
+  const windows = await database()<RealtimeVisits["windows"]>`
+    select window_minutes as minutes, minimum_views::float8 as "minimumViews",
+           minimum_visits::float8 as "minimumVisits"
+    from rv_first_party.site_live order by window_minutes
   `;
-  return { minimumVisits: row.minimum_visits, checkedAt: new Date().toISOString() };
+  return { windows, checkedAt: new Date().toISOString() };
 }
 
 export async function readReport(params: URLSearchParams): Promise<Report> {
@@ -47,7 +49,7 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
   const { period, comparison } = selectPeriods(params, today, bounds.first_day);
   const verifiedPrices = Array.from(testPriceVersions.keys());
   const study = conversionSandboxStudy();
-  const [sales, adjustments, evidence, priceSales, engagement, traffic, funnel, norwayAds, conversion] = await Promise.all([
+  const [sales, adjustments, evidence, priceSales, engagement, traffic, funnel, norwayAds, conversion, siteStatistics, productStatistics] = await Promise.all([
     db<SalesDay[]>`
       select day::text, product_key as product, upper(currency) as currency,
              orders::float8 as orders, gross_minor::float8 as gross
@@ -113,6 +115,25 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
           or (week >= ${comparison.from}::date and week + 6 <= ${comparison.to}::date))
       order by week, offer, paywall, channel
     `.catch(() => null) : undefined,
+    firstPartyEnabled ? Promise.all([
+      db<{ first_day: string | null }[]>`select min(day)::text as first_day from rv_first_party.site_days`,
+      db<SiteDay[]>`
+        select day::text, views::float8, visits::float8 from rv_first_party.site_days
+        where day between ${period.from}::date and ${period.to}::date
+           or day between ${comparison.from}::date and ${comparison.to}::date
+      `,
+      db<SiteTrafficDay[]>`
+        select day::text, dimension, category, visits::float8 from rv_first_party.site_traffic
+        where day between ${period.from}::date and ${period.to}::date
+           or day between ${comparison.from}::date and ${comparison.to}::date
+      `,
+    ]).then(([coverage, days, traffic]) => ({ firstDay: coverage[0].first_day, days, traffic })).catch(() => null) : undefined,
+    firstPartyEnabled ? db<ProductWeek[]>`
+      select week_start::text as week, product, metric, total::float8
+      from rv_first_party.product_weeks
+      where (week_start >= ${period.from}::date and week_start + 6 <= ${period.to}::date)
+         or (week_start >= ${comparison.from}::date and week_start + 6 <= ${comparison.to}::date)
+    `.catch(() => null) : undefined,
   ]);
   const observedPrices = new Map(evidence.map(row => [row.price_id, row.first_day]));
   const prices = Object.entries(npfPrices).flatMap(([key, data]) => {
@@ -129,5 +150,6 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
     products: Object.keys(npfPrices),
   };
   return { today, period, comparison, firstDay: bounds.first_day, observedAt: bounds.observed_at?.toISOString() ?? null,
-    products: productNames, sales, adjustments, prices, testPriceSales, engagement, traffic, funnel, norwayAds, conversion, conversionStudy: study?.id };
+    products: productNames, sales, adjustments, prices, testPriceSales, engagement, traffic, funnel, norwayAds, conversion,
+    conversionStudy: study?.id, siteStatistics, productStatistics };
 }

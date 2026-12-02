@@ -1,9 +1,8 @@
-import { createHash } from "node:crypto";
 import postgres from "postgres";
 import { readSmallJson } from "../../_analytics/readSmallBody.server";
 import {
-  firstPartyConsentVersion, firstPartyEnabled, firstPartyEvents, landingGroups,
-  testStages, trafficChannels,
+  firstPartyEnabled, isStatisticsProduct, productConsentVersion, productMetrics,
+  siteConsentVersion, siteLandingGroups, trafficChannels,
 } from "../../_analytics/firstParty";
 
 export const runtime = "nodejs";
@@ -27,10 +26,11 @@ export async function POST(request: Request) {
   const url = process.env.RV_FIRST_PARTY_DATABASE_URL;
   if (!firstPartyEnabled || !url) return response(404);
   const origin = request.headers.get("origin");
+  const version = request.headers.get("x-rv-statistics-consent");
   if (request.headers.get("sec-fetch-site") !== "same-origin"
     || (origin && origin !== "null" && origin !== new URL(request.url).origin)
     || request.headers.has("authorization") || request.headers.has("cookie") || request.headers.has("referer")
-    || request.headers.get("x-rv-statistics-consent") !== firstPartyConsentVersion) return response(403);
+    || (version !== siteConsentVersion && version !== productConsentVersion)) return response(403);
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return response(400);
   let body: unknown;
   try { body = await readSmallJson(request, 160); }
@@ -38,24 +38,24 @@ export async function POST(request: Request) {
   if (!body || typeof body !== "object" || Array.isArray(body) || !("event" in body)) return response(400);
   const fields = Object.keys(body).length;
   try {
-    if (body.event === "visit" && fields === 3 && "landing" in body && "channel" in body
-      && landingGroups.some(group => group === body.landing) && trafficChannels.some(channel => channel === body.channel)
-      && (body.landing !== "unknown" || body.channel === "unknown")) {
-      await database(url)`select rv_first_party.record_visit(${body.landing as string}, ${body.channel as string})`;
+    if (version === productConsentVersion) {
+      if (fields !== 2 || !("product" in body) || typeof body.product !== "string"
+        || !isStatisticsProduct(body.product) || !productMetrics.some(event => event === body.event)) return response(400);
+      await database(url)`select rv_first_party.record_product_metric(${body.product}, ${body.event as string})`;
       return response(204);
     }
-    if (!("market" in body) || (body.market !== "sv" && body.market !== "no")) return response(400);
-    const stage = testStages.findIndex(event => event === body.event) + 1;
-    if (stage && fields === 3 && "flow" in body && typeof body.flow === "string"
-      && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(body.flow)) {
-      const digest = createHash("sha256").update(body.flow).digest("hex");
-      const [result] = await database(url)<{ accepted: boolean }[]>`
-        select rv_first_party.record_test_step(${digest}, ${stage}::integer, ${body.market}) as accepted
-      `;
-      return response(result.accepted ? 204 : 422);
+    if (body.event === "site_view") {
+      if (fields === 1) await database(url)`select rv_first_party.record_site_view(null, null)`;
+      else if (fields === 3 && "landing" in body && "channel" in body
+        && siteLandingGroups.some(group => group === body.landing) && trafficChannels.some(channel => channel === body.channel)
+        && (body.landing !== "unknown" || body.channel === "unknown")) {
+        await database(url)`select rv_first_party.record_site_view(${body.landing as string}, ${body.channel as string})`;
+      } else return response(400);
+      return response(204);
     }
-    if (fields === 2 && !stage && firstPartyEvents.some(event => event === body.event)) {
-      await database(url)`select rv_first_party.record_count(${body.event as string}, ${body.market})`;
+    if (fields === 2 && "market" in body && (body.market === "sv" || body.market === "no")
+      && (body.event === "book_view" || body.event === "book_checkout")) {
+      await database(url)`select rv_first_party.record_count(${body.event}, ${body.market})`;
       return response(204);
     }
     return response(400);

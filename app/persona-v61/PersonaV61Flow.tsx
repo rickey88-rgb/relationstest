@@ -12,6 +12,7 @@ import offer from "./offer.module.css";
 import {analyzePersonaV61,type V61Preview} from "./actions";
 import {emptyDraft,restoreDraft,serializeDraft,submissionFor,type Draft} from "./draft";
 import {V61_STORAGE_KEY} from "./constants";
+import { recordProductProgress, restartProductMetrics } from "../_analytics/testEvents";
 
 export default function PersonaV61Flow(){
   const [draft,setDraft]=useState<Draft>(emptyDraft);
@@ -24,6 +25,8 @@ export default function PersonaV61Flow(){
   const timer=useRef<ReturnType<typeof setTimeout>|null>(null),lock=useRef(false);
   const heading=useRef<HTMLHeadingElement>(null);
   const current=useRef(draft);
+  const previousCount=useRef<number|null>(null);
+  const count=draft.answers.filter(answer=>answer!==null).length;
   useLayoutEffect(()=>{current.current=draft;},[draft]);
   /* eslint-disable react-hooks/set-state-in-effect -- One-time hydration and write failures synchronize the external browser-owned draft. */
   useEffect(()=>{
@@ -39,6 +42,12 @@ export default function PersonaV61Flow(){
   },[draft,hydrated]);
   /* eslint-enable react-hooks/set-state-in-effect */
   useLayoutEffect(()=>{heading.current?.focus({preventScroll:true});},[draft.phase,draft.cursor]);
+  useEffect(()=>{
+    if(!hydrated)return;
+    const previous=previousCount.current;
+    previousCount.current=count;
+    if(previous!==null&&count>previous)recordProductProgress("persona_test",count,draft.answers.length);
+  },[count,draft.answers.length,hydrated]);
   const requestKey=draft.phase==="result"?JSON.stringify(submissionFor(draft)):"";
   useEffect(()=>{
     if(!requestKey)return;
@@ -73,6 +82,7 @@ export default function PersonaV61Flow(){
   }
   function restart(){
     if(!window.confirm("Radera de lokala svaren för den här omgången och börja om?"))return;
+    restartProductMetrics("persona_test");
     cancel();setDraft(emptyDraft());setPreview(null);setError(false);
   }
   if(!hydrated)return <p className={styles.flowLoading} role="status">Din resa förbereds.</p>;

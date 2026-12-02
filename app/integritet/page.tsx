@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { firstPartyEnabled } from "../_analytics/firstParty";
-import { ga4NeutralConfiguration } from "../_analytics/ga4Neutral.server";
 import { conversionSandboxStudy } from "../_analytics/conversionPilot.server";
 export const metadata: Metadata = {
   title: "Integritetspolicy | Relationsvarning",
@@ -13,7 +12,6 @@ export const metadata: Metadata = {
 
 
 export default function IntegritetPage() {
-  const neutralGa4 = ga4NeutralConfiguration()?.mode === "production";
   const study = conversionSandboxStudy();
   return (
     <main
@@ -66,7 +64,7 @@ export default function IntegritetPage() {
       <h3 style={{ marginTop: 18, fontSize: 16 }}>Varför uppgifterna behandlas och av vilka</h3>
       <p style={{ opacity: 0.9 }}>Nödvändig köp- och kontoadministration behandlas för att fullgöra avtalet med dig. Behandling av testsvar och analyser bygger på ditt samtycke, och på ditt uttryckliga samtycke när uppgifterna rör hälsa. Gästleverans och frivillig kontosparning är separata val. Eventuella uppgifter som måste bevaras enligt lag behandlas för den rättsliga skyldigheten.</p>
       <p style={{ opacity: 0.9 }}>Supabase hanterar konto, databas och känslig analysbehandling; Stripe betalningar; Resend inloggningsmejl; Cloudflare R2 raderingsjournalen. Vercel levererar webbplatsen och befintliga äldre flöden. Healthchecks får tomma driftpingar. I det nya testflödet skickas testsvar, rapporter och inloggningstoken direkt mellan webbläsaren och Supabase. Leverantörer kan använda underleverantörer och behandling utanför EU/EES kan förekomma. Kontakta oss för information om tillämpliga biträdesavtal och överföringsskydd.</p>
-      <p style={{ opacity: 0.9 }}>Testsvar och sparade analyser används inte för reklam eller statistik. Mina sidor och inloggningsflödet är undantagna från vår Google Analytics-mätning.</p>
+      <p style={{ opacity: 0.9 }}>Testsvar och sparade analyser används inte för reklam eller statistik. Mina sidor och inloggningsflödet är undantagna från den frivilliga besöksmätningen.</p>
       <h3 style={{ marginTop: 18, fontSize: 16 }}>Dina rättigheter</h3>
       <p style={{ opacity: 0.9 }}>Du kan begära tillgång till dina uppgifter, rättelse, radering, begränsning och, där det är tillämpligt, dataportabilitet eller invända mot behandling. Du kan återkalla samtycke när som helst. Skriv till support@relationsvarning.se. Vi kan behöva kontrollera din identitet för att skydda dina uppgifter. Du kan också lämna klagomål till Integritetsskyddsmyndigheten, IMY.</p>
 
@@ -76,23 +74,13 @@ export default function IntegritetPage() {
         status. Du kan rensa detta genom att rensa webbplatsdata i din webbläsare.
       </p>
 
-      <h3 style={{ marginTop: 18, fontSize: 16 }}>Valfri besöksstatistik</h3>
-      {firstPartyEnabled ? <p style={{ opacity: 0.9 }}>
-        Om du godkänner valfri statistik räknar vi vissa sidvisningar, flikbesök, breda trafikkällor och steg i test- och köpflöden i vår egen databas. Fliken sparar senaste mättid. En slumpmässig kod knyter ihop en teststart, ett slutfört test och en övergång till betalning. Koden gäller i två timmar och en kontrollsumma rensas inom 15 minuter därefter. Antal per dag rensas efter 365 dagar. Statistikförfrågningar innehåller inga konton, testnamn, svar, resultat, webbadresser eller köpidentifierare. Du kan ändra ditt val under Statistikinställningar. Vid återkallelse upphör nya statistiköverföringar.
-      </p> : !neutralGa4 && <p style={{ opacity: 0.9 }}>
-        När besöksstatistiken är aktiverad och du godkänner den använder vi Google Analytics
-        för sidvisningar på startsidan och boköversikten. Statistikfunktionen använder kakor
-        med pseudonyma identifierare. Teststeg, resultat och köp ingår inte. Du kan avvisa
-        statistik och ändå använda tjänsten. Statistikinställningar i sidfoten låter dig
-        återkalla ditt val och rensar sajtens statistikkakor.
-      </p>}
-      {neutralGa4 && <p style={{ opacity: 0.9 }}>
-        Google Analytics har ett separat, frivilligt samtycke i Statistikinställningar i sidfoten. Om du samtycker skickar vi en tillfällig slumpkod,
-        en sidkategori och en bred trafikkategori till Google för att mäta besök på startsidan och boköversikten. Koden byts efter 30 minuters inaktivitet.
-        Statistikflödet utesluter webbadresser, testsvar, testhändelser, konton, köp och annonsidentifierare. När du återkallar ditt samtycke rensas
-        den lokala flikkoden och nya överföringar upphör. Google kan behandla uppgifter utanför EES enligt{" "}
-        <a href="https://business.safety.google/adsdatatransfers/" rel="noreferrer">Googles villkor för dataöverföringar</a>.
-      </p>}
+      <h3 id="statistik" style={{ marginTop: 18, fontSize: 16 }}>Valfri intern statistik</h3>
+      {firstPartyEnabled ? <>
+        <p>Besöksstatistik räknar sidvisningar, flikbesök, breda trafikkällor och landningskategorier för publika sidor. Vi sparar senaste mättid i fliken för att uppskatta nya besök efter 30 minuters inaktivitet. Den rättsliga grunden är frivilligt samtycke enligt GDPR artikel 6.1 a.</p>
+        <p>Teststatistik räknar starter, slutföranden, visningar av betalvägg och öppning av kassan per testprodukt. Val av test kan ge en antydan om hälsa. Därför kräver vi att du är minst 18 år och lämnar ett separat uttryckligt samtycke enligt GDPR artikel 6.1 a och 9.2 a. Valet påverkar inte test, köp eller rapportåtkomst.</p>
+        <p>Statistikfunktionen skickar inga testsvar, resultat, konton, sidlänkar eller köpidentifierare. Vi skapar ingen individuell testprofil och kopplar inte mätningen till betalningsjournalen. Vercel tar emot statistikförfrågningarna och hanterar tekniska anslutningsuppgifter för webbdriften. Supabase sparar endast räknare för statistiken. Minuträknare rensas efter två dygn och dagliga räknare efter 365 dagar. Behöriga administratörer ser gruppstatistik. Google Analytics är pausat.</p>
+        <p>Valen sparas i din webbläsare. Under Statistikinställningar i sidfoten kan du ändra eller återkalla dem när som helst. Vid återkallelse upphör ny mätning och flikens senaste mättid rensas om du återkallar besöksstatistiken. Tidigare gruppsummor saknar individuell koppling och kan ligga kvar till gallring.</p>
+      </> : <p>Den interna statistikinsamlingen är pausad.</p>}
       {study?.id === "sv-audhd-v1" && <section aria-labelledby="audhd-pilot">
         <h3 id="audhd-pilot" style={{ marginTop: 18, fontSize: 16 }}>Frivillig statistik för svenska AuDHD-testet i testmiljön</h3>
         <p>Den planerade piloten omfattar personer som intygar att de är minst 18 år. Den pågår i 30 dagar och använder ett separat uttryckligt samtycke enligt GDPR artikel 6.1 a och 9.2 a. Syftet är att förstå vilka steg i test- och köpflödet som används. Valet påverkar varken test, köp eller rapportåtkomst.</p>

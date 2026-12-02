@@ -6,6 +6,7 @@ import { directAuthClient } from "../_lib/testAccounts/directClient";
 import { dateShift, inPeriod, periodLength, presets, stockholmDay, testSalesComparison, totals, type Period, type Preset, type RealtimeVisits, type Report, type TestPriceVersion } from "./report";
 import { conversionPeriod, conversionRateBasis, type ConversionRate, type ConversionWeek } from "./conversions";
 import { conversionStudies } from "../_analytics/conversionPilot";
+import { AggregateTests, AggregateTraffic } from "./AggregateStatistics";
 import styles from "./controlcenter.module.css";
 
 const numberFormat = new Intl.NumberFormat("sv-SE");
@@ -67,15 +68,16 @@ function RealtimePanel() {
   const reading = snapshot && snapshot !== "unavailable" ? snapshot : null;
   return <section className={styles.panel} aria-labelledby="live-heading">
     <div className={styles.sectionHeading}><div>
-      <h2 id="live-heading">Trafik i dag</h2>
-      <p>Samtyckta flikbesök som började på en startsida eller i boköversikten. Svensk tid.</p>
+      <h2 id="live-heading">Aktuell aktivitet</h2>
+      <p>Samtyckt trafik på publika sidor. Svensk tid.</p>
     </div><span>Uppdateras varje minut</span></div>
-    <p aria-live="polite">
-      {snapshot === "unavailable" ? "Realtidsstatistiken är tillfälligt otillgänglig." : !reading ? "Hämtar dagens trafik…"
-        : reading.minimumVisits === null ? "Underlaget är ännu för litet för att visas."
-        : <strong>Minst {numberFormat.format(reading.minimumVisits)} uppmätta flikbesök</strong>}
-    </p>
-    {reading && <p className={styles.note}>Kontrollerat {dateFormat.format(new Date(reading.checkedAt))}. Värdet avrundas nedåt till tiotal.</p>}
+    {reading ? <>
+      <div className={styles.scrollTable}><table><thead><tr><th>Tidsfönster</th><th>Sidvisningar</th><th>Flikbesök</th></tr></thead>
+        <tbody>{reading.windows.map(window => <tr key={window.minutes}><th scope="row">Senaste {window.minutes} min</th>
+          <td>{window.minimumViews}–{window.minimumViews + 4}</td><td>{window.minimumVisits}–{window.minimumVisits + 4}</td></tr>)}</tbody>
+      </table></div>
+      <p className={styles.note}>Kontrollerat {dateFormat.format(new Date(reading.checkedAt))}. Minutvärden visas som intervall om fem.</p>
+    </> : <p aria-live="polite">{snapshot === "unavailable" ? "Realtidsstatistiken är tillfälligt otillgänglig." : "Hämtar aktuell aktivitet…"}</p>}
   </section>;
 }
 
@@ -301,6 +303,7 @@ export function ReportView({ report }: { report: Report }) {
   ];
 
   return <>
+    {report.siteStatistics !== undefined && <AggregateTraffic report={report} />}
     <div className={styles.reportHeading}>
       <div><h2>Försäljningsöversikt</h2><p>{dates(report.period)} · Jämförelse {dates(report.comparison)}</p></div>
       {currencies.length > 0 && <div className={styles.segments} role="group" aria-label="Valuta">{currencies.map(code => <button key={code} type="button" aria-pressed={currency === code} onClick={() => setCurrency(code)}>{code}</button>)}</div>}
@@ -319,6 +322,7 @@ export function ReportView({ report }: { report: Report }) {
         {!revenue.length && <tr><td colSpan={5} className={styles.empty}>Inga verifierade produktrader i urvalet.</td></tr>}
       </tbody></table></div>
     </section>
+    {report.productStatistics !== undefined && <AggregateTests report={report} />}
     <TestSales report={report} currency={currency} />
     <section className={styles.panel} aria-labelledby="price-heading">
       <div className={styles.sectionHeading}><div><h2 id="price-heading">Verifierade prisversioner</h2><p>Listpriser med minst ett verifierat köp på vardera prisversionen</p></div></div>
@@ -327,7 +331,7 @@ export function ReportView({ report }: { report: Report }) {
       </tbody></table></div> : <p className={styles.empty}>Verifierade prisversioner saknas för den valda valutan och perioden.</p>}
     </section>
     {report.engagement !== undefined && <section className={styles.panel} aria-labelledby="engagement-heading">
-      <div className={styles.sectionHeading}><div><h2 id="engagement-heading">Intern besöksstatistik</h2><p>Samtyckesbaserade händelser per avslutad kalendervecka</p></div></div>
+      <div className={styles.sectionHeading}><div><h2 id="engagement-heading">Bokaktivitet och äldre sidvisningar</h2><p>Samtyckesbaserade händelser per avslutad kalendervecka</p></div></div>
       {report.engagement?.length ? <div className={styles.scrollTable}><table>
         <thead><tr><th>Veckan börjar</th><th>Marknad</th><th>Händelse</th><th>Antal</th></tr></thead>
         <tbody>{report.engagement.map(row => <tr key={`${row.week}-${row.market}-${row.event}`}>
@@ -337,8 +341,8 @@ export function ReportView({ report }: { report: Report }) {
         : <p className={styles.empty}>{report.engagement === null ? "Statistiken är tillfälligt otillgänglig." : "Det finns inga redovisningsbara värden i de avslutade veckor som ryms i perioden."}</p>}
       <p className={styles.note}>Grupper med färre än tio händelser visas som saknade. Varje händelse räknas separat från den verifierade försäljningen.</p>
     </section>}
-    {report.traffic !== undefined && <section className={styles.panel} aria-labelledby="traffic-heading">
-      <div className={styles.sectionHeading}><div><h2 id="traffic-heading">Trafikkällor och landningssidor</h2><p>Samtyckta, uppmätta flikbesök per avslutad vecka</p></div></div>
+    {!!report.traffic?.length && <section className={styles.panel} aria-labelledby="traffic-heading">
+      <div className={styles.sectionHeading}><div><h2 id="traffic-heading">Tidigare trafikmätning</h2><p>Begränsad mätning av landningssidor och trafikkällor före den nya statistiken</p></div></div>
       {report.traffic?.length ? <div className={styles.scrollTable}><table><thead>
         <tr><th>Veckan börjar</th><th>Landningsgrupp</th><th>Källa</th><th>Flikbesök</th></tr>
       </thead><tbody>{report.traffic.map(row => <tr key={`${row.week}-${row.landing}-${row.channel}`}>
@@ -346,8 +350,8 @@ export function ReportView({ report }: { report: Report }) {
       </tr>)}</tbody></table></div> : <p className={styles.empty}>{report.traffic === null ? "Trafikunderlaget är tillfälligt otillgängligt." : "Inga grupper kan visas för hela avslutade veckor i perioden."}</p>}
       <p className={styles.note}>Ett flikbesök kan börja på nytt efter 30 minuters mätinaktivitet. Källa bygger på tillgängliga kanalmarkörer. Grupper med färre än tio flikbesök visas inte.</p>
     </section>}
-    {report.funnel !== undefined && <section className={styles.panel} aria-labelledby="funnel-heading">
-      <div className={styles.sectionHeading}><div><h2 id="funnel-heading">Testtratten</h2><p>Observerade steg inom samma grupp av teststarter</p></div></div>
+    {!!report.funnel?.length && <section className={styles.panel} aria-labelledby="funnel-heading">
+      <div className={styles.sectionHeading}><div><h2 id="funnel-heading">Tidigare teststatistik</h2><p>Observerade steg inom samma grupp av teststarter</p></div></div>
       {report.funnel?.length ? <div className={styles.scrollTable}><table><thead>
         <tr><th>Veckan börjar</th><th>Marknad</th><th>Teststarter</th><th>Slutförda</th><th>Checkout</th><th>Ingen uppmätt slutföring</th></tr>
       </thead><tbody>{report.funnel.map(row => <tr key={`${row.week}-${row.market}`}>

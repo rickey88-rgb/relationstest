@@ -39,6 +39,7 @@ const checkoutEvents = createLoader({
   "./analytics": {
     ATTEMPT_PREFIX: "attempt:",
     consent: () => "granted",
+    productStatisticsPreference: () => "denied",
     trackEvent: () => true,
     trackEventBeforeNavigation: (_name, _params, finish) => { dispatched += 1; finish(); return true; },
   },

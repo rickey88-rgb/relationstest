@@ -14,6 +14,7 @@ import { SECTION_TITLES } from "../_domain/v5/manifest";
 import PersonaJourney from "./PersonaJourney";
 import PersonaQuestion from "./PersonaQuestion";
 import journeyStyles from "./persona-journey.module.css";
+import { recordProductProgress, restartProductMetrics } from "../../_analytics/testEvents";
 
 const chapterCopy = [
   { intro: "Hur väl stämmer varje påstående in på dig?", body: "Tänk på hur du brukar vara just nu.", prompt: "Välj ett av fem svar eller hoppa över påståendet." },
@@ -38,6 +39,7 @@ export default function PersonaFlow({ localReportAvailable = false }: { localRep
   const question = currentQuestion(draft);
   const selected = currentAnswer(draft);
   const count = answeredCount(draft);
+  const previousCount = useRef<number | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [restartConfirm, setRestartConfirm] = useState(false);
   const [preview, setPreview] = useState<PreviewState | null>(null);
@@ -56,8 +58,14 @@ export default function PersonaFlow({ localReportAvailable = false }: { localRep
     return () => { active = false; };
   }, [requestKey, retry]);
   useEffect(() => () => navigation.cancel(), [navigation]);
+  useEffect(() => {
+    if (!snapshot.hydrated) return;
+    const previous = previousCount.current;
+    previousCount.current = count;
+    if (previous !== null && count > previous) recordProductProgress("persona_test", count, TOTAL_COUNT);
+  }, [count, snapshot.hydrated]);
 
-  const restart = () => { navigation.navigate("restart", stepKey); setPreview(null); setRestartConfirm(false); };
+  const restart = () => { restartProductMetrics("persona_test"); navigation.navigate("restart", stepKey); setPreview(null); setRestartConfirm(false); };
   const confirmRestart = () => { navigation.cancel(); setRestartConfirm(true); };
   const result = preview?.key === requestKey ? preview : null;
   const previewError = result?.error || result?.result?.kind === "invalid";

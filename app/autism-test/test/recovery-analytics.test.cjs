@@ -38,7 +38,7 @@ e=environment();assert(!e.hook.prepareCheckout({...saved,answers:Array(30).fill(
 const store=new Map(), events=[];let consent='granted';
 global.window={localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},sessionStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}};
 const capture=(name,params)=>{events.push({name,params});return true;};
-const load=require('./test-loader.cjs')({'./analytics':{ATTEMPT_PREFIX:'attempt:',consent:()=>consent,trackEvent:capture,trackEventBeforeNavigation:(name,params,finish)=>{finish();return capture(name,params);}}});
+const load=require('./test-loader.cjs')({'./analytics':{ATTEMPT_PREFIX:'attempt:',consent:()=>consent,productStatisticsPreference:()=>'denied',trackEvent:capture,trackEventBeforeNavigation:(name,params,finish)=>{finish();return capture(name,params);}}});
 const tracking=load(path.join(__dirname,'../../_analytics/testEvents.ts'));
 tracking.purchaseEvent('autism_test');assert.equal(events.length,0,'an unpriced return is not a 79 SEK purchase');
 for(let count=1;count<=30;count++)tracking.answerEvent('autism_test',count,count,30);

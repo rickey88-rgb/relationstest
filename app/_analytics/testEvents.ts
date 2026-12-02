@@ -1,13 +1,13 @@
-import { ATTEMPT_PREFIX, consent, firstPartyConsentGranted, trackEvent, trackEventBeforeNavigation, type EcommerceItem } from "./analytics";
-import { firstPartyEnabled, marketFor, sendTestStage } from "./firstParty";
+import { ATTEMPT_PREFIX, consent, productStatisticsPreference, trackEvent, trackEventBeforeNavigation, type EcommerceItem } from "./analytics";
+import { isStatisticsProduct, sendProductMetric, type ProductMetric } from "./firstParty";
 import { ANALYTICS_RELEASE_ID, testConfig, type TestId } from "./config";
 import { npfPrices } from "../_content/npfPricing";
 import { recordConversionStage } from "./conversionPilot.client";
 
 type Attempt = { version: 1; updatedAt: number; id: string; startedAt: number | null; completedAt: number | null; started: boolean; milestones: number[]; complete: boolean; teaser?: boolean; paywall: boolean; purchase: boolean; checkoutPrice?: number };
 const memory = new Map<TestId, Attempt>();
-type InternalAttempt = { flow: string; market: "sv" | "no"; stage: number; pending: Promise<boolean> };
-const internalAttempts = new Map<string, InternalAttempt>();
+// De-duplicate signals in this page lifetime, with no attempt key or stored journey.
+const recordedProductMetrics = new Map<string, Map<ProductMetric, Promise<boolean>>>();
 let checkoutNavigationInFlight = false;
 // Bump a test's value only when its pre-purchase presentation changes. These labels
 // contain no answer or result data, and let the standard funnel be compared safely.
@@ -43,14 +43,21 @@ const commerce = (id: TestId, attempt: Attempt, price = testConfig[id].price) =>
   currency: testConfig[id].currency,
   items: [{ item_id: id, item_name: testConfig[id].name, price, quantity: 1 }] satisfies EcommerceItem[],
 });
-// Counts only; answers and result data are deliberately never accepted here.
-function progressInternalAttempt(product: string, stage: "test_complete" | "test_checkout") {
-  const attempt = internalAttempts.get(product);
-  const previous = stage === "test_complete" ? 1 : 2;
-  if (!attempt || attempt.stage !== previous) return;
-  attempt.stage += 1;
-  attempt.pending = attempt.pending.then(accepted => accepted && internalAttempts.get(product) === attempt
-    && firstPartyConsentGranted() && sendTestStage(stage, attempt.flow, attempt.market));
+function recordProductMetric(product: string, event: ProductMetric, after?: ProductMetric) {
+  if (productStatisticsPreference() !== "granted" || !isStatisticsProduct(product)) return;
+  const stages = recordedProductMetrics.get(product) ?? new Map<ProductMetric, Promise<boolean>>();
+  if (stages.has(event) || (after && !stages.has(after))) return;
+  recordedProductMetrics.set(product, stages);
+  const previous = after && stages.get(after);
+  const pending = previous ? previous.then(accepted => accepted && recordedProductMetrics.get(product) === stages
+    && productStatisticsPreference() === "granted" && sendProductMetric(product, event)) : sendProductMetric(product, event);
+  stages.set(event, pending);
+}
+
+export function recordProductProgress(product: string, answered: number, total: number) {
+  if (total < 1) return;
+  if (answered === 1) recordProductMetric(product, "test_start");
+  if (answered >= total) recordProductMetric(product, "test_complete", "test_start");
 }
 
 export function answerEvent(id: TestId, answered: number, currentQuestion: number, total: number) {
@@ -59,14 +66,7 @@ export function answerEvent(id: TestId, answered: number, currentQuestion: numbe
       if (answered === 1) recordConversionStage(id, "start");
       if (answered >= total) recordConversionStage(id, "complete");
     }
-    if (firstPartyEnabled && firstPartyConsentGranted() && total > 0) {
-      if (answered === 1 && !internalAttempts.has(id) && typeof crypto?.randomUUID === "function") {
-        const flow = crypto.randomUUID();
-        const market = marketFor(window.location.pathname);
-        internalAttempts.set(id, { flow, market, stage: 1, pending: sendTestStage("test_start", flow, market) });
-      }
-      if (answered >= total) progressInternalAttempt(id, "test_complete");
-    }
+    recordProductProgress(id, answered, total);
     if (consent() !== "granted" || answered < 1 || total < 1) return;
     const attempt = read(id);
     if (!attempt.started) {
@@ -84,8 +84,10 @@ export function answerEvent(id: TestId, answered: number, currentQuestion: numbe
     save(id,attempt);
   } catch { /* Tracking never changes test behavior. */ }
 }
-export function paywallEvent(id: TestId) {
+export function paywallEvent(id: TestId | "persona_test") {
   try {
+    recordProductMetric(id, "paywall_view");
+    if (id === "persona_test") return;
     recordConversionStage(id, "paywall");
     if (consent() !== "granted") return; const attempt=read(id); if (attempt.paywall) return;
     attempt.paywall=trackEvent("paywall_view",{...commerce(id,attempt),price:testConfig[id].price}); save(id,attempt);
@@ -101,8 +103,7 @@ export function diagnosticEvent(id: TestId, name: "analysis_view" | "result_view
   catch { /* Optional diagnostics never change the test flow. */ }
 }
 export function internalCheckoutEvent(product: string) {
-  if (!firstPartyEnabled) return;
-  progressInternalAttempt(product, "test_checkout");
+  recordProductMetric(product, "test_checkout", "paywall_view");
 }
 export function checkoutEvent(id: TestId, navigate?: () => void, checkoutKind: "payment_link" | "direct" = "payment_link") {
   if (checkoutNavigationInFlight) return false;
@@ -133,7 +134,9 @@ export function purchaseEvent(id: TestId) {
   } catch { /* Never affect unlock. */ }
 }
 export function restartEvents(id: TestId) {
-  internalAttempts.delete(id);
+  restartProductMetrics(id);
   try { memory.delete(id); for (const storage of ["localStorage","sessionStorage"] as const) { try { window[storage].removeItem(ATTEMPT_PREFIX+id); } catch { /* Optional store. */ } } if (consent() === "granted") save(id,fresh()); } catch { /* Never affect restart. */ }
 }
-export function clearAttemptMemory() { internalAttempts.clear(); memory.clear(); checkoutNavigationInFlight = false; }
+export function restartProductMetrics(id: string) { recordedProductMetrics.delete(id); }
+export function clearProductMetricMemory() { recordedProductMetrics.clear(); }
+export function clearAttemptMemory() { clearProductMetricMemory(); memory.clear(); checkoutNavigationInFlight = false; }

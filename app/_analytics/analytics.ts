@@ -1,8 +1,9 @@
 import { GA_MEASUREMENT_ID } from "./config";
 import { npfLocalPreview } from "../_content/npfLocalPreview";
-import { clearVisitActivity, firstPartyBook, firstPartyEnabled, firstPartyPage, recordFirstPartyVisit, sendFirstParty, type FirstPartyEvent } from "./firstParty";
+import { clearVisitActivity, firstPartyBook, firstPartyEnabled, isPublicStatisticsPath, recordSiteView, sendFirstParty, type FirstPartyEvent } from "./firstParty";
 
-export const CONSENT_KEY = firstPartyEnabled ? "rv_internal_analytics_consent_v2" : "rv_analytics_consent_v2";
+export const CONSENT_KEY = firstPartyEnabled ? "rv_internal_analytics_consent_v3" : "rv_analytics_consent_v2";
+export const PRODUCT_CONSENT_KEY = "rv_internal_test_statistics_v1";
 export const CONSENT_EVENT = "rv:analytics-consent";
 export const SETTINGS_EVENT = "rv:analytics-settings";
 export const ATTEMPT_PREFIX = "rv_analytics_attempt_v1:";
@@ -28,6 +29,7 @@ const stripeReferrers = new Set(["checkout.stripe.com", "buy.stripe.com"]);
 const campaignSources = new Set(["google", "bing", "tiktok", "instagram", "facebook", "newsletter", "share"]);
 const campaignMedia = new Set(["organic", "organic_social", "paid_social", "cpc", "email", "referral"]);
 let memoryConsent: Consent | undefined;
+let memoryProductConsent: Consent | undefined;
 let initialized = false;
 let lastPage = "";
 let lastFirstPartyPage = "";
@@ -43,13 +45,27 @@ export function privateAnalyticsPath(pathname: string) {
 
 export function statisticsPreference(): Consent {
   if (npfLocalPreview || typeof window === "undefined") return "denied";
-  if (memoryConsent) return memoryConsent;
+  return storedChoice(CONSENT_KEY, memoryConsent);
+}
+
+function storedChoice(key: string, fallback: Consent = "unknown"): Consent {
   try {
-    const saved = localStorage.getItem(CONSENT_KEY);
+    const saved = localStorage.getItem(key);
     return saved === "granted" || saved === "denied" ? saved : "unknown";
   } catch {
-    return "unknown";
+    return fallback;
   }
+}
+
+export function productStatisticsPreference(): Consent {
+  if (!firstPartyEnabled || npfLocalPreview || typeof window === "undefined") return "denied";
+  return storedChoice(PRODUCT_CONSENT_KEY, memoryProductConsent);
+}
+
+export function setProductStatisticsConsent(value: "granted" | "denied", notify = true) {
+  memoryProductConsent = value;
+  try { localStorage.setItem(PRODUCT_CONSENT_KEY, value); } catch { /* Apply the current-page choice. */ }
+  if (notify) window.dispatchEvent(new Event(CONSENT_EVENT));
 }
 
 export function consent(): Consent {
@@ -151,12 +167,15 @@ export function firstPartyConsentGranted() {
 
 export function pageView(pathname: string) {
   if (firstPartyEnabled) {
-    const event = firstPartyPage(pathname) ? "public_view" : firstPartyBook(pathname) ? "book_view" : null;
-    if (!event) lastFirstPartyPage = "";
-    else if (pathname !== lastFirstPartyPage && trackFirstPartyEvent(event)) {
+    if (!isPublicStatisticsPath(pathname) || !firstPartyConsentGranted()) {
+      lastFirstPartyPage = "";
+      if (!firstPartyConsentGranted()) clearVisitActivity();
+    } else if (pathname !== lastFirstPartyPage) {
       lastFirstPartyPage = pathname;
-      recordFirstPartyVisit(pathname);
+      recordSiteView(pathname);
+      if (firstPartyBook(pathname)) trackFirstPartyEvent("book_view");
     }
+    return;
   }
   const key = pageKey(pathname);
   if (key && key !== lastPage && trackEvent("page_view")) lastPage = key;
