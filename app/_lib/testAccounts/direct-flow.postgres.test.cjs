@@ -159,6 +159,33 @@ global.fetch = async (url, options) => {
     }
     assert.equal((await ok({action:"list"},tokenA)).purchases.length,15);
     assert.equal((await ok({action:"list"},tokenB)).purchases.length,0);
+    const revisionOrigin = "https://synthetic-protected-revision.vercel.app";
+    const revisionHeaders = { origin: revisionOrigin };
+    const preflight = () => handler(new Request("https://synthetic.supabase.co/functions/v1/customer-tests", {
+      method: "OPTIONS", headers: { ...revisionHeaders, "access-control-request-method": "POST", "access-control-request-headers": "authorization,content-type" },
+    }));
+    delete process.env.TEST_ACCOUNTS_REPORT_PREVIEW_ORIGIN;
+    assert.equal((await preflight()).status, 403);
+    process.env.TEST_ACCOUNTS_REPORT_PREVIEW_ORIGIN = revisionOrigin;
+    const options = await preflight();
+    assert.equal(options.status, 204);
+    assert.equal(options.headers.get("access-control-allow-origin"), revisionOrigin);
+    assert.equal((await request({action:"list"},null,null,revisionHeaders)).status,401);
+    const revisionList = await request({action:"list"},tokenA,null,revisionHeaders);
+    assert.equal(revisionList.status,200);
+    assert.equal((await revisionList.json()).purchases.length,15);
+    const revisionReport = await request({action:"open",...ids[0]},tokenA,null,revisionHeaders);
+    assert.equal(revisionReport.status,200);
+    assert.deepEqual(await revisionReport.json(),await ok({action:"open",...ids[0]},tokenA));
+    assert.equal((await request({action:"open",...ids[0]},tokenB,null,revisionHeaders)).status,503);
+    for (const action of ["checkout","guest","save","delete","capabilities","recovery-request","recovery-redeem"]) {
+      assert.equal((await request({action,...ids[0]},tokenA,null,revisionHeaders)).status,403,action);
+    }
+    assert.equal((await request({action:"list"},tokenA,null,{origin:"https://other-revision.vercel.app"})).status,403);
+    const normalList = await request({action:"list"},tokenA);
+    assert.equal(normalList.status,200);
+    assert.equal(normalList.headers.get("access-control-allow-origin"),origin);
+    delete process.env.TEST_ACCOUNTS_REPORT_PREVIEW_ORIGIN;
     const first=ids[0], snapshot=(await pg.query("select * from test_account_analyses where purchase_id=$1",[first.id])).rows[0];
     journalOffline=true;
     assert.equal((await request({action:"delete",...first},tokenA)).status,503);

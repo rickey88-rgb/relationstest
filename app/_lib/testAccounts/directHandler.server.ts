@@ -40,7 +40,10 @@ export function directCustomerHandler(overrides: Partial<typeof defaults> = {}) 
   return async (request: Request): Promise<Response> => {
     const origin = request.headers.get("origin");
     const allowed = process.env.TEST_ACCOUNTS_SITE_ORIGIN ?? "https://www.relationsvarning.se";
-    const cors: Record<string, string> = origin === allowed ? { "Access-Control-Allow-Origin": allowed, Vary: "Origin" } : {};
+    // The operator may enable one protected deployment for authenticated report reads.
+    const revision = process.env.TEST_ACCOUNTS_REPORT_PREVIEW_ORIGIN?.trim() ?? "";
+    const revisionRead = origin !== allowed && origin === revision && /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(revision);
+    const cors: Record<string, string> = origin && (origin === allowed || revisionRead) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {};
     const respond = (body: unknown, status = 200) => Response.json(body, { status, headers: {
       ...cors, "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
     } });
@@ -58,7 +61,7 @@ export function directCustomerHandler(overrides: Partial<typeof defaults> = {}) 
       }
       catch { return respond(neutral, 503); }
     }
-    if (origin !== allowed) return respond(neutral, 403);
+    if (origin !== allowed && !revisionRead) return respond(neutral, 403);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
       ...cors, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, content-type, x-test-possession, x-region",
       "Access-Control-Max-Age": "600",
@@ -68,6 +71,7 @@ export function directCustomerHandler(overrides: Partial<typeof defaults> = {}) 
     try {
       const body = await boundedJson(request);
       const action = body.action;
+      if (revisionRead && action !== "list" && action !== "open") return respond(neutral, 403);
       if (action === "capabilities") return respond({ tests: d.registeredAdapters().map(model => {
         const price = npfCurrentPrice(model.product);
         const enabled = d.flags(model.product);
