@@ -18,7 +18,7 @@ test("GA4 has separate opt-in and forwards only neutral traffic to the configure
   const pending = [];
   const request = (body, extra = {}) => {
     const headers = new Headers({ origin, "sec-fetch-site": "same-origin", "content-type": "application/json",
-      "x-rv-external-statistics": "ga4-neutral-sandbox-v1" });
+      "x-rv-external-statistics": "ga4-neutral-sandbox-v2" });
     for (const [name, value] of Object.entries(extra)) headers.set(name, value);
     return POST(new Request(origin + "/api/besoksstatistik-ga4", { method: "POST", headers, body: JSON.stringify(body) }));
   };
@@ -34,13 +34,13 @@ test("GA4 has separate opt-in and forwards only neutral traffic to the configure
     return Promise.resolve(new Response(null, { status: 204 }));
   };
   global.location = new URL(origin + "/?utm_source=google&utm_medium=cpc&private_parameter=hidden");
-  global.document = { referrer: "https://www.google.com/?q=hidden" };
+  global.document = { referrer: "https://www.google.com/?q=hidden", visibilityState: "visible" };
   global.localStorage = values();
   global.sessionStorage = values();
   try {
     Object.assign(process.env, {
       RV_GA4_NEUTRAL_MODE: "sandbox", RV_GA4_NEUTRAL_TEST_MEASUREMENT_ID: "G-EXAMPLE123",
-      RV_GA4_NEUTRAL_TEST_SECRET: "sandbox-fixture", VERCEL_ENV: "preview",
+      RV_GA4_NEUTRAL_TEST_SECRET: "sandbox-fixture", VERCEL_ENV: "preview", RV_GA4_NEUTRAL_DEBUG: "1",
     });
     const body = { client: "123.456", page: "home", channel: "paid_search" };
     assert.equal((await request(body, { "x-rv-external-statistics": "conversion-sandbox-v1" })).status, 403);
@@ -57,6 +57,7 @@ test("GA4 has separate opt-in and forwards only neutral traffic to the configure
     client.recordGa4NeutralPage("/");
     global.location = new URL(origin + "/adhd-test/test");
     client.recordGa4NeutralPage("/adhd-test/test");
+    client.clearGa4NeutralSession("sandbox");
     global.location = new URL(origin + "/bocker");
     client.recordGa4NeutralPage("/bocker");
     client.setGa4NeutralChoice(false);
@@ -69,9 +70,11 @@ test("GA4 has separate opt-in and forwards only neutral traffic to the configure
       && call.url.searchParams.get("measurement_id") === "G-EXAMPLE123"));
     const forwarded = external.map(call => JSON.parse(call.options.body));
     assert.deepEqual(forwarded.map(event => event.events[0].params.page_group), ["home", "catalog"]);
-    assert(forwarded.every(event => event.events[0].name === "neutral_visit" && event.consent.ad_user_data === "DENIED"));
-    assert.equal(forwarded[0].client_id, forwarded[1].client_id);
-    assert(!JSON.stringify(forwarded).match(/hidden|google\.com|sandbox\.example|adhd-test|purchase|page_location|page_referrer/));
+    assert(forwarded.every(event => event.events[0].name === "page_view" && event.consent.ad_user_data === "DENIED"
+      && event.events[0].params.debug_mode === true));
+    assert.notEqual(forwarded[0].client_id, forwarded[1].client_id, "a sensitive SPA route breaks the neutral session");
+    assert.deepEqual(forwarded.map(event => event.events[0].params.page_location), ["https://www.relationsvarning.se/", "https://www.relationsvarning.se/bocker"]);
+    assert(!JSON.stringify(forwarded).match(/hidden|google\.com|sandbox\.example|adhd-test|purchase|page_referrer/));
     process.env.VERCEL_ENV = "production";
     assert.equal((await request(body)).status, 404);
     assert.equal(external.length, 2);
@@ -80,9 +83,9 @@ test("GA4 has separate opt-in and forwards only neutral traffic to the configure
       RV_GA4_NEUTRAL_MODE: "production", RV_GA4_NEUTRAL_PRODUCTION_MEASUREMENT_ID: "G-PRODUCTION123",
       RV_GA4_NEUTRAL_PRODUCTION_SECRET: "production-fixture",
     });
-    const productionConsent = { "x-rv-external-statistics": "ga4-neutral-v1" };
+    const productionConsent = { "x-rv-external-statistics": "ga4-neutral-v2" };
     assert.equal((await request(body, productionConsent)).status, 404, "requires verified production setup");
-    process.env.RV_GA4_NEUTRAL_PRODUCTION_REVIEW = "neutral-v1-approved";
+    process.env.RV_GA4_NEUTRAL_PRODUCTION_REVIEW = "neutral-v2-approved";
     assert.equal((await request(body)).status, 403, "test consent cannot be used in production");
     for (const id of ["G-EBHPW97SVD", "G-EXAMPLE123", "G-XWVSHHNY7G"]) {
       process.env.RV_GA4_NEUTRAL_PRODUCTION_MEASUREMENT_ID = id;
@@ -97,12 +100,13 @@ test("GA4 has separate opt-in and forwards only neutral traffic to the configure
     client.recordGa4NeutralPage("/", "production");
     assert.equal((await pending.at(-1)).status, 204);
     assert.equal(external.at(-1).url.searchParams.get("measurement_id"), "G-PRODUCTION123");
+    assert.equal(JSON.parse(external.at(-1).options.body).events[0].params.debug_mode, undefined);
     client.setGa4NeutralChoice(false, "production");
     assert.equal((await request({ ...body, page: "test" }, productionConsent)).status, 400);
     assert.equal(external.length, 3);
   } finally {
     global.fetch = originalFetch;
     for (const key of ["RV_GA4_NEUTRAL_MODE", "RV_GA4_NEUTRAL_TEST_MEASUREMENT_ID", "RV_GA4_NEUTRAL_TEST_SECRET",
-      "RV_GA4_NEUTRAL_PRODUCTION_MEASUREMENT_ID", "RV_GA4_NEUTRAL_PRODUCTION_SECRET", "RV_GA4_NEUTRAL_PRODUCTION_REVIEW", "VERCEL_ENV"]) delete process.env[key];
+      "RV_GA4_NEUTRAL_PRODUCTION_MEASUREMENT_ID", "RV_GA4_NEUTRAL_PRODUCTION_SECRET", "RV_GA4_NEUTRAL_PRODUCTION_REVIEW", "RV_GA4_NEUTRAL_DEBUG", "VERCEL_ENV"]) delete process.env[key];
   }
 });

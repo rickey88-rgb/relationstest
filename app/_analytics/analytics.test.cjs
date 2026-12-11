@@ -1,65 +1,56 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Executable network-boundary regression harness. */
+/* eslint-disable @typescript-eslint/no-require-imports -- executable consent regression guard. */
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const createLoader = require("../autism-test/test/test-loader.cjs");
-
-const store = new Map([["rv_analytics_consent_v1", "granted"]]);
+const load = require("../autism-test/test/test-loader.cjs");
+const state = new Map([
+  ["rv_internal_analytics_consent_v3", "granted"],
+  ["rv_internal_test_statistics_v1", "denied"],
+  ["rv_analytics_attempt_v1:adhd_test", "obsolete"],
+]);
 const storage = {
-  getItem: key => store.get(key) ?? null,
-  setItem: (key, value) => store.set(key, value),
-  removeItem: key => store.delete(key),
-  get length() { return store.size; },
-  key: index => [...store.keys()][index],
+  getItem: key => state.get(key) ?? null,
+  setItem: (key, value) => state.set(key, value),
+  removeItem: key => state.delete(key),
+  get length() { return state.size; },
+  key: index => [...state.keys()][index],
 };
+process.env.NEXT_PUBLIC_RV_FIRST_PARTY_ANALYTICS = "1";
+process.env.NEXT_PUBLIC_RV_SCOPED_GA4_TAG_ID = "G-LEGACY123";
 global.localStorage = storage;
-global.document = { cookie: "", referrer: "https://checkout.stripe.com/session/private", title: "private title" };
-global.window = {
-  localStorage: storage, sessionStorage: storage, dispatchEvent: () => true,
-  location: new URL("https://www.relationsvarning.se/?utm_source=tiktok&utm_medium=organic_social&utm_campaign=SECRET&session_id=SECRET"),
-  dataLayer: [],
+global.document = { cookie: "", referrer: "" };
+global.window = { localStorage: storage, sessionStorage: storage, dispatchEvent() {},
+  location: new URL("https://www.relationsvarning.se/"), dataLayer: [] };
+const sent = [];
+global.fetch = (url, options) => {
+  sent.push({ url, options });
+  return Promise.resolve(new Response(null, { status: 204 }));
 };
-const load = id => createLoader({ "./config": { GA_MEASUREMENT_ID: id } })(path.join(__dirname, "analytics.ts"));
-
-process.env.NEXT_PUBLIC_RV_SCOPED_GA4_TAG_ID = "G-OLD123";
-const legacy = load("G-OLD123");
-legacy.initializeAnalytics();
-legacy.setConsent("granted");
-legacy.pageView("/");
-assert.deepEqual(window.dataLayer, [], "the tag connected to Google Ads cannot be selected");
-
-delete storage.getItem;
-storage.getItem = key => store.get(key) ?? null;
-store.delete("rv_analytics_consent_v2");
-process.env.NEXT_PUBLIC_RV_SCOPED_GA4_TAG_ID = "G-SAFE123";
-const analytics = load("G-OLD123");
-analytics.initializeAnalytics();
-assert.equal(analytics.statisticsPreference(), "unknown", "old consent cannot activate the new purpose");
-assert.deepEqual(window.dataLayer, []);
+const analytics = load()(path.join(__dirname, "analytics.ts"));
+assert.equal(analytics.statisticsPreference(), "unknown");
+assert.equal(analytics.productStatisticsPreference(), "denied");
+analytics.pageView("/");
+assert.equal(sent.length, 0);
 analytics.setConsent("granted");
-analytics.initializeAnalytics();
 analytics.pageView("/");
 analytics.pageView("/");
-const messages = window.dataLayer.map(entry => Array.from(entry));
-assert.equal(messages.filter(entry => entry[0] === "event").length, 1);
-assert.deepEqual(messages.at(-1), ["event", "page_view", {
-  page_path: "/",
-  page_location: "https://www.relationsvarning.se/?utm_source=tiktok&utm_medium=organic_social",
-  page_title: "Relationsvarning",
-  page_referrer: "",
-  ignore_referrer: true,
-  send_to: "G-SAFE123",
-}]);
-assert.equal(analytics.trackEvent("quickcheck_result_view", { dominant_dimension: "PRIVATE" }), false);
-assert.equal(analytics.trackEvent("purchase", { item_id: "autism_test" }), false);
-
-window.location = new URL("https://www.relationsvarning.se/adhd-test/test?ad_id=SECRET");
-analytics.initializeAnalytics();
-const count = window.dataLayer.length;
-assert.equal(window["ga-disable-G-SAFE123"], true);
-assert.equal(analytics.trackEvent("page_view"), false);
-assert.equal(analytics.consent(), "denied");
+assert.equal(sent.length, 1, "duplicate SPA notifications do not add a page view");
+assert.equal(analytics.productStatisticsPreference(), "denied", "site opt-in cannot grant product statistics");
+analytics.pageView("/adhd-test");
+analytics.pageView("/adhd-test/test");
+analytics.pageView("/mina-sidor/analyser/private-id");
+analytics.pageView("/adhd-test");
+assert.equal(sent.length, 3, "private paths are omitted and a real SPA return counts again");
+assert(sent.every(entry => entry.url === "/api/intern-statistik" && entry.options.credentials === "omit"
+  && entry.options.referrerPolicy === "no-referrer"));
+assert(sent.every(entry => JSON.stringify(entry.options).includes("site_view") && !JSON.stringify(entry.options).includes("adhd")));
+analytics.setProductStatisticsConsent("granted");
 analytics.setConsent("denied");
-assert.equal(window.dataLayer.length, count);
-assert(!JSON.stringify(messages).includes("SECRET"));
-assert(!JSON.stringify(messages).includes("stripe.com/session"));
-console.log("PASS: explicit tag and consent, Stripe referral ignored, only generic page views, no sensitive events or purchase data.");
+analytics.pageView("/bocker");
+assert.equal(sent.length, 3);
+assert.equal(analytics.productStatisticsPreference(), "granted", "the separate product choice is still explicit");
+analytics.setProductStatisticsConsent("denied");
+assert.equal(analytics.productStatisticsPreference(), "denied");
+assert.equal(state.has("rv_analytics_attempt_v1:adhd_test"), false);
+assert.equal(state.has("rv_internal_tab_v4"), false);
+assert.equal(analytics.trackEvent("purchase", { product_id: "adhd_test" }), false);
+assert.deepEqual(window.dataLayer, []);

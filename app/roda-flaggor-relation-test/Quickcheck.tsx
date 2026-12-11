@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { trackEvent } from "../_analytics/analytics";
+import { recordProductProgress, restartProductMetrics } from "../_analytics/testEvents";
+import { useFreeResultMeasurement } from "../_analytics/useTestAnalytics";
 import ShareTest from "../_components/ShareTest";
 import { answerLabels, applyAnswer, calculate, dimensionDescriptions, dimensionLabels, emptyAnswers, parseState, questions, STATE_VERSION, STORAGE_KEY, type SavedState } from "./model";
 
@@ -19,9 +20,7 @@ export default function Quickcheck() {
   const lock = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const completed = useRef(false);
-  const resultViewed = useRef(false);
-  const recommendationsViewed = useRef(false);
+  const resultRef = useFreeResultMeasurement("red_flags_quickcheck");
 
   useEffect(() => {
     const restore = setTimeout(() => {
@@ -31,7 +30,6 @@ export default function Quickcheck() {
           setAnswers(saved.answers);
           setIndex(saved.index);
           setView(saved.view);
-          completed.current = saved.answers.every((answer) => answer >= 0);
         }
       } catch { /* The quickcheck remains usable without persistence. */ }
       setHydrated(true);
@@ -46,7 +44,6 @@ export default function Quickcheck() {
 
   useEffect(() => {
     if (view !== "analysis") return;
-    trackEvent("quickcheck_analysis_view", { test_id: "red_flags_quickcheck", total_questions: questions.length });
     const second = setTimeout(() => setAnalysisStep(1), 1000);
     const third = setTimeout(() => setAnalysisStep(2), 2000);
     const finish = setTimeout(() => { setView("result"); heading.current?.focus({ preventScroll: true }); }, 3000);
@@ -57,17 +54,6 @@ export default function Quickcheck() {
   const answeredCount = answers.filter((answer) => answer >= 0).length;
   const result = useMemo(() => complete ? calculate(answers) : null, [answers, complete]);
 
-  useEffect(() => {
-    if (view !== "result" || !result) return;
-    if (!resultViewed.current) {
-      trackEvent("quickcheck_result_view", { test_id: "red_flags_quickcheck" });
-      resultViewed.current = true;
-    }
-    if (!recommendationsViewed.current && result.recommendations.length) {
-      trackEvent("quickcheck_recommendation_view", { test_id: "red_flags_quickcheck" });
-      recommendationsViewed.current = true;
-    }
-  }, [result, view]);
 
   function persist(nextAnswers: number[], nextIndex: number, nextView: SavedState["view"]) {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: STATE_VERSION, answers: nextAnswers, index: nextIndex, view: nextView })); } catch { /* Optional persistence. */ }
@@ -75,12 +61,11 @@ export default function Quickcheck() {
 
   function selectAnswer(value: number) {
     if (lock.current) return;
-    const firstAnswer = answers.every((answer) => answer < 0);
-    if (firstAnswer) trackEvent("quickcheck_start", { test_id: "red_flags_quickcheck", total_questions: questions.length });
     lock.current = true;
     setTransitioning(true);
     const transition = applyAnswer(answers, index, value);
     const nextAnswers = transition.answers;
+    if (answers[index] < 0) recordProductProgress("red_flags_quickcheck", answeredCount + 1, questions.length);
     setAnswers(nextAnswers);
     timer.current = setTimeout(() => {
       if (!transition.complete) {
@@ -88,10 +73,6 @@ export default function Quickcheck() {
         setIndex(nextIndex);
         persist(nextAnswers, nextIndex, "test");
       } else {
-        if (!completed.current) {
-          trackEvent("quickcheck_complete", { test_id: "red_flags_quickcheck", total_questions: questions.length });
-          completed.current = true;
-        }
         setView("analysis");
         persist(nextAnswers, index, "analysis");
       }
@@ -108,9 +89,7 @@ export default function Quickcheck() {
     setAnswers(next);
     setIndex(0);
     setView("test");
-    completed.current = false;
-    resultViewed.current = false;
-    recommendationsViewed.current = false;
+    restartProductMetrics("red_flags_quickcheck");
     lock.current = false;
     setTransitioning(false);
     try { localStorage.removeItem(STORAGE_KEY); } catch { /* Optional persistence. */ }
@@ -131,7 +110,7 @@ export default function Quickcheck() {
 
   if (view === "result" && result) return (
     <div data-nosnippet className="mt-8 space-y-8">
-      <section data-flow="card" className={panel} aria-labelledby="quickcheck-result-heading">
+      <section ref={resultRef} data-flow="card" className={panel} aria-labelledby="quickcheck-result-heading">
         <p className="text-sm font-semibold uppercase tracking-[0.16em] text-neutral-500">Ditt resultat</p>
         <h2 ref={heading} tabIndex={-1} id="quickcheck-result-heading" className="mt-2 text-2xl font-semibold tracking-tight outline-none sm:text-3xl">{result.title}</h2>
         <p className="mt-4 leading-7 text-neutral-700">{result.category === "low" ? "Dina svar visar inte något tydligt genomgående mönster av de beteenden som snabbchecken undersöker. Det utesluter inte att enskilda situationer kan vara viktiga att ta på allvar." : "Resultatet visar vilka områden som fått högst poäng i just dina svar. Det beskriver återkommande signaler, inte en diagnos, juridisk bedömning eller ett facit över relationen."}</p>
@@ -141,7 +120,7 @@ export default function Quickcheck() {
       <section data-flow="card" className={panel} aria-labelledby="recommendations-heading">
         <h2 id="recommendations-heading" className="text-2xl font-semibold">Fördjupa det som sticker ut</h2>
         <p className="mt-3 leading-7 text-neutral-700">Här visas bara nästa steg som passar de högst rankade områdena i dina svar.</p>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">{result.recommendations.map((recommendation, position) => <Link data-flow="inset" key={recommendation.href} href={recommendation.href} onClick={() => trackEvent("quickcheck_specialist_test_click", { target_route: recommendation.href, destination_test: recommendation.target, recommendation_position: position + 1, position: position + 1 })} className="rounded-xl border border-neutral-200 p-5 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"><h3 className="font-semibold">{recommendation.title}</h3><p className="mt-2 text-sm leading-6 text-neutral-600">{recommendation.description}</p><span className="mt-4 inline-block font-semibold underline underline-offset-4">Gå till testet</span></Link>)}</div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">{result.recommendations.map((recommendation) => <Link data-flow="inset" key={recommendation.href} href={recommendation.href} className="rounded-xl border border-neutral-200 p-5 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"><h3 className="font-semibold">{recommendation.title}</h3><p className="mt-2 text-sm leading-6 text-neutral-600">{recommendation.description}</p><span className="mt-4 inline-block font-semibold underline underline-offset-4">Gå till testet</span></Link>)}</div>
       </section>
 
       <ShareTest

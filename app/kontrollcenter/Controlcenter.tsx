@@ -284,7 +284,7 @@ function NorwayCampaign({ report }: { report: Report }) {
         return <span key={code}><strong>{money(total.gross - total.refunds, code)}</strong> · {numberFormat.format(total.orders)} betalda order</span>;
       })}</div>
     </> : <p className={styles.empty}>{ads === null ? "Kostnadsunderlaget är tillfälligt otillgängligt." : "Inga verifierade annonskostnader har importerats för perioden."}</p>}
-    <p className={styles.note}>Intäkt från annonser och ROAS är okända tills en tillåten, verifierad attribuering eller en tillförlitlig effektmätning finns. Annonskostnad och försäljning visas i sina respektive valutor.</p>
+    <p className={styles.note}>Tillskrivna köp, CPA och ROAS har status Okänd. De kräver verifierad attribuering för samma kampanj, period och valuta.</p>
   </section>;
 }
 

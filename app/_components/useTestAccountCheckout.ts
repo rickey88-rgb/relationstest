@@ -4,6 +4,8 @@ import { directCustomerEnabled } from "../_lib/testAccounts/directPublic";
 import { directRequest, startDirectCheckout } from "../_lib/testAccounts/directClient";
 import { npfCurrentPrice } from "../_content/npfPricing";
 import { npfLocalPreview } from "../_content/npfLocalPreview";
+import { internalCheckoutEvent } from "../_analytics/testEvents";
+import { testProductAt } from "../_analytics/firstParty";
 /** Same transition contract as ADHD: flags off use the existing Payment Link;
  * once selected, a checkout error never falls through to a different purchase flow.
  */
@@ -50,6 +52,8 @@ export function useTestAccountCheckout(slug: "audhd" | "iq" | "adhd" | "hsp" | "
         if (!response.ok) throw new Error("Unavailable");
         const value = await response.json();
         if (typeof value.url !== "string" || new URL(value.url).origin !== "https://checkout.stripe.com") throw new Error("Unavailable");
+        const product = testProductAt(window.location.pathname);
+        if (product) internalCheckoutEvent(product);
         window.location.assign(value.url);
       }).catch(() => { busy.current = false; onError(); });
     return true;

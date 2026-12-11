@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { CONSENT_EVENT, trackEvent } from "../_analytics/analytics";
+import { bookProductAt } from "../_analytics/firstParty";
+import { bookCheckoutEvent } from "../_analytics/testEvents";
 
 type BookPurchaseAnalyticsProps = {
   productId: string;
@@ -13,43 +13,20 @@ type BookPurchaseAnalyticsProps = {
   children: string;
 };
 
-export function BookLandingAnalytics({ productId, productName, price, offerType, waitForConsent = false }:
+// The provider now measures all book landings from the same route allowlist.
+export function BookLandingAnalytics(_props:
   Omit<BookPurchaseAnalyticsProps, "paymentLink" | "className" | "children"> & { waitForConsent?: boolean }) {
-  const tracked = useRef(false);
-
-  useEffect(() => {
-    function trackView() {
-      if (tracked.current) return;
-      const sent = trackEvent("book_landing_view", {
-        product_id: productId,
-        product_name: productName,
-        price,
-        currency: "SEK",
-        offer_type: offerType,
-      });
-      if (sent || !waitForConsent) tracked.current = true;
-    }
-    trackView();
-    if (waitForConsent && !tracked.current) {
-      window.addEventListener(CONSENT_EVENT, trackView);
-      return () => window.removeEventListener(CONSENT_EVENT, trackView);
-    }
-  }, [offerType, price, productId, productName, waitForConsent]);
-
   return null;
 }
 
-export default function BookPurchaseAnalytics({ productId, productName, price, offerType, paymentLink, className, children }: BookPurchaseAnalyticsProps) {
+export default function BookPurchaseAnalytics({ paymentLink, className, children }: BookPurchaseAnalyticsProps) {
   return <a
     data-rv="button"
     href={paymentLink}
     className={className}
-    onClick={() => trackEvent("book_checkout_click", {
-      product_id: productId,
-      product_name: productName,
-      price,
-      currency: "SEK",
-      offer_type: offerType,
-    })}
+    onClick={() => {
+      const product = bookProductAt(window.location.pathname);
+      if (product && /^https:\/\/buy\.stripe\.com\//.test(paymentLink)) bookCheckoutEvent(product);
+    }}
   >{children}</a>;
 }

@@ -1,4 +1,4 @@
-import { NpfPremiumHero, NpfQualityCards, npfTests, premiumShell, premiumEditorial } from "../_components/NpfPremium";
+import { NpfLandingHero, NpfQualityCards, premiumShell, premiumEditorial } from "../_components/NpfPremium";
 import type { Metadata } from "next";
 import Link from "next/link";
 import EditorialSurface from "../_components/EditorialSurface";
@@ -7,7 +7,7 @@ import { GuideSection, textLink } from "../_components/ContentGuide";
 import AudhdBookCard from "../_components/AudhdBookCard";
 
 const title = "AuDHD-test för vuxna – ADHD och autism samtidigt | Relationsvarning";
-const description = "Gör ett omfattande AuDHD-test för vuxna med 48 frågor om ADHD-drag, autismdrag och överlappande mönster. Få ett första resultat direkt.";
+const description = "Gör ett omfattande AuDHD-test för vuxna med 48 frågor om ADHD-drag, autismdrag och överlappande mönster. Få ett gratis personligt resultat direkt.";
 export const metadata: Metadata = { title, description, ...getEditorialMetadata({ route: "/audhd-test", title, description, datePublished: "2026-09-26T10:00:00+02:00", dateModified: "2026-09-28T10:00:00+02:00" }) };
 
 const article = getEditorialArticleSchema({ route: "/audhd-test", title, description, datePublished: "2026-09-26T10:00:00+02:00", dateModified: "2026-09-28T10:00:00+02:00" });
@@ -56,14 +56,14 @@ export default function AudhdLanding() {
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData.slice(1)).replace(/</g, "\\u003c") }} />
     <nav aria-label="Brödsmulor" className="text-sm text-neutral-600"><Link href="/" className={textLink}>Relationsvarning</Link> / <span aria-current="page">AuDHD-test</span></nav>
     <article>
-      <NpfPremiumHero test="audhd" /><NpfQualityCards />
+      <NpfLandingHero test="audhd" /><NpfQualityCards />
     <div className={premiumEditorial}>
 
       <GuideSection title="Varför ett kombinerat AuDHD-test?"><div className="max-w-3xl space-y-4"><p>ADHD och autism är separata tillstånd som kan förekomma samtidigt. Ett vanligt ADHD-test fokuserar främst på ADHD-relaterade drag, medan ett autismtest fokuserar på autismrelaterade drag.</p><p>Det här testet låter båda områdena få plats och tittar också på hur svarsmönstret mellan dem kan se ut. <Link href="/audhd" className={textLink}>Läs mer om vad AuDHD innebär</Link>.</p></div></GuideSection>
 
       <GuideSection title="Vad testet tittar på"><p className="max-w-3xl">Åtta tydligt avgränsade områden ger ett bredare underlag än en enda totalsiffra.</p><div className="mt-5 grid gap-3 sm:grid-cols-2">{areas.map(([name, copy], index) => <div data-rv="card" key={name} className="min-w-0 rounded-2xl border border-neutral-200 bg-neutral-50 p-5"><div className="flex gap-3"><span aria-hidden="true" className="font-serif text-xl text-[#27666A]">{String(index + 1).padStart(2, "0")}</span><div><h3 className="font-semibold text-neutral-950">{name}</h3><p className="mt-2 text-sm leading-6 text-neutral-700">{copy}</p></div></div></div>)}</div></GuideSection>
 
-      <GuideSection title="Mer än bara en totalsiffra"><div className="max-w-3xl space-y-4"><p>Två personer kan känna igen sig i både ADHD- och autismrelaterade drag men ändå ha mycket olika profiler. Därför ser resultatet på hur svaren fördelar sig mellan områden, inte bara på ett enda sammanlagt värde.</p><p>Resultatet skiljer bland annat mellan ADHD- och autismrelaterade områden, och håller masking, upplevd friktion och vardagspåverkan som egna delar av profilen. Det är en självskattning, inte ett diagnostiskt besked.</p></div><div className="mt-6"><Link data-rv="button" href="/audhd-test/test" className={cta}>Starta AuDHD-testet</Link></div></GuideSection>
+      <GuideSection title="Mer än bara en totalsiffra"><div className="max-w-3xl space-y-4"><p>Två personer kan känna igen sig i både ADHD- och autismrelaterade drag men ändå ha mycket olika profiler. Därför ser resultatet på hur svaren fördelar sig mellan områden, inte bara på ett enda sammanlagt värde.</p><p>Resultatet skiljer bland annat mellan ADHD- och autismrelaterade områden, och håller masking, upplevd friktion och vardagspåverkan som egna delar av profilen. Det är en självskattning, inte ett diagnostiskt besked.</p></div><div className="mt-6"><Link data-rv="button" href="/audhd-test/test" className={cta}>Starta gratis test</Link></div></GuideSection>
 
       <GuideSection title="Byggt kring etablerad kunskap om ADHD och autism"><div className="max-w-3xl space-y-4"><p>Testet använder områden som ofta beskrivs i information om ADHD och autism, till exempel uppmärksamhet, impulsivitet, social kommunikation, rutiner och sensoriska intryck. Masking och kompensation hålls separat i resultatet eftersom de kan vara viktiga erfarenheter utan att i sig bevisa något.</p><p>Relationsvarnings frågor, viktningar och resultatnivåer är en egen modell och inte ett kliniskt validerat instrument. För grundläggande medicinsk information finns <a className={textLink} href="https://www.1177.se/sjukdomar--besvar/hjarna-och-nerver/neuropsykiatriska-funktionsnedsattningar/adhd/">1177 om ADHD</a> och <a className={textLink} href="https://www.1177.se/sjukdomar--besvar/hjarna-och-nerver/neuropsykiatriska-funktionsnedsattningar/autism/">1177 om autism</a>.</p><p className="text-sm"><Link href="/audhd-metodik" className={textLink}>Läs mer om testets metodik och källor →</Link></p></div></GuideSection>
 
@@ -76,7 +76,7 @@ export default function AudhdLanding() {
 
       <GuideSection title="Fördjupa dig med konkreta verktyg"><p className="max-w-3xl">Vill du ha praktiskt stöd för vardagen finns en bok med tio konkreta sätt att hantera när ADHD och autism drar åt olika håll.</p><div className="max-w-[370px]"><AudhdBookCard /></div></GuideSection>
 
-      <section data-rv="panel" className="mt-12 rounded-[28px] border border-[#D6E1DD] bg-[#FFFEFC] px-5 py-8 text-center sm:px-9 sm:py-10"><h2 className="text-3xl font-semibold tracking-tight text-neutral-950">Redo att se hur ditt mönster ser ut?</h2><p className="mx-auto mt-3 max-w-xl leading-7 text-neutral-700">Svara på 48 huvudfrågor och sex följdfrågor och få ett första resultat direkt i webbläsaren.</p><div className="mt-6"><Link data-rv="button" href="/audhd-test/test" className={cta}>Starta AuDHD-testet</Link></div><p className="mt-3 text-sm font-semibold text-neutral-700">48 huvudfrågor + 6 följdfrågor · första återkopplingen direkt</p><p className="mx-auto mt-5 max-w-2xl text-sm leading-6 text-neutral-600"><strong className="font-semibold text-neutral-700">Bra att veta:</strong> Du kan göra AuDHD-testet och se ett första fynd i dina svar utan kostnad. Vill du låsa upp din personliga fördjupade analys kostar det {npfTests.audhd.price} kr. Du väljer själv om du vill köpa den.</p></section>
+      <section data-rv="panel" className="mt-12 rounded-[28px] border border-[#D6E1DD] bg-[#FFFEFC] px-5 py-8 text-center sm:px-9 sm:py-10"><h2 className="text-3xl font-semibold tracking-tight text-neutral-950">Redo att se hur ditt mönster ser ut?</h2><p className="mx-auto mt-3 max-w-xl leading-7 text-neutral-700">Svara på 48 huvudfrågor och sex följdfrågor och få ditt kostnadsfria resultat direkt i webbläsaren.</p><div className="mt-6"><Link data-rv="button" href="/audhd-test/test" className={cta}>Starta gratis test</Link></div><p className="mt-3 text-sm font-semibold text-neutral-700">48 huvudfrågor + 6 följdfrågor</p></section>
     </div></article>
   </main></EditorialSurface>;
 }

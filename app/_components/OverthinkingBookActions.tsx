@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import {  trackEvent } from "../_analytics/analytics";
+import { bookCheckoutEvent } from "../_analytics/testEvents";
 import { directAuthClient } from "../_lib/testAccounts/directClient";
 import { OVERTHINKING_BOOK as book } from "../_lib/overthinkingBook";
 import { STEINLER_BOOK } from "../_lib/steinlerBook";
-import { LITE_AUTISM_ANALYSIS_PRICE, LITE_AUTISM_BOOK } from "../_lib/liteAutismBook";
+import { LITE_AUTISM_BOOK } from "../_lib/liteAutismBook";
 import { BOOK_CATALOG, LEGACY_BOOK_LIBRARY_API, THINKING_CATALOG_BOOK, bookFilePath, bookFiles, type BookFile, type CatalogBook } from "../_lib/bookCatalog";
 
 const pendingBookKey = "rv-pending-book-v1";
@@ -35,15 +35,10 @@ export function OverthinkingBuyButton({ enabled, direct, className, label = "Kö
   const [message, setMessage] = useState("");
   const isLiteAutism = offer.product === LITE_AUTISM_BOOK.product;
   const analysisOffer = isLiteAutism && offerType === "analysis";
-  const price = analysisOffer ? LITE_AUTISM_ANALYSIS_PRICE : offer.price;
   async function buy() {
     setBusy(true);
     setMessage("");
     onCheckoutClick?.();
-    trackEvent("book_checkout_click", {
-      product_id: offer.product, product_name: offer.title, price, currency: "SEK", offer_type: analysisOffer ? "analysis" : "standard",
-    });
-
     try {
       const checkoutPath = offer.api + (analysisOffer ? "?guest=1&offer=analysis" : "?guest=1");
       const response = await bookRequest(checkoutPath, direct, "POST", undefined, true);
@@ -55,6 +50,7 @@ export function OverthinkingBuyButton({ enabled, direct, className, label = "Kö
       if (!response.ok) throw new Error("Checkout unavailable");
       const result = await response.json();
       if (result.kind === "checkout" && new URL(result.url).origin === "https://checkout.stripe.com") {
+        bookCheckoutEvent(offer.product);
         window.location.assign(result.url);
       } else if (result.kind === "guest_return") {
         window.location.assign(offer.path + "/tack");

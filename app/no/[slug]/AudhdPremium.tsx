@@ -4,8 +4,6 @@ import { norwegian } from "../../_content/market";
 import { calculateReport, dimensions, formatPercent, localizedDimensionNames, questions } from "../../audhd-test/test/model";
 import styles from "./AudhdPremium.module.css";
 
-const price = `${norwegian.reportPrice}\u00a0NOK`;
-
 // Fixed, fictitious answers rendered through the same Norwegian report model as the test.
 const responses = {
   A: [4, 3, 4, 4, 3, 4, 4, 4],
@@ -25,16 +23,15 @@ const example = calculateReport(
 );
 const areaNames = localizedDimensionNames("no");
 
-const reportBenefits = [
-  ["Få oversikt over hele profilen", "Få to separate indekser og et kart over åtte områder, fra oppmerksomhet og sanseinntrykk til maskering og påvirkning på hverdagen."],
-  ["Sett ord på det som trekker i hver sin retning", "Se hvilke behov som oftest kolliderer i svarene dine, og hvor mye energi du bruker på å tilpasse deg."],
-  ["Forstå hva som nyanserer bildet", "Se hvordan erfaringer fra barndommen, ulike situasjoner og belastning i hverdagen gir kontekst til skårene dine."],
-  ["Få et konkret sted å begynne", "Bruk forslagene til å velge hva du vil legge merke til i hverdagen, eller samle eksempler til en samtale med fastlegen."],
+const resultBenefits = [
+  ["Få oversikt over egne svar", "Få to separate indekser og et kart over åtte områder, fra oppmerksomhet og sanseinntrykk til maskering og påvirkning på hverdagen."],
+  ["Sett ord på det som trekker i hver sin retning", "Se hvor ofte du kjenner igjen motstridende behov, og hva du svarte om det å tilpasse deg."],
+  ["Forstå hva som nyanserer bildet", "Les hvordan svar om krav, relasjoner og energibruk setter hverdagspåvirkningen i sammenheng."],
 ] as const;
 
 const faqs = [
-  ["Hva er gratis, og når velger jeg om jeg vil betale?", <>Du kan svare på alle spørsmålene og lese den første oppsummeringen gratis. Deretter velger du om du vil kjøpe den fullstendige rapporten for {price}. Betalingen skjer én gang via Stripe.</>],
-  ["Er rapporten nyttig hvis det bare er ett område jeg kjenner meg igjen i?", "Ja. De to indeksene beregnes hver for seg. Analysen viser hva som kommer tydeligst fram, hvilke områder som skiller seg fra resten, og hvilke svar som gjør bildet mer sammensatt."],
+  ["Hva er gratis?", "Alle spørsmålene og det personlige grunnresultatet er gratis. Du får se begge hovedindeksene, alle åtte delområder og en forklaring på skårene."],
+  ["Er resultatet nyttig hvis det bare er ett område jeg kjenner meg igjen i?", "Ja. De to indeksene beregnes hver for seg. Du kan sammenligne delområdene selv om du bare kjenner deg igjen i ett av dem."],
   ["Kan testen fortelle om jeg har ADHD eller autisme?", <>Testen beskriver mønstre i dine egne svar. En diagnose krever en faglig utredning. Rapporten kan hjelpe deg å finne konkrete erfaringer du vil fortelle fastlegen om. <Link className={styles.textLink} href="/no/audhd-utredning">Les om utredning i Norge</Link>.</>],
   ["Hvor får jeg rapporten etter betaling?", <>Rapporten åpnes i nettleseren når betalingen er bekreftet. Du kan lagre den som PDF. Du får også en lenke på e-post som kan brukes én gang i løpet av 72 timer. <Link className={styles.textLink} href="/no/kjopsvilkar">Se kjøpsvilkårene</Link>.</>],
   ["Hva skjer med svarene mine?", <>Nettleseren lagrer svarene lokalt mens du tar testen. Ved kjøp ber vi om uttrykkelig samtykke til å behandle svarene slik at vi kan levere rapporten. <Link className={styles.textLink} href="/no/personvern">Les personvernerklæringen</Link>.</>],
@@ -57,17 +54,15 @@ export default function AudhdPremium({ children }: { children: ReactNode }) {
           <p className={styles.heroIntro}>Du vil ha variasjon, men blir satt ut når andre endrer planen. Du kan fungere fint utad og være helt utslitt etterpå. AuDHD-selvtesten for voksne hjelper deg å se hvordan slike erfaringer henger sammen i din hverdag.</p>
           <div className={styles.actions}>
             <StartTest />
-            <a className={styles.textLink} href="#rapporteksempel">Se et rapporteksempel <span aria-hidden="true">↓</span></a>
+            <a className={styles.textLink} href="#rapporteksempel">Se et eksempel på gratisresultatet <span aria-hidden="true">↓</span></a>
           </div>
-          <p className={styles.heroFinePrint}>På bokmål · Uten registrering<br />Gratis oppsummering. Valgfri full rapport for <strong>{price}</strong>.</p>
+          <p className={styles.heroFinePrint}>På bokmål · Uten registrering<br />Hele selvtesten og det personlige grunnresultatet er gratis.</p>
         </div>
         <figure className={styles.heroPreview}>
           <figcaption className={styles.sheetHeader}>
-            <span className={styles.eyebrow}>Utdrag fra full rapport</span>
+            <span className={styles.eyebrow}>Utdrag fra gratisresultatet</span>
             <span className={styles.sampleLabel}>Fiktive svar</span>
           </figcaption>
-          <p className={styles.sheetLabel}>Hovedprofilen din</p>
-          <p className={styles.profileTitle}>{example.profileType}</p>
           <dl className={styles.indices}>
             <div>
               <dt>ADHD-relatert indeks</dt>
@@ -79,8 +74,8 @@ export default function AudhdPremium({ children }: { children: ReactNode }) {
             </div>
           </dl>
           <div className={styles.sheetNote}>
-            <p><strong>Det viktigste i profilen din</strong></p>
-            <p>{example.keyFindings[0]}</p>
+            <p><strong>Påvirkning på hverdagen</strong></p>
+            <p>{example.impact.text}</p>
           </div>
           <p className={styles.sheetFinePrint}>Skårene beskriver mønstre i svarene.</p>
         </figure>
@@ -107,17 +102,17 @@ export default function AudhdPremium({ children }: { children: ReactNode }) {
     <section id="rapport" className={styles.report} aria-labelledby="report-title">
       <div className={`${styles.container} ${styles.section} ${styles.reportGrid}`}>
         <div className={styles.reportCopy}>
-          <p className={styles.eyebrow}>Den personlige AuDHD-rapporten</p>
-          <h2 id="report-title">Få et klarere bilde av hva som krever energi.</h2>
-          <p>Rapporten for {price} gjør svarene dine om til en profil du kan bruke. Se hvor du bruker mest krefter, få språk for det som er vanskelig å forklare, og velg ett mønster å utforske videre.</p>
-          <ul className={styles.benefits}>{reportBenefits.map(([title, copy]) => <li key={title}>
+          <p className={styles.eyebrow}>Ditt personlige grunnresultat</p>
+          <h2 id="report-title">Se hvordan svarene dine fordeler seg.</h2>
+          <p>Gratisresultatet viser to hovedindekser og åtte delområder. Du får også en forklaring på hvordan du kan lese skårene.</p>
+          <ul className={styles.benefits}>{resultBenefits.map(([title, copy]) => <li key={title}>
             <h3>{title}</h3>
             <p>{copy}</p>
           </li>)}</ul>
         </div>
 
         <figure id="rapporteksempel" className={styles.reportPreview}>
-          <figcaption className={styles.eyebrow}>Eksempelrapport · Fiktive svar</figcaption>
+          <figcaption className={styles.eyebrow}>Gratisresultat · Fiktive svar</figcaption>
           <div className={styles.mapSheet}>
             <p className={styles.profileTitle}>AuDHD-kart</p>
             <dl className={styles.areaList}>{dimensions.map(key => <div key={key}>
@@ -127,9 +122,8 @@ export default function AudhdPremium({ children }: { children: ReactNode }) {
             </div>)}</dl>
           </div>
           <div className={styles.insightSheet}>
-            <p className={styles.sheetLabel}>Når behovene dine trekker i ulike retninger</p>
-            <ul>{example.friction.top.map(({ label }) => <li key={label}>{label}</li>)}</ul>
-            <p>{example.friction.text}</p>
+            <p className={styles.sheetLabel}>Slik leser du skårene</p>
+            <p>De viser hvor ofte du kjenner igjen det spørsmålene beskriver.</p>
           </div>
         </figure>
       </div>
@@ -137,20 +131,17 @@ export default function AudhdPremium({ children }: { children: ReactNode }) {
 
     <section className={`${styles.container} ${styles.section}`} aria-labelledby="offer-title">
       <div className={styles.splitHeading}>
-        <h2 id="offer-title">Ta testen gratis. Velg etterpå.</h2>
-        <p>Begynn med 48 hovedspørsmål og 6 korte oppfølgingsspørsmål. Se oppsummeringen før du bestemmer deg.</p>
+        <h2 id="offer-title">Ta testen gratis</h2>
+        <p>Begynn med 48 hovedspørsmål og 6 korte oppfølgingsspørsmål. Du får grunnresultatet så snart du har svart på alle spørsmålene.</p>
       </div>
       <div className={styles.offerGrid}>
         <div>
-          <h3>Selvtest og første oppsummering</h3>
-          <p className={styles.offerPrice}>Gratis</p>
-          <p>Svar på hele testen og få en første pekepinn på hva som skiller seg ut i svarene dine.</p>
+          <h3>Hele selvtesten</h3>
+          <p>Svar på spørsmål om fokus, sanseinntrykk, forutsigbarhet og situasjoner i hverdagen.</p>
         </div>
-        <div className={styles.paidOffer}>
-          <h3>Full personlig rapport</h3>
-          <p className={styles.offerPrice}>{norwegian.reportPrice} <span>NOK</span></p>
-          <p>En komplett analyse av din profil med forslag til neste steg. Åpnes etter bekreftet betaling og kan lagres som PDF.</p>
-          <p className={styles.offerTerms}>Engangsbetaling · Uten abonnement</p>
+        <div>
+          <h3>Personlig grunnresultat</h3>
+          <p>Se alle delområdene og hvordan de henger sammen med de to hovedindeksene.</p>
         </div>
       </div>
       <div className={styles.actions}>
@@ -163,10 +154,10 @@ export default function AudhdPremium({ children }: { children: ReactNode }) {
       <div className={`${styles.container} ${styles.section} ${styles.splitHeading}`}>
         <div>
           <p className={styles.eyebrow}>Ikke overbevist?</p>
-          <h2 id="promise-title">Vi selger selvinnsikt. <em>Ikke diagnoser.</em></h2>
+          <h2 id="promise-title">En egenvurdering for voksne</h2>
         </div>
         <div className={styles.promiseCopy}>
-          <p>Hos Relationsvarning betaler du for en personlig tolkning av svarene dine. Prisen er den samme uansett resultat. Rapporten forklarer også usikkerhet og opplysninger som gjør bildet mindre entydig.</p>
+          <p>Resultatet er basert på dine egne svar og laget for refleksjon. En diagnose krever faglig utredning.</p>
           <p>Vi holder til i Sverige. <a className={styles.textLink} href="mailto:support@relationsvarning.se">Kundestøtte</a> hjelper deg med rapporten og tilgangen din.</p>
           <a className={styles.textLink} href="#metodikk">Se hvordan vi kvalitetssikrer testen <span aria-hidden="true">↓</span></a>
         </div>
@@ -199,7 +190,7 @@ export default function AudhdPremium({ children }: { children: ReactNode }) {
 
     <section className={`${styles.container} ${styles.section} ${styles.close}`} aria-labelledby="start-title">
       <h2 id="start-title">Kjenner du deg igjen? Utforsk mønsteret ditt.</h2>
-      <p>Hele selvtesten og den første oppsummeringen er gratis.</p>
+      <p>Hele selvtesten og det personlige grunnresultatet er gratis.</p>
       <StartTest />
     </section>
 

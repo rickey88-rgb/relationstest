@@ -3,15 +3,16 @@
 import ReportView from "./ReportView";
 import { NewsletterAfterResult } from "../../_components/NewsletterSignup";
 import { useTestAccountCheckout } from "../../_components/useTestAccountCheckout";
-import PaywallCheckoutCTA from "../../_components/PaywallCheckoutCTA";
+import { NpfPremiumOffer, NpfResult, NpfScores } from "../../_components/NpfResult";
 import PostPurchaseRecommendation from "../../_components/PostPurchaseRecommendation";
 import { hasPaidReturn, usePaymentRecovery } from "../../_components/usePaymentRecovery";
 
-import { useTestAnalytics } from "../../_analytics/useTestAnalytics";
+import { useNpfResultMeasurement, useTestAnalytics } from "../../_analytics/useTestAnalytics";
 import { purchaseEvent } from "../../_analytics/testEvents";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { answerLabels, calculate, emptyAnswers, parseState, paywallFinding, questions, PRICE_SEK, STATE_VERSION, STORAGE_KEY } from "./model";
+import { answerLabels, areaNames, calculate, emptyAnswers, parseState, paywallFinding, questions, symptomAreas, PRICE_SEK, STATE_VERSION, STORAGE_KEY } from "./model";
+import { describeArea } from "./interpretation";
 import { AUTISM_STRIPE_URL } from "./payment";
 import { npfLocalPreview, showNpfPreview } from "../../_content/npfLocalPreview";
 
@@ -24,7 +25,8 @@ export default function AutismSelfTestPage() {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<number[]>(emptyAnswers);
   const [unlocked, setUnlocked] = useState(false);
-  const { paywallRef, ...tracking } = useTestAnalytics("autism_test", questions.length);
+  const tracking = useTestAnalytics("autism_test", questions.length);
+  const { resultRef, offerRef } = useNpfResultMeasurement("autism_test");
   const [hydrated, setHydrated] = useState(false);
   const [editing, setEditing] = useState(false);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
@@ -39,7 +41,6 @@ export default function AutismSelfTestPage() {
   const [analysisStep, setAnalysisStep] = useState<number | null>(null);
   const analyzing = analysisStep !== null;
   useEffect(() => {
-    if (showNpfPreview()) { setAnswers(questions.map((_, i) => i < 5 ? 4 : 0)); setHydrated(true); return; }
     if (!analyzing) return;
     const second = setTimeout(() => setAnalysisStep(1), 1000);
     const third = setTimeout(() => setAnalysisStep(2), 2000);
@@ -50,6 +51,7 @@ export default function AutismSelfTestPage() {
   // Browser-only storage must be restored after hydration, following the existing test UX.
   /* eslint-disable react-hooks/set-state-in-effect -- Synchronizing external localStorage and paid-return state after SSR. */
   useEffect(() => {
+    if (showNpfPreview()) { setAnswers(questions.map((_, i) => i < 5 ? 4 : 0)); setHydrated(true); return; }
     try {
       const saved = parseState(localStorage.getItem(STORAGE_KEY));
       if (saved) { setAnswers(saved.answers); setIndex(saved.index); setUnlocked(saved.unlocked); }
@@ -115,9 +117,8 @@ export default function AutismSelfTestPage() {
   const showResult = complete && !editing;
   const answeredCount = answers.filter((answer) => answer >= 0).length;
   const result = useMemo(() => complete ? calculate(answers) : null, [complete, answers]);
-  const teaserFinding = result ? paywallFinding(result) : null;
   useEffect(() => {
-    if (moveFocus.current) { heading.current?.focus({ preventScroll: true }); moveFocus.current = false; }
+    if (moveFocus.current) { heading.current?.focus({ preventScroll: !showResult }); moveFocus.current = false; }
   }, [index, showResult, hydrated, analyzing]);
 
   function navigate(next: number) { moveFocus.current = true; setIndex(next); }
@@ -177,20 +178,23 @@ export default function AutismSelfTestPage() {
       <p role="status" aria-live="polite">{["Analyserar dina svar…", "Jämför mönster mellan sex områden…", "Sammanställer din profil…"][analysisStep ?? 0]}</p>
     </section>}
     {showResult && (!analyzing || unlocked) && result && <div data-autism-result>
-      {!unlocked ? <section data-flow="paywall" data-autism-paywall ref={paywallRef} className="mt-8 space-y-3 rounded-[20px] bg-[#0d0d0d] px-[18px] py-5 leading-6 text-white sm:px-6" aria-labelledby="result-heading">
-        <h2 id="result-heading" ref={heading} tabIndex={-1} className="pt-1 text-xl font-semibold leading-tight text-white outline-none">{teaserFinding?.title}</h2>
-        <p className="font-medium text-white">{teaserFinding?.body}</p>
-        <p className="text-sm leading-6 text-neutral-200">Den fullständiga analysen visar hur resten av dina svar påverkar bilden.</p>
-        <p className="text-sm leading-6 text-neutral-300">Det här är ett självtest, inte en diagnos. Det kan inte bekräfta eller utesluta autism.</p>
-        <div className="h-px bg-white/15" aria-hidden="true" />
-        <div className="space-y-3 pt-1 lg:space-y-4">
-          <p className="text-sm font-semibold text-white">Din låsta analys innehåller</p>
-          <ul className="space-y-3.5 text-sm leading-6 text-neutral-200 lg:space-y-4"><li>🔒 Övergripande nivå och förklaring</li><li>🔒 Sex delområden med nivåer och förklaringar</li><li>🔒 Din profil och den sammanvägda tolkningen</li><li>🔒 Vardagspåverkan, långvarighet och nyanser</li></ul>
-          <div className="pt-2"><PaywallCheckoutCTA onClick={checkout} label={<>Se min fullständiga analys · {PRICE_SEK} kr</>} trustText="Engångsbetalning · Ingen prenumeration." trustClassName="text-xs leading-5" /></div>
-          {checkoutUnavailable && <p role="status" className="text-neutral-300">Köp är inte tillgängligt just nu. Dina svar finns kvar i den här webbläsaren.</p>}
-        </div>
-        <button data-flow="restart" type="button" onClick={restart} className="text-sm underline underline-offset-4">Gör om testet</button>
-      </section> : <>
+      {!unlocked ? <>
+        <NpfResult heading={heading} resultRef={resultRef}>
+          <NpfScores featured scores={[{ label: "Autismrelaterat mönsterindex", value: result.symptomIndex }]} />
+          <h3 className="font-semibold">{result.level} i självskattningen</h3>
+          <p>{paywallFinding(result).body}</p>
+          <p>Indexet är genomsnittet av de fem områdena nedan. Du kan känna igen dig mycket i ett enskilt område även när helheten ligger lågt.</p>
+          <NpfScores scores={symptomAreas.map(area => ({ label: areaNames[area], value: result.scores[area] }))} />
+          <h3 className="font-semibold">Vardagspåverkan och långvarighet</h3>
+          <NpfScores scores={[{ label: areaNames.impactHistory, value: result.scores.impactHistory }]} />
+          <p className="text-sm">{describeArea("impactHistory", result.scores.impactHistory)} Området räknas separat från mönsterindexet.</p>
+        </NpfResult>
+        <NpfPremiumOffer offerRef={offerRef} checkout={checkout} unavailable={checkoutUnavailable} preview={npfLocalPreview} price={`${PRICE_SEK} kr inkl. moms`} benefits={[
+          "En personlig profil med förklaring av hur samspel, kommunikation, rutiner, sinnesintryck och intressen hänger ihop i dina svar.",
+          "En närmare titt på vardagspåverkan, långvarighet och vad som nyanserar din profil.",
+          "Konkreta vardagsstrategier utifrån de områden som framträder i dina svar.",
+        ]} />
+      </> : <>
         <ReportView result={result} heading={heading} />
         <NewsletterAfterResult><PostPurchaseRecommendation sourceProduct="autism_test" /></NewsletterAfterResult>
       </>}

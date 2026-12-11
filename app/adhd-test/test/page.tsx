@@ -1,15 +1,15 @@
 "use client";
 
-import PaywallCheckoutCTA from "../../_components/PaywallCheckoutCTA";
+import { NpfPremiumOffer, NpfResult, NpfScores } from "../../_components/NpfResult";
 import { NewsletterAfterResult } from "../../_components/NewsletterSignup";
 import PostPurchaseRecommendation from "../../_components/PostPurchaseRecommendation";
 
 import { hasPaidReturn, usePaymentRecovery } from "../../_components/usePaymentRecovery";
 
-import { useTestAnalytics } from "../../_analytics/useTestAnalytics";
+import { useNpfResultMeasurement, useTestAnalytics } from "../../_analytics/useTestAnalytics";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { answerLabels, calculate, emptyAnswers, parseState, questions, PRICE_SEK, STATE_VERSION, STORAGE_KEY } from "./model";
+import { answerLabels, areaNames, calculate, emptyAnswers, parseState, questions, symptomAreas, PRICE_SEK, STATE_VERSION, STORAGE_KEY } from "./model";
 import { ADHD_STRIPE_URL } from "./payment";
 import { npfLocalPreview, showNpfPreview } from "../../_content/npfLocalPreview";
 
@@ -35,6 +35,7 @@ export default function ADHDSelfTestPage() {
   const [answers, setAnswers] = useState<number[]>(emptyAnswers);
   const [unlocked, setUnlocked] = useState(false);
   const tracking = useTestAnalytics("adhd_test", questions.length);
+  const { resultRef, offerRef } = useNpfResultMeasurement("adhd_test");
   const [hydrated, setHydrated] = useState(false);
   const [editing, setEditing] = useState(false);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
@@ -90,7 +91,7 @@ export default function ADHDSelfTestPage() {
   const result = useMemo(() => complete ? calculate(answers) : null, [complete, answers]);
   const freeResult = result ? personalFinding(result) : null;
   useEffect(() => {
-    if (moveFocus.current) { heading.current?.focus({ preventScroll: true }); moveFocus.current = false; }
+    if (moveFocus.current) { heading.current?.focus({ preventScroll: !showResult }); moveFocus.current = false; }
   }, [index, showResult, hydrated, analyzing]);
 
   function navigate(next: number) { moveFocus.current = true; setIndex(next); }
@@ -156,35 +157,23 @@ export default function ADHDSelfTestPage() {
       <p role="status" aria-live="polite">{analysisSteps[analysisStep ?? 0]}</p>
     </section>}
     {showResult && (!analyzing || unlocked) && result && <div data-adhd-result>
-      {!unlocked ? <section data-flow="paywall" data-adhd-paywall ref={tracking.paywallRef} className="mt-8 space-y-6 rounded-[20px] px-[18px] py-7 leading-7" aria-labelledby="result-heading">
-        <div data-adhd-paywall-intro className="space-y-3">
-          <p data-adhd-paywall-kicker>ANALYSEN ÄR KLAR</p>
-          <h2 id="result-heading" ref={heading} tabIndex={-1} className="text-2xl font-semibold leading-tight outline-none sm:text-3xl">Dina svar är analyserade. Nu återstår den viktigaste frågan.</h2>
-          <p data-adhd-paywall-subtitle>Hur väl stämmer din samlade profil överens med vanliga ADHD-drag?</p>
-        </div>
-        {freeResult && <section data-adhd-finding aria-labelledby="personal-finding-heading" className="space-y-3 rounded-2xl p-5">
-          <h3 id="personal-finding-heading" data-adhd-finding-label>DITT PERSONLIGA FYND</h3>
-          {freeResult.sentences.map((sentence) => <p key={sentence}>{sentence}</p>)}
-        </section>}
-        <section data-adhd-locked-profile className="space-y-4 rounded-2xl p-5" aria-labelledby="locked-profile-heading">
-          <h3 id="locked-profile-heading" className="text-xl font-semibold">Din samlade ADHD-profil <span aria-hidden="true">🔒</span></h3>
-          <p className="italic">Hur stark är den samlade överensstämmelsen? Vilka svar stärker bedömningen – och vilka nyanserar den?</p>
-          <p>Den fullständiga analysen ger dig helhetsbilden.</p>
-          <div data-adhd-report-preview aria-label="Förhandsvisning av innehållet i den låsta analysen">
-            <p><span>🔒</span> Samlad bedömning och förklaring</p>
-            <p><span>🔒</span> Sex områden och deras nivåer</p>
-            <p><span>🔒</span> Vardagspåverkan, stödjande faktorer och nyanser</p>
-          </div>
-        </section>
-        <div data-adhd-checkout className="space-y-4">
-          <PaywallCheckoutCTA onClick={checkout} label={<><span data-adhd-cta-copy>Visa min fullständiga analys</span><span data-adhd-cta-price> · {PRICE_SEK}&nbsp;kr</span></>} trustText="Engångsbetalning · Ingen prenumeration." />
-        </div>
-        <p data-adhd-paywall-disclaimer>Det här är ett självtest, inte en diagnos. Det kan inte fastställa eller utesluta ADHD, och liknande svårigheter kan ha flera orsaker.</p>
-        <button data-adhd-restart type="button" onClick={restart}>Gör om testet</button>
-        {checkoutUnavailable && <p role="status" data-adhd-checkout-error>Köp är inte tillgängligt just nu. Dina svar finns kvar i den här webbläsaren.</p>}
-      </section> : <>
-        <AdhdReport result={result} heading={heading} />
-      </>}
+      {!unlocked ? <>
+        <NpfResult heading={heading} resultRef={resultRef}>
+          <NpfScores featured scores={[{ label: "ADHD-relaterat index", value: result.symptomIndex }]} />
+          <h3 className="font-semibold">{result.level} i självskattningen</h3>
+          {freeResult?.sentences.map(sentence => <p key={sentence}>{sentence}</p>)}
+          <p>Indexet är genomsnittet av de fem områdena nedan. En högre poäng betyder att du oftare känner igen det frågorna beskriver.</p>
+          <NpfScores scores={symptomAreas.map(area => ({ label: areaNames[area], value: result.scores[area] }))} />
+          <h3 className="font-semibold">Vardag och tidigare erfarenheter</h3>
+          <NpfScores scores={[{ label: areaNames.impact, value: result.scores.impact }]} />
+          <p className="text-sm">Det här området sammanfattar dina svar om påverkan i vardagen och erfarenheter över tid. Det räknas separat från ADHD-indexet.</p>
+        </NpfResult>
+        <NpfPremiumOffer offerRef={offerRef} checkout={checkout} unavailable={checkoutUnavailable} preview={npfLocalPreview} price={`${PRICE_SEK} kr inkl. moms`} benefits={[
+          "En personlig ADHD-profil som förklarar hur dina delresultat hänger ihop.",
+          "Fördjupning om vardagspåverkan, tidigare erfarenheter och svar som nyanserar bilden.",
+          "Konkreta vardagsstrategier utifrån de områden som framträder i dina svar.",
+        ]} />
+      </> : <AdhdReport result={result} heading={heading} />}
       <div className="mt-6 flex flex-wrap gap-3"><button type="button" onClick={() => { moveFocus.current = true; setEditing(true); setIndex(0); }} className={secondary}>Granska mina svar</button><button type="button" onClick={restart} className={secondary}>Börja om</button></div>
       {unlocked && <NewsletterAfterResult><PostPurchaseRecommendation sourceProduct="adhd_test" /></NewsletterAfterResult>}
     </div>}

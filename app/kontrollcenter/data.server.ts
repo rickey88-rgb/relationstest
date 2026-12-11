@@ -3,7 +3,7 @@ import { testConfig } from "../_analytics/config";
 import { npfPrices } from "../_content/npfPricing";
 import { BOOK_CATALOG } from "../_lib/bookCatalog";
 import { NORWEGIAN_BOOK } from "../_lib/norwegianBook";
-import { firstPartyEnabled } from "../_analytics/firstParty";
+import { firstPartyEnabled, freeTestProducts } from "../_analytics/firstParty";
 import { conversionSandboxStudy } from "../_analytics/conversionPilot.server";
 import type { ConversionWeek } from "./conversions";
 import { selectPeriods, stockholmDay, type AdjustmentDay, type AdsDay, type EngagementWeek, type FunnelWeek, type Product, type ProductWeek, type RealtimeVisits, type Report, type ReportStatistics, type SalesDay, type SiteDay, type SiteTrafficDay, type TestPriceVersion, type TrafficWeek } from "./report";
@@ -12,6 +12,7 @@ let sql: ReturnType<typeof postgres> | undefined;
 let statisticsSql: ReturnType<typeof postgres> | undefined;
 const productNames: Record<string, Product> = {
   ...Object.fromEntries(Object.entries(testConfig).map(([key, value]) => [key, { name: value.name, type: "test" }])),
+  ...Object.fromEntries(Object.entries(freeTestProducts).map(([key, name]) => [key, { name, type: "test" }])),
   ...Object.fromEntries(BOOK_CATALOG.map(book => ["product" in book ? book.product : book.id.replaceAll("-", "_"), { name: book.title, type: "book" }])),
   [NORWEGIAN_BOOK.product]: { name: NORWEGIAN_BOOK.title, type: "book" },
   persona_test: { name: "PERSONA", type: "test" },

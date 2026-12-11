@@ -23,7 +23,7 @@ for (const slug of ['adhd','autism']) {
     const restored=model.parseState(JSON.stringify(saved));
     assert.equal(restored.unlocked,true); assert.deepEqual(restored.answers,saved.answers);
   }
-  assert(fs.readFileSync(path.join(root,`app/${slug}-test/page.tsx`),'utf8').includes(`analysen kostar {npfTests.${slug}.price} kr.`));
+  assert(fs.readFileSync(path.join(root,`app/${slug}-test/test/page.tsx`),'utf8').includes('price={`${PRICE_SEK} kr inkl. moms`}'));
   const envName=`NEXT_PUBLIC_${upper}_PAYMENT_LINK_79`, prior=process.env[envName];
   try {
     for (const stale of [undefined, '', previous.products[key].url, 'https://example.invalid/wrong']) {

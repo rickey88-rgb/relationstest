@@ -1,14 +1,19 @@
 import { trafficChannels } from "./firstParty";
 
-export const ga4NeutralConsentVersion = "ga4-neutral-sandbox-v1";
+export const ga4NeutralConsentVersion = "ga4-neutral-sandbox-v2";
 export type Ga4NeutralMode = "sandbox" | "production";
 export function ga4ConsentVersion(mode: Ga4NeutralMode) {
-  return mode === "sandbox" ? ga4NeutralConsentVersion : "ga4-neutral-v1";
+  return mode === "sandbox" ? ga4NeutralConsentVersion : "ga4-neutral-v2";
 }
 export const ga4NeutralPages = { "/": "home", "/bocker": "catalog" } as const;
 export const ga4NeutralClientPattern = /^[1-9]\d{0,9}\.[1-9]\d{0,9}$/;
 
-export function neutralTrafficPayload(body: unknown) {
+const pages = {
+  home: { page_location: "https://www.relationsvarning.se/", page_title: "Relationsvarning" },
+  catalog: { page_location: "https://www.relationsvarning.se/bocker", page_title: "Böcker" },
+} as const;
+
+export function neutralTrafficPayload(body: unknown, debug = false) {
   if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 3
     || !("client" in body) || typeof body.client !== "string" || !ga4NeutralClientPattern.test(body.client)
     || !("page" in body) || (body.page !== "home" && body.page !== "catalog")
@@ -16,8 +21,11 @@ export function neutralTrafficPayload(body: unknown) {
   return {
     client_id: body.client,
     consent: { ad_user_data: "DENIED", ad_personalization: "DENIED" },
-    events: [{ name: "neutral_visit", params: {
-      session_id: Number(body.client.split(".")[0]), page_group: body.page, source_group: body.channel,
+    events: [{ name: "page_view", params: {
+      ...pages[body.page],
+      session_id: Number(body.client.split(".")[0]), engagement_time_msec: 1000,
+      page_group: body.page, source_group: body.channel, ignore_referrer: true,
+      ...(debug ? { debug_mode: true } : {}),
     } }],
   };
 }

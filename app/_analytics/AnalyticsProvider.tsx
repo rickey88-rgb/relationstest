@@ -2,39 +2,49 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { marketText, type Market } from "../_content/market";
-import { automaticStatisticsPrompt, firstPartyEnabled } from "./firstParty";
+import { automaticStatisticsPrompt, clearVisitActivity, firstPartyEnabled, landingProduct } from "./firstParty";
 import {
   clearLegacyStatistics, CONSENT_EVENT, CONSENT_KEY, pageView, PRODUCT_CONSENT_KEY,
-  productStatisticsPreference, setConsent, setProductStatisticsConsent, SETTINGS_EVENT, statisticsPreference,
+  productStatisticsPreference, setConsent, setProductStatisticsConsent, SETTINGS_EVENT, statisticsPreference, type Consent,
 } from "./analytics";
-import { clearProductMetricMemory } from "./testEvents";
+import { clearProductMetricMemory, recordProductLanding } from "./testEvents";
+import { ga4NeutralPages, type Ga4NeutralMode } from "./ga4Neutral";
+import { clearGa4NeutralSession, ga4ChoiceKey, ga4NeutralGranted, recordGa4NeutralPage, setGa4NeutralChoice } from "./ga4Neutral.client";
 
-const button = "min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2";
+const button = "min-h-11 flex-1 rounded-lg border border-neutral-300 px-3 py-2 text-sm font-semibold hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2";
 
-export default function Analytics({ market = "sv" }: { market?: Market }) {
+function Choice({ market, value, onChoice }: { market: Market; value: Consent; onChoice: (allow: boolean) => void }) {
+  return <div className="mt-2 flex gap-2">
+    <button type="button" className={button} aria-pressed={value === "granted"} onClick={() => onChoice(true)}>{marketText(market, "Ja tack", "Ja takk")}</button>
+    <button type="button" className={button} aria-pressed={value === "denied"} onClick={() => onChoice(false)}>{marketText(market, "Nej tack", "Nei takk")}</button>
+  </div>;
+}
+
+export default function Analytics({ market = "sv", externalMode }: { market?: Market; externalMode?: Ga4NeutralMode }) {
   const pathname = usePathname();
-  const [undecided, setUndecided] = useState(false);
+  const [site, setSite] = useState<Consent | null>(null);
+  const [products, setProducts] = useState<Consent>("unknown");
+  const [external, setExternal] = useState<Consent>("unknown");
   const [settings, setSettings] = useState(false);
-  const [site, setSite] = useState(false);
-  const [products, setProducts] = useState(false);
+  const landing = useRef({ path: "", recorded: false });
 
   useEffect(() => {
     if (!firstPartyEnabled) return;
     const update = () => {
       const siteChoice = statisticsPreference();
+      setSite(siteChoice);
+      if (siteChoice !== "granted") clearVisitActivity();
       const productChoice = productStatisticsPreference();
-      setUndecided(siteChoice === "unknown" || productChoice === "unknown");
-      setSite(siteChoice === "granted");
-      setProducts(productChoice === "granted");
+      setProducts(productChoice);
       if (productChoice !== "granted") clearProductMetricMemory();
+      if (externalMode) setExternal(ga4NeutralGranted(externalMode) ? "granted" : "denied");
     };
     const show = () => { update(); setSettings(true); };
     const storage = (event: StorageEvent) => {
-      if (!event.key || event.key === CONSENT_KEY || event.key === PRODUCT_CONSENT_KEY) {
-        window.dispatchEvent(new Event(CONSENT_EVENT));
-      }
+      if (!event.key || event.key === CONSENT_KEY || event.key === PRODUCT_CONSENT_KEY
+        || (externalMode && event.key === ga4ChoiceKey(externalMode))) window.dispatchEvent(new Event(CONSENT_EVENT));
     };
     clearLegacyStatistics();
     update();
@@ -46,11 +56,18 @@ export default function Analytics({ market = "sv" }: { market?: Market }) {
       window.removeEventListener(SETTINGS_EVENT, show);
       window.removeEventListener("storage", storage);
     };
-  }, []);
+  }, [externalMode]);
 
   useEffect(() => {
     if (!firstPartyEnabled || !pathname) return;
-    const observe = () => { if (document.visibilityState === "visible") pageView(pathname); };
+    const product = landingProduct(pathname);
+    if (landing.current.path !== pathname) landing.current = { path: pathname, recorded: false };
+    const observe = () => {
+      if (productStatisticsPreference() !== "granted") landing.current.recorded = false;
+      if (document.visibilityState !== "visible") return;
+      pageView(pathname);
+      if (product && !landing.current.recorded) landing.current.recorded = recordProductLanding(product);
+    };
     observe();
     document.addEventListener("visibilitychange", observe);
     window.addEventListener(CONSENT_EVENT, observe);
@@ -60,29 +77,60 @@ export default function Analytics({ market = "sv" }: { market?: Market }) {
     };
   }, [pathname]);
 
-  function save(siteAllowed: boolean, productsAllowed: boolean) {
-    setProductStatisticsConsent(productsAllowed ? "granted" : "denied", false);
-    setConsent(siteAllowed ? "granted" : "denied");
-    setSettings(false);
+  useEffect(() => {
+    if (!externalMode) return;
+    if (site !== "granted" || external !== "granted" || !Object.hasOwn(ga4NeutralPages, pathname)) {
+      clearGa4NeutralSession(externalMode);
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    let recorded = false;
+    const observe = () => {
+      clearTimeout(timer);
+      if (recorded || document.visibilityState !== "visible") return;
+      timer = setTimeout(() => {
+        if (document.visibilityState !== "visible" || statisticsPreference() !== "granted" || !ga4NeutralGranted(externalMode)) return;
+        recorded = true;
+        recordGa4NeutralPage(pathname, externalMode);
+      }, 1000);
+    };
+    observe();
+    document.addEventListener("visibilitychange", observe);
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", observe); };
+  }, [external, externalMode, pathname, site]);
+
+  function chooseSite(allow: boolean) {
+    if (!allow && externalMode) setGa4NeutralChoice(false, externalMode);
+    setConsent(allow ? "granted" : "denied");
   }
 
-  if (!(settings || (undecided && automaticStatisticsPrompt(pathname)))) return null;
+  if (!(settings || (site === "unknown" && automaticStatisticsPrompt(pathname)))) return null;
   return <aside aria-labelledby="statistics-title" className="fixed inset-x-2 bottom-2 z-50 mx-auto max-h-[85dvh] max-w-[410px] overflow-y-auto rounded-xl border border-neutral-300 bg-white p-3 text-neutral-900 shadow-lg">
-    <h2 id="statistics-title" className="text-sm font-semibold">{marketText(market, "Valfri statistik", "Valgfri statistikk")}</h2>
-    <p className="mt-1 text-xs leading-5">{marketText(market, "Välj själv vad vi får räkna. Valen påverkar inte test, köp eller rapporter. Du kan ändra dem i sidfoten.", "Du velger selv hva vi får telle. Valgene påvirker ikke tester, kjøp eller rapporter. Du kan endre dem nederst på siden.")}</p>
-    <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-lg border border-neutral-200 p-2 text-xs leading-5">
-      <input type="checkbox" checked={site} onChange={event => setSite(event.target.checked)} className="mt-1 size-4 shrink-0 accent-neutral-900"/>
-      <span><strong>{marketText(market, "Besöksstatistik", "Besøksstatistikk")}</strong><br />{marketText(market, "Jag samtycker till att ni räknar sidvisningar, flikbesök, landningskategorier och breda trafikkällor.", "Jeg samtykker til at dere teller sidevisninger, fanebesøk, landingskategorier og brede trafikkilder.")}</span>
-    </label>
-    <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-lg border border-neutral-200 p-2 text-xs leading-5">
-      <input type="checkbox" checked={products} onChange={event => setProducts(event.target.checked)} className="mt-1 size-4 shrink-0 accent-neutral-900"/>
-      <span><strong>{marketText(market, "Teststatistik för vuxna", "Teststatistikk for voksne")}</strong><br />{marketText(market, "Jag är minst 18 år och samtycker uttryckligen till att ni räknar steg per testprodukt. Val av test kan ge en antydan om hälsa. Svar och resultat ingår inte.", "Jeg er minst 18 år og samtykker uttrykkelig til at dere teller steg per testprodukt. Valg av test kan si noe om helse. Svar og resultater inngår ikke.")}</span>
-    </label>
-    <div className="mt-2 flex flex-wrap items-center gap-2">
-      <button type="button" className={button} onClick={() => save(site, products)}>{marketText(market, "Spara val", "Lagre valg")}</button>
-      <button type="button" className={button} onClick={() => save(false, false)}>{marketText(market, "Avstå från all statistik", "Avslå all statistikk")}</button>
+    <div className="flex items-center justify-between gap-2">
+      <h2 id="statistics-title" className="text-sm font-semibold">{marketText(market, "Valfri besöksstatistik", "Valgfri besøksstatistikk")}</h2>
       {settings && <button type="button" className="min-h-11 px-2 text-xs underline underline-offset-4" onClick={() => setSettings(false)}>{marketText(market, "Stäng", "Lukk")}</button>}
     </div>
+    <p className="mt-1 text-xs leading-5">{marketText(market,
+      "Får vi räkna sidvisningar, besök, breda trafikkällor och godkända kampanjkoder? Ändra ditt val under Statistikinställningar i sidfoten.",
+      "Kan vi telle sidevisninger, besøk, brede trafikkilder og godkjente kampanjekoder? Endre valget under Statistikkinnstillinger nederst på siden.")}</p>
+    <Choice market={market} value={site ?? "unknown"} onChoice={chooseSite} />
+    {settings && <section aria-labelledby="product-statistics-title" className="mt-3 border-t border-neutral-200 pt-2">
+      <h3 id="product-statistics-title" className="text-sm font-semibold">{marketText(market, "Intern produktstatistik för vuxna", "Intern produktstatistikk for voksne")}</h3>
+      <p className="mt-1 text-xs leading-5">{marketText(market,
+        "Jag är minst 18 år och samtycker uttryckligen till att ni räknar steg för test och böcker. Produktval kan antyda hälsa. Svar, resultat och köpidentifierare ingår inte.",
+        "Jeg er minst 18 år og samtykker uttrykkelig til at dere teller steg for tester og bøker. Produktvalg kan si noe om helse. Svar, resultater og kjøpsidentifikatorer inngår ikke.")}</p>
+      <Choice market={market} value={products} onChoice={allow => setProductStatisticsConsent(allow ? "granted" : "denied")} />
+    </section>}
+    {settings && externalMode && site === "granted" && <section aria-labelledby="external-statistics-title" className="mt-3 border-t border-neutral-200 pt-2">
+      <h3 id="external-statistics-title" className="text-sm font-semibold">Google Analytics</h3>
+      <p className="mt-1 text-xs leading-5">{marketText(market,
+        "Google får sidvisningar för startsidan och boköversikten, en tillfällig sessionskod och en bred trafikkategori. Valet gäller endast dessa två sidor.",
+        "Google får sidevisninger for startsiden og bokoversikten, en midlertidig øktkode og en bred trafikkategori. Valget gjelder bare disse to sidene.")}</p>
+      <Choice market={market} value={external} onChoice={allow => {
+        setGa4NeutralChoice(allow, externalMode);
+        window.dispatchEvent(new Event(CONSENT_EVENT));
+      }} />
+    </section>}
     <Link href={market === "no" ? "/no/personvern#statistikk" : "/integritet#statistik"} className="mt-1 inline-flex min-h-8 items-center text-xs underline underline-offset-4">{marketText(market, "Så behandlas uppgifterna", "Slik behandles opplysningene")}</Link>
   </aside>;
 }

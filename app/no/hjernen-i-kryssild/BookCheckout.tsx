@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { norwegian } from "../../_content/market";
-import { trackEvent } from "../../_analytics/analytics";
+import { bookCheckoutEvent } from "../../_analytics/testEvents";
 
 export default function BookCheckout({ offer, enabled }: { offer: boolean; enabled: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -29,7 +29,7 @@ export default function BookCheckout({ offer, enabled }: { offer: boolean; enabl
       }
       const checkoutUrl = new URL(body.url);
       if (checkoutUrl.origin !== "https://checkout.stripe.com") throw new Error("Invalid checkout URL");
-      trackEvent("begin_checkout", { product_id: "hjernen_i_kryssild", currency: "NOK", value: useOffer ? norwegian.bookOffer : norwegian.bookPrice, page_path: norwegian.book });
+      bookCheckoutEvent("hjernen_i_kryssild");
       window.location.assign(checkoutUrl);
     } catch {
       setMessage("Betalingen kunne ikke startes akkurat nå. Prøv igjen om litt.");

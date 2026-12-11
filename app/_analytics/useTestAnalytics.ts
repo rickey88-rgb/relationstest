@@ -2,26 +2,46 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CONSENT_EVENT } from "./analytics";
-import { answerEvent, checkoutEvent, diagnosticEvent, paywallEvent, purchaseEvent, restartEvents, teaserEvent } from "./testEvents";
+import { answerEvent, checkoutEvent, diagnosticEvent, freeResultEvent, paywallEvent, premiumOfferEvent, purchaseEvent, restartEvents, teaserEvent } from "./testEvents";
 import type { TestId } from "./config";
+import type { FreeResultProduct, NpfStatisticsProduct } from "./firstParty";
+
+function useVisibleMeasurement(recordView: () => void) {
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const ref = useCallback((node: HTMLElement | null) => { setElement(node); }, []);
+  useEffect(() => {
+    if (!element) return;
+    const record = () => {
+      const rect = element.getBoundingClientRect();
+      if (document.visibilityState === "visible" && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight) recordView();
+    };
+    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(record, { threshold: [0, 0.1] });
+    if (observer) observer.observe(element);
+    else { record(); window.addEventListener("scroll", record, { passive: true }); }
+    document.addEventListener("visibilitychange", record);
+    window.addEventListener(CONSENT_EVENT, record);
+    return () => {
+      observer?.disconnect();
+      if (!observer) window.removeEventListener("scroll", record);
+      document.removeEventListener("visibilitychange", record);
+      window.removeEventListener(CONSENT_EVENT, record);
+    };
+  }, [element, recordView]);
+  return ref;
+}
 
 export function usePaywallMeasurement(id: TestId | "persona_test") {
-  const [paywall, setPaywall] = useState<HTMLElement | null>(null);
-  const paywallRef = useCallback((node: HTMLElement | null) => { setPaywall(node); }, []);
-  useEffect(() => {
-    if (!paywall) return;
-    let visible = false;
-    const record = () => { if (visible && document.visibilityState === "visible") paywallEvent(id); };
-    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(entries => { visible = entries.some(entry => entry.isIntersecting && entry.intersectionRatio > 0); record(); },{threshold:[0,0.1]});
-    if (observer) observer.observe(paywall);
-    else {
-      const rect=paywall.getBoundingClientRect(); visible=rect.bottom>0 && rect.top<window.innerHeight; record();
-    }
-    document.addEventListener("visibilitychange",record);
-    window.addEventListener(CONSENT_EVENT,record);
-    return () => { observer?.disconnect(); document.removeEventListener("visibilitychange",record); window.removeEventListener(CONSENT_EVENT,record); };
-  },[id,paywall]);
-  return paywallRef;
+  return useVisibleMeasurement(useCallback(() => paywallEvent(id), [id]));
+}
+
+export function useNpfResultMeasurement(id: NpfStatisticsProduct) {
+  const resultRef = useFreeResultMeasurement(id);
+  const offerRef = useVisibleMeasurement(useCallback(() => premiumOfferEvent(id), [id]));
+  return { resultRef, offerRef };
+}
+
+export function useFreeResultMeasurement(id: FreeResultProduct) {
+  return useVisibleMeasurement(useCallback(() => freeResultEvent(id), [id]));
 }
 
 export function useTestAnalytics(id: TestId, total: number) {

@@ -3,16 +3,16 @@ import { marketText, audhdApi, norwegian, type Market } from "../../_content/mar
 import { useMarket } from "../../_components/MarketProvider";
 import { npfLocalPreview, showNpfPreview } from "../../_content/npfLocalPreview";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { NewsletterAfterResult } from "../../_components/NewsletterSignup";
 import ReportView from "./ReportView";
 import { useTestAccountCheckout } from "../../_components/useTestAccountCheckout";
-import PaywallCheckoutCTA from "../../_components/PaywallCheckoutCTA";
+import { NpfPremiumOffer, NpfResult, NpfScores } from "../../_components/NpfResult";
 import PostPurchaseRecommendation from "../../_components/PostPurchaseRecommendation";
 import type { TestId } from "../../_analytics/config";
-import { useTestAnalytics } from "../../_analytics/useTestAnalytics";
+import { useNpfResultMeasurement, useTestAnalytics } from "../../_analytics/useTestAnalytics";
 import { conversionBrowser, recordConversionCheckout } from "../../_analytics/conversionPilot.client";
-import { answerLabels, calculateReport, contextQuestions, localizedDimensionNames, emptyAnswers, emptyContextAnswers, parseState, PRICE_SEK, questions, REPORT_VERSION, STORAGE_KEY, type Report } from "./model";
+import { answerLabels, calculateReport, contextQuestions, descriptiveLevel, dimensions, localizedDimensionNames, emptyAnswers, emptyContextAnswers, parseState, PRICE_SEK, questions, REPORT_VERSION, STORAGE_KEY, type Report } from "./model";
 
 import { answerLabelsNb, contextQuestionsNb, questionsNb } from "./questions.nb";
 import NorwegianBookOffer from "../../no/_components/NorwegianBookOffer";
@@ -20,23 +20,29 @@ import NorwegianBookOffer from "../../no/_components/NorwegianBookOffer";
 const card = "mt-7 space-y-5 rounded-[26px] border border-neutral-200 bg-white p-5 leading-7 shadow-sm sm:p-7";
 const btn = "inline-flex min-h-12 items-center justify-center rounded-xl px-5 py-3 font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neutral-900";
 
-function freeFinding(report: Report, market: Market) {
-  const dimensionNames = localizedDimensionNames(market);
-  // Keep masking, friction and impact/history fully premium, even when one of
-  // them is the report's strongest signal. The free finding is drawn only from
-  // the five core ADHD/autism dimensions and contains no level or score.
-  const findingDimensions = ["A", "B", "C", "D", "E"] as const;
-  const highest = [...findingDimensions].sort((left, right) => report.scores[right] - report.scores[left] || findingDimensions.indexOf(left) - findingDimensions.indexOf(right));
-  const first = highest[0];
-  const second = highest[1];
-  const tied = report.scores[first] === report.scores[second];
-  return {
-    title: tied ? marketText(market, "Två områden framträder mest i dina svar.", "To områder er mest fremtredende i svarene dine.") : marketText(market, "Ett område framträder mest i dina svar.", "Ett område er mest fremtredende i svarene dine."),
-    body: tied
-      ? marketText(market, `${dimensionNames[first]} och ${dimensionNames[second]} ligger lika högt i din självskattning.`, `${dimensionNames[first]} og ${dimensionNames[second]} skårer like høyt i egenvurderingen din.`)
-      : marketText(market, `${dimensionNames[first]} framträder mest i din självskattning.`, `${dimensionNames[first]} skiller seg mest ut i egenvurderingen din.`),
-    teaser: marketText(market, "Den fullständiga analysen undersöker hur ADHD- och autismrelaterade svar samspelar, utan att dra diagnostiska slutsatser.", "Den fullstendige rapporten viser hvordan ADHD- og autismerelaterte svar henger sammen i profilen din."),
-  };
+function AudhdFreeResult({ report, market, resultRef, heading }: {
+  report: Report;
+  market: Market;
+  resultRef: Ref<HTMLElement>;
+  heading?: Ref<HTMLHeadingElement>;
+}) {
+  const names = localizedDimensionNames(market);
+  const scores = dimensions.map(key => ({ label: names[key], value: report.scores[key] }));
+  return <NpfResult market={market} resultRef={resultRef} heading={heading}>
+    <NpfScores market={market} featured scores={[
+      { label: marketText(market, "ADHD-relaterat index", "ADHD-relatert indeks"), value: report.indices.adhdIndex, level: descriptiveLevel(report.indices.adhdIndex, market) },
+      { label: marketText(market, "Autismrelaterat index", "Autismerelatert indeks"), value: report.indices.autismIndex, level: descriptiveLevel(report.indices.autismIndex, market) },
+    ]} />
+    <p>{marketText(market, "De två indexen sammanfattar olika grupper av frågor. Högre poäng visar att du oftare känner igen det frågorna beskriver.", "De to indeksene oppsummerer ulike grupper av spørsmål. Høyere skår betyr at du oftere kjenner deg igjen i det spørsmålene beskriver.")}</p>
+    <h3 className="font-semibold">{marketText(market, "ADHD-relaterade områden", "ADHD-relaterte områder")}</h3>
+    <NpfScores market={market} scores={scores.slice(0, 2)} />
+    <h3 className="font-semibold">{marketText(market, "Autismrelaterade områden", "Autismerelaterte områder")}</h3>
+    <NpfScores market={market} scores={scores.slice(2, 5)} />
+    <h3 className="font-semibold">{marketText(market, "Anpassning, krockar mellan behov och vardag", "Tilpasning, motstridende behov og hverdag")}</h3>
+    <NpfScores market={market} scores={scores.slice(5)} />
+    <p className="text-sm">{marketText(market, "De tre områdena ovan läses separat. I tolkningen av vardagspåverkan ingår också dina följdsvar om krav, relationer och energi.", "De tre områdene ovenfor leses separat. Tolkningen av hverdagspåvirkning omfatter også oppfølgingssvarene om krav, relasjoner og energi.")}</p>
+    <p>{report.impact.text}</p>
+  </NpfResult>;
 }
 
 function audhdRecommendations(report: Report): [TestId, TestId] {
@@ -134,6 +140,9 @@ async function restoreRecoveryWithRetry(market: Market) {
 export default function AudhdTestPage() {
   const market = useMarket();
   const isNorway = market === "no";
+  const { resultRef, offerRef } = useNpfResultMeasurement(isNorway ? "audhd_test_no" : "audhd_test");
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  const focusResult = useRef(false);
   const storageKey = isNorway ? STORAGE_KEY + "_no" : STORAGE_KEY;
   const [answers, setAnswers] = useState<number[]>(emptyAnswers); const [context, setContext] = useState<number[]>(emptyContextAnswers);
   const [questionIndex, setQuestionIndex] = useState(0); const [contextIndex, setContextIndex] = useState(0); const [phase, setPhase] = useState<"questions" | "context" | "analysis" | "result">("questions");
@@ -144,7 +153,7 @@ export default function AudhdTestPage() {
     let disposed = false;
     async function hydrate() {
       const query = new URLSearchParams(window.location.search);
-      if (!isNorway && showNpfPreview()) {
+      if (showNpfPreview()) {
         setAnswers(questions.map(question => question.dimension === "A" ? 4 : 2));
         setContext([3, 2, 2, 3, 2, 1]); setPhase("result"); setHydrated(true); return;
       }
@@ -251,13 +260,26 @@ export default function AudhdTestPage() {
     void hydrate();
     return () => { disposed = true; };
   }, [standardAnalytics, recoveryRetry, storageKey, isNorway, market]);
-  useEffect(() => { if (!hydrated || (!isNorway && showNpfPreview())) return; try { localStorage.setItem(storageKey, JSON.stringify({ reportVersion: REPORT_VERSION, answers, contextAnswers: context, questionIndex, contextIndex, unlocked: false, report })); } catch { setStorageError(true); } }, [answers, context, questionIndex, contextIndex, report, hydrated, storageKey, isNorway]);
+  useEffect(() => { if (!hydrated || showNpfPreview()) return; try { localStorage.setItem(storageKey, JSON.stringify({ reportVersion: REPORT_VERSION, answers, contextAnswers: context, questionIndex, contextIndex, unlocked: false, report })); } catch { setStorageError(true); } }, [answers, context, questionIndex, contextIndex, report, hydrated, storageKey]);
   useEffect(() => { if (unlocked && report) standardAnalytics.resultView(); }, [unlocked, report, standardAnalytics]);
-  useEffect(() => { if (phase !== "analysis" || !report) return; const timers = [setTimeout(() => setAnalysisStep(1), 1200), setTimeout(() => setAnalysisStep(2), 2500), setTimeout(() => { standardAnalytics.analysisView(); setPhase("result"); }, 4000)]; return () => timers.forEach(clearTimeout); }, [phase, report, standardAnalytics]);
+  useEffect(() => {
+    if (phase !== "analysis" || !report) return;
+    const timers = [setTimeout(() => setAnalysisStep(1), 1200), setTimeout(() => setAnalysisStep(2), 2500), setTimeout(() => {
+      standardAnalytics.analysisView();
+      focusResult.current = true;
+      setPhase("result");
+    }, 4000)];
+    return () => timers.forEach(clearTimeout);
+  }, [phase, report, standardAnalytics]);
+  useEffect(() => {
+    if (phase !== "result" || !focusResult.current) return;
+    resultHeading.current?.focus();
+    focusResult.current = false;
+  }, [phase]);
   function answer(value: number) { if (lock.current) return; lock.current = true; setTransitioning(true); if (phase === "questions") { const next = answers.map((item, i) => i === questionIndex ? value : item); setAnswers(next); const count = next.filter(item => item >= 0).length; standardAnalytics.answer(count, questionIndex + 1); setTimeout(() => { if (questionIndex < 47) setQuestionIndex(questionIndex + 1); else setPhase("context"); lock.current = false; setTransitioning(false); }, 180); } else { const next = context.map((item, i) => i === contextIndex ? value : item); setContext(next); const count = next.filter(item => item >= 0).length; standardAnalytics.answer(questions.length + count, questions.length + contextIndex + 1); setTimeout(() => { if (contextIndex < 5) setContextIndex(contextIndex + 1); else setPhase("analysis"); lock.current = false; setTransitioning(false); }, 180); } }
   const directCheckout = useTestAccountCheckout("audhd", [...answers, ...context], () => setCheckoutUnavailable(true), undefined, undefined, !isNorway);
   async function checkout() {
-    if (!isNorway && (npfLocalPreview || directCheckout())) return;
+    if (npfLocalPreview || (!isNorway && directCheckout())) return;
     if (!report || unlocked || checkoutPending.current || checkoutPendingVerification) return;
     checkoutPending.current = true;
     setCheckoutUnavailable(false);
@@ -283,7 +305,7 @@ export default function AudhdTestPage() {
       standardAnalytics.checkout(() => { window.location.assign(checkoutUrl); });
     } catch { checkoutPending.current = false; setCheckoutUnavailable(true); }
   }
-  function restart() { standardAnalytics.restart(); setAnswers(emptyAnswers()); setContext(emptyContextAnswers()); setQuestionIndex(0); setContextIndex(0); setPhase("questions"); if (isNorway) setUnlocked(false); setCheckoutUnavailable(false); try { localStorage.removeItem(storageKey); } catch { setStorageError(true); } }
+  function restart() { standardAnalytics.restart(); setAnswers(emptyAnswers()); setContext(emptyContextAnswers()); setQuestionIndex(0); setContextIndex(0); setPhase("questions"); if (isNorway) setUnlocked(false); setCheckoutUnavailable(false); setRecoveryLinkInvalid(false); try { localStorage.removeItem(storageKey); } catch { setStorageError(true); } }
   function retryRecoveryRestore() { setRecoveryRestoreFailure(null); setHydrated(false); setRecoveryRetry(value => value + 1); }
   if (!hydrated) return <p className="mt-8" role="status">{marketText(market, "Laddar testet…", "Laster inn testen…")}</p>;
   const storageNotice = storageError ? <p role="status" className="mt-6 rounded-xl border border-neutral-300 bg-[#F1E8E2] p-4 text-sm leading-6">{marketText(market, "Webbläsaren kan inte spara testet säkert. Du kan fortsätta här, men lämna inte sidan om du vill behålla svaren.", "Nettleseren kan ikke lagre testen lokalt. Du kan fortsette her. Hold siden åpen for å beholde svarene.")}</p> : null;
@@ -292,34 +314,29 @@ export default function AudhdTestPage() {
   const pendingPaymentMessage = checkoutPendingVerification ? <p role="status" className="mt-6 rounded-xl border border-[#c8a777] bg-[#fff8e8] p-4 text-sm font-medium leading-6 text-[#4a3823]">{marketText(market, "Vi kontrollerar fortfarande din betalning. Betala inte igen och lämna sidan öppen en stund.", "Vi sjekker fortsatt betalingen din. Hold siden åpen litt til og vent med å prøve på nytt.")}</p> : null;
   const invalidRecoveryMessage = recoveryLinkInvalid ? <p role="alert" className="mt-6 rounded-xl border border-[#d6a5a9] bg-[#fff5f5] p-4 text-sm leading-6 text-[#702d36]">{marketText(market, "Länken kunde inte användas. Den kan ha gått ut eller redan ha använts. Betala inte igen – kontakta ", "Lenken kunne ikke åpnes. Den kan ha utløpt eller allerede vært i bruk. Kontakt ")}<a className="underline underline-offset-4" href="mailto:support@relationsvarning.se">support@relationsvarning.se</a> {marketText(market, " så hjälper vi dig vidare.", " så hjelper vi deg videre.")}</p> : null;
   if (recoveryRestoreFailure) return <>{storageNotice}<section className={card} role="alert" aria-live="assertive"><p className="text-sm font-semibold uppercase tracking-[.16em] text-[#27666A]">{marketText(market, "Återställningen behöver slutföras", "Gjenåpningen må fullføres")}</p><h2 className="text-2xl font-semibold">{marketText(market, "Ditt betalda resultat har inte ersatts", "Den betalte rapporten din venter på gjenåpning")}</h2><p>{recoveryRestoreFailure === "temporary" ? marketText(market, "Vi kan inte nå den säkra återställningen just nu. Din återställningsåtkomst finns kvar och inget nytt test har skapats.", "Vi får ikke kontakt med tjenesten for gjenåpning akkurat nå. Tilgangen din er fortsatt gyldig.") : marketText(market, "Vi kan inte längre läsa den sparade analysen från den här återställningsåtkomsten. Inget nytt test har skapats och du ska inte betala igen.", "Vi kan ikke hente den lagrede rapporten via denne lenken. Du kan få hjelp av kundestøtte med det opprinnelige kjøpet.")}</p><button type="button" onClick={retryRecoveryRestore} className={`${btn} bg-[#202124] text-white`}>{marketText(market, "Försök återställa igen", "Prøv å åpne rapporten igjen")}</button><p className="text-sm text-neutral-600">{marketText(market, "Om problemet fortsätter, kontakta ", "Hvis problemet fortsetter, kontakt ")}<a className="underline underline-offset-4" href="mailto:support@relationsvarning.se">support@relationsvarning.se</a> {marketText(market, " med tidpunkten för köpet och e-postadressen som användes vid betalningen.", " med kjøpstidspunktet og e-postadressen du brukte ved betaling.")}</p></section></>;
-  if (paymentRecoveryRequired) return <>{storageNotice}<section className={card} role="alert" aria-live="assertive"><p className="text-sm font-semibold uppercase tracking-[.16em] text-[#27666A]">{marketText(market, "Betalningen behöver verifieras", "Betalingen må bekreftes")}</p><h2 className="text-2xl font-semibold">{marketText(market, "Betala inte igen", "Vent med å betale på nytt")}</h2><p>{marketText(market, "Vi kan inte säkert koppla den här webbläsaren till ett genomfört köp ännu. Dina svar och din betalning är inte automatiskt förlorade, men rapporten kan inte öppnas förrän köpet har verifierats.", "Vi kan foreløpig ikke knytte denne nettleseren til et fullført kjøp. Rapporten åpnes så snart kjøpet er bekreftet.")}</p><p>{marketText(market, "Öppna i första hand länken i Stripe-kvittot i samma webbläsare. Om det inte hjälper, kontakta ", "Prøv først å åpne lenken du fikk på e-post i samme nettleser. Hvis det ikke hjelper, kontakt ")}<a className="underline underline-offset-4" href="mailto:support@relationsvarning.se">support@relationsvarning.se</a> {marketText(market, " med tidpunkt för köpet och e-postadressen som användes vid betalningen, så hjälper vi dig vidare.", " med kjøpstidspunkt og e-postadresse, så hjelper vi deg videre.")}</p></section></>;
+  if (paymentRecoveryRequired) return <>{storageNotice}{report && <AudhdFreeResult report={report} market={market} resultRef={resultRef} />}<section className={card} role="alert" aria-live="assertive"><p className="text-sm font-semibold uppercase tracking-[.16em] text-[#27666A]">{marketText(market, "Betalningen behöver verifieras", "Betalingen må bekreftes")}</p><h2 className="text-2xl font-semibold">{marketText(market, "Betala inte igen", "Vent med å betale på nytt")}</h2><p>{marketText(market, "Vi kan inte säkert koppla den här webbläsaren till ett genomfört köp ännu. Dina svar och din betalning är inte automatiskt förlorade, men rapporten kan inte öppnas förrän köpet har verifierats.", "Vi kan foreløpig ikke knytte denne nettleseren til et fullført kjøp. Rapporten åpnes så snart kjøpet er bekreftet.")}</p><p>{marketText(market, "Öppna i första hand länken i Stripe-kvittot i samma webbläsare. Om det inte hjälper, kontakta ", "Prøv først å åpne lenken du fikk på e-post i samme nettleser. Hvis det ikke hjelper, kontakt ")}<a className="underline underline-offset-4" href="mailto:support@relationsvarning.se">support@relationsvarning.se</a> {marketText(market, " med tidpunkt för köpet och e-postadressen som användes vid betalningen, så hjälper vi dig vidare.", " med kjøpstidspunkt og e-postadresse, så hjelper vi deg videre.")}</p></section></>;
   if (phase === "questions" || phase === "context") { const isContext = phase === "context"; const item = isContext ? (isNorway ? contextQuestionsNb : contextQuestions)[contextIndex] : (isNorway ? questionsNb : questions)[questionIndex]; const selected = isContext ? context[contextIndex] : answers[questionIndex]; const current = isContext ? contextIndex + 1 : questionIndex + 1; const total = isContext ? 6 : 48; const options = isContext ? (isNorway ? contextQuestionsNb : contextQuestions)[contextIndex].options : isNorway ? answerLabelsNb : answerLabels; return <>{storageNotice}{recoveryMessage}{recoveryEmailMessage}{pendingPaymentMessage}{invalidRecoveryMessage}<section className={card} aria-labelledby="question"><div className="text-sm text-neutral-600"><span>{isContext ? marketText(market, "Sista frågor", "Avsluttende spørsmål") : marketText(market, `Fråga ${current} av 48`, `Spørsmål ${current} av 48`)}</span></div><progress className="h-2 w-full accent-[#27666A]" value={current - (selected >= 0 ? 0 : 1)} max={total} aria-label={marketText(market, "Testets förlopp", "Fremdrift")} />{isContext && contextIndex === 0 && <div className="space-y-2"><p className="font-semibold">{marketText(market, "Några sista frågor hjälper oss sätta dina svar i sammanhang.", "De siste spørsmålene setter svarene dine i sammenheng.")}</p><p className="text-neutral-600">{marketText(market, "De ändrar inte dina index. De hjälper bara rapporten att använda ett mer försiktigt och relevant språk.", "Svarene brukes til å nyansere rapporten. De to hovedindeksene beregnes fra de tidligere svarene.")}</p></div>}<h2 id="question" className="text-2xl font-semibold leading-snug">{item.text}</h2><div role="group" aria-labelledby="question" className="space-y-2">{options.map((label, value) => <button key={label} type="button" disabled={transitioning} aria-pressed={selected === value} onClick={() => answer(value)} className={`flex min-h-12 w-full items-center rounded-xl border p-3 text-left ${selected === value ? "border-[#202124] bg-[#F1E8E2] font-semibold" : "border-neutral-300 bg-white hover:bg-neutral-50"}`}>{label}</button>)}</div><div className="flex gap-3"><button className={`${btn} border border-neutral-300 bg-white`} type="button" disabled={transitioning || (isContext ? contextIndex === 0 : questionIndex === 0)} onClick={() => isContext ? setContextIndex(contextIndex - 1) : setQuestionIndex(questionIndex - 1)}>{marketText(market, "Tillbaka", "Tilbake")}</button></div><p className="text-sm text-neutral-600">{marketText(market, "Dina svar sparas lokalt i den här webbläsaren.", "Svarene lagres lokalt i denne nettleseren.")}</p></section></>; }
   if (phase === "analysis") return <section className={card} aria-busy="true" aria-live="polite"><p className="text-sm uppercase tracking-[.16em] text-neutral-600">{marketText(market, "Din profil är på väg", "Profilen din er snart klar")}</p><h2 className="text-3xl font-semibold">{marketText(market, "Vi analyserar dina svar", "Vi sammenstiller svarene dine")}</h2><div className="space-y-3">{[marketText(market, "Analyserar dina svar inom 8 områden…", "Ser på svarene dine på åtte områder…"), marketText(market, "Jämför ADHD- och autismrelaterade mönster…", "Sammenligner ADHD- og autismerelaterte mønstre…"), marketText(market, "Identifierar hur områdena samspelar hos dig…", "Ser hvordan områdene henger sammen hos deg…")].map((text, i) => <p key={text} className={i <= analysisStep ? "text-neutral-900" : "text-neutral-400"}>✓ {text}</p>)}</div></section>;
   if (!report) return null;
-  const finding = freeFinding(report, market);
-  if (!unlocked) return <>{!isNorway && npfLocalPreview && <p className="mt-5 rounded-xl border border-neutral-300 bg-neutral-50 p-3 text-sm">Lokal förhandsvisning. Betalning är avstängd.</p>}{checkoutNotice && <p role="status" className="mt-6 rounded-xl border border-[#c8a777] bg-[#fff8e8] p-4 text-sm font-medium leading-6 text-[#4a3823]">{marketText(market, "Betalningen avbröts. Dina svar finns kvar och du har inte debiterats.", "Betalingen ble avbrutt. Svarene dine er fortsatt lagret.")}</p>}{recoveryEmailMessage}{pendingPaymentMessage}<section ref={standardAnalytics.paywallRef} data-audhd-paywall className={`${card} bg-[#202124] text-white`}>
-    <div>
-      <p data-audhd-kicker className="text-sm uppercase tracking-[.16em] text-[#DDE8E3]">{marketText(market, "Ett första fynd", "Det som skiller seg ut")}</p>
-      <h2 className="text-xl font-semibold">{finding.title}</h2>
-      <p>{finding.body}</p>
-      <p className="text-sm text-neutral-200">{finding.teaser}</p>
-    </div>
-    <div>
-      <h3 className="text-xl font-semibold">{marketText(market, "Din låsta AuDHD-analys innehåller", "Den fullstendige AuDHD-rapporten inneholder")}</h3>
-      <ul className="mt-3 grid gap-3 text-neutral-100">
-        <li>{marketText(market, "🔒 Profiltyp, ADHD- och autismindex samt AuDHD-karta", "🔒 Profiltype, ADHD- og autismeindeks og AuDHD-kart")}</li>
-        <li>{marketText(market, "🔒 Samtliga åtta områden och deras nivåer", "🔒 Oversikt over alle åtte områder")}</li>
-        <li>{marketText(market, "🔒 Masking, friktion, vardagspåverkan och historik", "🔒 Maskering, friksjon, hverdagspåvirkning og utvikling over tid")}</li>
-        <li>{marketText(market, "🔒 Sammanvägd tolkning och rapport som PDF", "🔒 Samlet tolkning og mulighet til å lagre rapporten som PDF")}</li>
-      </ul>
-    </div>
-    <p className="text-sm leading-6 text-neutral-300">{marketText(market, "AuDHD är ett informellt begrepp för samtidig ADHD och autism. Det här självtestet kan inte fastställa en diagnos.", "AuDHD er et uformelt navn på samtidig ADHD og autisme. Selvtesten er laget for refleksjon og kan ikke gi en diagnose.")}</p>
-    {isNorway && <p className="text-sm">Se <a className="underline" href="/no/kjopsvilkar">kjøpsvilkårene</a> før du fortsetter til betaling.</p>}
-    <div data-audhd-cta-wrap className="pt-2 sm:pt-0">
-      <PaywallCheckoutCTA onClick={checkout} label={isNorway ? `Åpne hele AuDHD-rapporten · ${norwegian.reportPrice} NOK` : <>Lås upp min AuDHD-profil · {PRICE_SEK} kr</>} trustText={marketText(market, "Engångsbetalning · Ingen prenumeration.", "Engangsbetaling · Uten abonnement.")} />
-    </div>
-    {checkoutUnavailable && <p role="alert">{marketText(market, "Vi kunde inte starta betalningen just nu. Dina svar finns kvar. Försök igen om en stund – du har inte debiterats.", "Vi kunne ikke starte betalingen akkurat nå. Svarene dine er fortsatt lagret. Prøv igjen om litt.")}</p>}
-  </section><div data-audhd-restart className="mt-3"><button type="button" className="text-sm underline" onClick={restart}>{marketText(market, "Gör om testet", "Ta testen på nytt")}</button></div></>;
+  if (!unlocked) return <>
+    {storageNotice}
+    {checkoutNotice && <p role="status" className="mt-6 rounded-xl border border-[#c8a777] bg-[#fff8e8] p-4 text-sm font-medium leading-6 text-[#4a3823]">{marketText(market, "Betalningen avbröts. Dina svar finns kvar och du har inte debiterats.", "Betalingen ble avbrutt. Svarene dine er fortsatt lagret.")}</p>}
+    {recoveryEmailMessage}{pendingPaymentMessage}{invalidRecoveryMessage}
+    <AudhdFreeResult report={report} market={market} resultRef={resultRef} heading={resultHeading} />
+    {!checkoutPendingVerification && !recoveryEmailSent && !recoveryLinkInvalid && <NpfPremiumOffer
+      market={market} offerRef={offerRef} checkout={checkout} unavailable={checkoutUnavailable} preview={npfLocalPreview}
+      price={marketText(market, `${PRICE_SEK} kr inkl. moms`, `${norwegian.reportPrice} NOK inkl. eventuell mva.`)}
+      benefits={marketText(market, [
+        "En personlig AuDHD-profil som förklarar hur de två indexen och samtliga åtta delområden hänger ihop.",
+        "Fördjupning om anpassning, vilka behov som krockar mest och hur vardag och tidigare erfarenheter nyanserar bilden.",
+        "Konkreta vardagsstrategier utifrån dina svar och möjlighet att spara rapporten som PDF.",
+      ], [
+        "En personlig AuDHD-profil som forklarer hvordan de to indeksene og alle åtte områder henger sammen.",
+        "Fordypning i maskering, hvilke behov som oftest kolliderer, og hvordan hverdagen og tidligere erfaringer gir mer kontekst.",
+        "Konkrete hverdagsstrategier basert på svarene dine og mulighet til å lagre rapporten som PDF.",
+      ])} />}
+    {!checkoutPendingVerification && !recoveryEmailSent && <button type="button" className={`${btn} mt-5 border border-neutral-300 bg-white`} onClick={restart}>{marketText(market, "Gör om testet", "Ta testen på nytt")}</button>}
+  </>;
   if (isNorway) return <><ReportView report={report} onRestart={restart} /><NorwegianBookOffer /></>;
   const [recommendedTest, fallbackTest] = audhdRecommendations(report);
   return <><ReportView report={report} onRestart={restart} /><aside className={card}><h2 className="text-xl font-semibold">Vill du hitta tillbaka till analysen?</h2><p>Du kan välja att spara en krypterad kopia på ditt konto i upp till 12 månader. Inloggning är frivillig.</p><a href="/mina-sidor/koppla" className={`${btn} bg-[#27666A] text-white`}>Spara analysen på Mina sidor</a></aside><NewsletterAfterResult><PostPurchaseRecommendation sourceProduct="audhd_test" preferredProductIds={[recommendedTest, fallbackTest]} /></NewsletterAfterResult></>;

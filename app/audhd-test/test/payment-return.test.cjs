@@ -36,15 +36,14 @@ function environment({ query = "", recoveryUnlocked = false, secureRestore = nul
     useMemo: callback => { cursor += 1; return callback(); },
     useEffect: (callback, deps) => { const index = cursor++; const previous = slots[index]; if (!previous || !deps || deps.some((value, i) => !Object.is(value, previous.deps[i]))) { slots[index] = { deps, cleanup: previous?.cleanup }; pending.push(() => { slots[index].cleanup?.(); slots[index].cleanup = callback(); }); } },
   };
-  function PaywallCheckoutCTA() { return null; }
-  const load = createLoader({ react, "../../_components/MarketProvider": { useMarket: () => market }, "../../_analytics/useTestAnalytics": { useTestAnalytics: () => standardTracking }, "../../_components/PaywallCheckoutCTA": { default: PaywallCheckoutCTA } });
+  const load = createLoader({ react, "../../_components/MarketProvider": { useMarket: () => market }, "./PaywallCheckoutCTA": { default: () => null }, "../../_analytics/useTestAnalytics": { useTestAnalytics: () => standardTracking, useNpfResultMeasurement: () => ({ resultRef: () => {}, offerRef: () => {} }) } });
   const Page = load(path.join(__dirname, "page.tsx")).default;
   function renderOnce() { dirty = false; cursor = 0; tree = Page(); }
   async function flush() { for (let loops = 0; loops < 80; loops += 1) { if (dirty) renderOnce(); pending.splice(0).forEach(callback => callback()); for (let tick = 0; tick < 12; tick += 1) await Promise.resolve(); if (!dirty && !pending.length && loops > 1) return; } throw new Error("render loop"); }
   function nodes(node = tree) { if (!node || typeof node !== "object") return []; if (Array.isArray(node)) return node.flatMap(nodes); return [node, ...nodes(node.props?.children ?? null)]; }
   function text(node) { if (node == null || typeof node === "boolean") return ""; if (typeof node !== "object") return String(node); if (Array.isArray(node)) return node.map(text).join(""); return text(node.props?.children ?? null); }
   renderOnce();
-  return { data, requests, PaywallCheckoutCTA, get tree() { return tree; }, flush, nodes, text, async completeCheckout() { for (let i = 0; i < 10 && !checkoutNavigations.length; i += 1) await Promise.resolve(); const navigate = checkoutNavigations.shift(); assert(navigate, "checkout navigation callback"); navigate(); }, runEffects };
+  return { data, requests, get tree() { return tree; }, flush, nodes, text, async completeCheckout() { for (let i = 0; i < 10 && !checkoutNavigations.length; i += 1) await Promise.resolve(); const navigate = checkoutNavigations.shift(); assert(navigate, "checkout navigation callback"); navigate(); }, runEffects };
 }
 
 const complete = JSON.stringify(completeState(false));
@@ -97,7 +96,7 @@ const isReportView = test => test.nodes().some(node => node.type?.name === "Repo
     assert.deepEqual(saved.answers, answers);
     assert.deepEqual(saved.contextAnswers, expectedContext);
     assert.deepEqual(saved.report, model.calculateReport(answers, expectedContext));
-    flow.nodes().find(node => node.type === flow.PaywallCheckoutCTA).props.onClick();
+    flow.nodes().find(node => node.type?.name === "NpfPremiumOffer").props.checkout();
     await flow.completeCheckout();
     const payload = JSON.parse(flow.requests.find(request => request.url === "/api/audhd-checkout/prepare").options.body);
     assert.deepEqual(payload, { reportVersion: "audhd-v1", answers, contextAnswers: expectedContext });
@@ -107,7 +106,7 @@ const isReportView = test => test.nodes().some(node => node.type?.name === "Repo
 
   let test = await ready({ secureRestore: restored });
   assert(isReportView(test));
-  assert.equal(test.nodes().some(node => node.type === test.PaywallCheckoutCTA), false);
+  assert.equal(test.nodes().some(node => node.type?.name === "NpfPremiumOffer"), false);
   assert.equal(JSON.parse(test.data.get(key)).unlocked, false, "local cache is never an entitlement");
 
   const previousAnswers = { reportVersion: "audhd-v1", answers: Array(48).fill(4), contextAnswers: [4,4,4,4,4,0] };
@@ -124,18 +123,20 @@ const isReportView = test => test.nodes().some(node => node.type?.name === "Repo
 
   test = await ready({ query: "?paid=true", stored: JSON.stringify(completeState(true)) });
   assert(test.text(test.tree).includes("Betala inte igen"));
+  assert(test.nodes().some(node => node.type?.name === "AudhdFreeResult"));
+  assert(!test.nodes().some(node => node.type?.name === "NpfPremiumOffer"));
   assert.equal(window.location.search, "");
   assert.equal(isReportView(test), false);
 
   test = await ready({ query: "?checkout=cancelled", stored: complete });
   assert(test.text(test.tree).includes("Betalningen avbröts"));
-  assert(test.nodes().some(node => node.type === test.PaywallCheckoutCTA));
+  assert(test.nodes().some(node => node.type?.name === "NpfPremiumOffer"));
   assert.equal(window.location.search, "");
 
   test = await ready({ stored: complete });
-  const cta = test.nodes().find(node => node.type === test.PaywallCheckoutCTA);
+  const cta = test.nodes().find(node => node.type?.name === "NpfPremiumOffer");
   assert(cta);
-  cta.props.onClick(); cta.props.onClick();
+  cta.props.checkout(); cta.props.checkout();
   await test.completeCheckout();
   const prepare = test.requests.find(request => request.url === "/api/audhd-checkout/prepare");
   const start = test.requests.find(request => request.url === "/api/audhd-checkout/start");
@@ -147,13 +148,13 @@ const isReportView = test => test.nodes().some(node => node.type?.name === "Repo
   assert.equal(test.requests.filter(request => request.url === "/api/audhd-checkout/prepare").length, 1, "double click makes one checkout attempt");
 
   test = await ready({ stored: complete, checkoutFailure: true });
-  test.nodes().find(node => node.type === test.PaywallCheckoutCTA).props.onClick();
+  test.nodes().find(node => node.type?.name === "NpfPremiumOffer").props.checkout();
   await test.flush();
-  assert(test.text(test.tree).includes("du har inte debiterats"));
+  assert(test.nodes().find(node => node.type?.name === "NpfPremiumOffer").props.unavailable);
 
   test = await ready({ recoveryUnlocked: true });
   assert(test.text(test.tree).includes("Ditt betalda resultat har inte ersatts"), "cleared local storage in another browser context does not become a new blank paid test");
-  assert.equal(test.nodes().some(node => node.type === test.PaywallCheckoutCTA), false);
+  assert.equal(test.nodes().some(node => node.type?.name === "NpfPremiumOffer"), false);
 
   console.log("PASS: AuDHD client checkout uses prepare/start, restores only server-verified answers, and ignores local or query-string payment bypasses.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

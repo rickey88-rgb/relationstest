@@ -12,24 +12,20 @@ export const metadata = norwegianMetadata(norwegian.test, title, description);
 
 const overview = [
   ["Spørsmål", "48 hovedspørsmål og 6 oppfølgingsspørsmål"],
-  ["Før kjøp", "Gratis oppsummering av svarene dine"],
-  ["Full rapport", "Åtte områder og forslag til neste steg"],
-  ["Etter kjøp", "Lenke på e-post og mulighet til å lagre som PDF"],
+  ["Resultat", "To indekser og åtte delområder"],
+  ["Pris", "Hele selvtesten og grunnresultatet er gratis"],
 ] as const;
 
-const reportContents = [
-  ["Dine tydeligste mønstre", "En samlet oppsummering av hva som skiller seg ut i svarene dine, og hva som nyanserer bildet."],
+const resultContents = [
   ["ADHD-relaterte trekk", "Se hvordan svarene dine om fokus, igangsetting, impulser og uro henger sammen."],
   ["Autismerelaterte trekk", "Få en egen oversikt over svarene om sosial kommunikasjon, sanseinntrykk og behov for rutiner."],
-  ["Når behov trekker i ulike retninger", "Utforsk hvordan trekk kan virke sammen, for eksempel når du trenger faste rutiner og samtidig blir rastløs av dem."],
-  ["Et kart over åtte områder", "Se områdene side om side, med forklaringer på blant annet maskering og hvordan mønstrene påvirker hverdagen."],
-  ["Forslag til neste steg", "Få forslag til hva du kan legge merke til videre. Du kan lagre rapporten som PDF og lese den igjen i ditt eget tempo."],
+  ["Maskering, motstridende behov og hverdag", "Se disse områdene separat fra hovedindeksene, med en oppsummering av svarene om påvirkning på hverdagen."],
 ] as const;
 
 const steps = [
   ["48 hovedspørsmål om hverdagen", "Spørsmålene handler om blant annet fokus, struktur, sanseinntrykk, sosialt samspill og behov for forutsigbarhet."],
   ["6 oppfølgingsspørsmål", "Svar om barndom, ulike miljøer og belastning i hverdagen setter det du har fortalt i sammenheng."],
-  ["Gratis oppsummering først", `Se hva som skiller seg ut i svarene dine. Deretter kan du velge å kjøpe full rapport for ${norwegian.reportPrice} NOK.`],
+  ["Ditt personlige resultat", "Se skårene dine og en forklaring på hva de betyr i denne egenvurderingen."],
 ] as const;
 
 const audience = [
@@ -50,9 +46,9 @@ export default function Page() {
           <p className={styles.intro}>Hvordan henger fokus, sanseinntrykk og behovet for forutsigbarhet sammen i din hverdag? Denne egenvurderingen hjelper deg å sortere erfaringer som kan være knyttet til både ADHD og autisme.</p>
           <div className={styles.actions}>
             <Link href={norwegian.questionnaire} className={styles.primary}>Start gratis selvtest <span aria-hidden="true">→</span></Link>
-            <a href="#rapport" className={styles.textLink}>Se hva rapporten inneholder</a>
+            <a href="#rapport" className={styles.textLink}>Se hva resultatet inneholder</a>
           </div>
-          <p className={styles.trust}>På bokmål · Uten registrering<br />Gratis oppsummering. Full rapport kan kjøpes for <strong>{norwegian.reportPrice}&nbsp;NOK</strong>.</p>
+          <p className={styles.trust}>På bokmål · Uten registrering</p>
         </div>
         <div className={styles.overview}>
           <h2>Kort om selvtesten</h2>
@@ -64,15 +60,11 @@ export default function Page() {
     <section id="rapport" className={`${styles.container} ${styles.section}`} aria-labelledby="report-title">
       <div className={styles.reportIntro}>
         <div className={styles.sectionIntro}>
-          <h2 id="report-title">Dette får du i full rapport</h2>
-          <p>Den gratis oppsummeringen viser hva som skiller seg ut. I full rapport får du se hvordan svarene henger sammen på tvers av områdene, og hva du kan utforske videre.</p>
-        </div>
-        <div className={styles.price}>
-          <strong>{norwegian.reportPrice} <span>NOK</span></strong>
-          <p>Én betaling for hele rapporten</p>
+          <h2 id="report-title">Dette får du i gratisresultatet</h2>
+          <p>Se hva som kommer fram i dine egne svar. Stolper og poeng gjør det lettere å sammenligne områder.</p>
         </div>
       </div>
-      <ul className={styles.reportGrid}>{reportContents.map(([heading, copy]) => <li key={heading} className={styles.reportCard}>
+      <ul className={styles.reportGrid}>{resultContents.map(([heading, copy]) => <li key={heading} className={styles.reportCard}>
         <h3>{heading}</h3><p>{copy}</p>
       </li>)}</ul>
     </section>
@@ -97,7 +89,7 @@ export default function Page() {
       </section>
       <section aria-labelledby="important-title" className={styles.important}>
         <h2 id="important-title">Viktig å vite</h2>
-        <p><strong>Selvtesten er en egenvurdering, ikke en diagnose.</strong> Rapporten er laget for innsikt og refleksjon. Den bygger på dine egne svar og erstatter ikke en faglig utredning.</p>
+        <p><strong>Selvtesten kan ikke gi en diagnose.</strong> Resultatet bygger på dine egne svar og er laget for refleksjon.</p>
         <p>Hvis vanskene påvirker hverdagen din, kan du ta opp konkrete eksempler med fastlegen.</p>
         <Link href="/no/audhd-utredning" className={styles.textLink}>Slik kan fastlegen hjelpe deg videre <span aria-hidden="true">→</span></Link>
       </section>

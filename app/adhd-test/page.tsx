@@ -1,4 +1,4 @@
-import { NpfPremiumHero, NpfQualityCards, npfTests, premiumShell, premiumEditorial } from "../_components/NpfPremium";
+import { NpfLandingHero, NpfQualityCards, premiumShell, premiumEditorial } from "../_components/NpfPremium";
 import EditorialSurface from "../_components/EditorialSurface";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,7 +7,7 @@ import { GuideLinks, GuideSection, textLink } from "../_components/ContentGuide"
 import { EditorialArticleJsonLd, getEditorialArticleSchema, getEditorialMetadata } from "../_seo/editorialSeo";
 import adhdGuides from "../../content/adhd-guides.json";
 const title = "ADHD-test för vuxna – självtest med 30 frågor | Relationsvarning";
-const description = "Gör ett ADHD-test för vuxna på cirka fem minuter. Svara på 30 frågor och få en första återkoppling gratis. Självskattningen kan inte ställa diagnos.";
+const description = "Gör ett ADHD-test för vuxna på cirka fem minuter. Svara på 30 frågor och få ett gratis personligt resultat. Självskattningen kan inte ställa diagnos.";
 export const metadata: Metadata = {
   title,
   description,
@@ -67,7 +67,7 @@ export default function ADHDLanding() {
   return <EditorialSurface><main className={premiumShell}>
     <EditorialArticleJsonLd data={articleJsonLd} />
     <nav aria-label="Brödsmulor" className="text-sm text-neutral-600"><Link href="/" className={textLink + " inline-flex min-h-11 items-center"}>Relationsvarning</Link><span aria-hidden="true"> / </span><span aria-current="page">ADHD-test</span></nav>
-    <article><NpfPremiumHero test="adhd" /><NpfQualityCards />
+    <article><NpfLandingHero test="adhd" /><NpfQualityCards />
     <div className={premiumEditorial}>
     <GuideSection title="Så fungerar självskattningen">
       <p id="metodik">Med 30 frågor om vuxenlivet får du en profil som visar hur fokus, organisering, impulser, rastlöshet och igångsättning ser ut i dina egna svar. Du utgår från de senaste sex månaderna, med en avslutande fråga om tidigare i livet. Den fullständiga analysen jämför områdena och hjälper dig att sätta dem i ett vardagssammanhang.</p>
@@ -104,8 +104,8 @@ export default function ADHDLanding() {
       <p>Funderar du på både ADHD och autism? Läs om <Link href="/adhd-autism" className={textLink}>skillnader och överlapp mellan ADHD och autism</Link> eller om <Link href="/audhd-test" className={textLink}>självtestet för kombinerade drag</Link>.</p>
       <p>Läs också om <Link href="/hogkanslig-eller-adhd" className={textLink}>högkänslighet och ADHD</Link> om du undrar vad starka intryck kan betyda i olika sammanhang.</p>
     </GuideSection>
-    <GuideSection title="Vanliga frågor om ADHD-testet">{faq.map(([question,answer]) => <div key={question} className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">{question}</h3><p>{answer}</p></div>)}<div className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">Vad kostar testet?</h3><p>Testet är gratis att genomföra och du får ett personligt fynd från dina svar utan kostnad. Den fullständiga personliga analysen kostar {npfTests.adhd.price} kr.</p></div></GuideSection>
-    <GuideSection title="Nyfiken på vad dina egna svar visar?"><p>30 frågor. Sex områden. En samlad analys av ditt svarsmönster.</p><Link data-rv="button" href="/adhd-test/test" className={cta}>Starta ADHD-testet</Link></GuideSection>
+    <GuideSection title="Vanliga frågor om ADHD-testet">{faq.map(([question,answer]) => <div key={question} className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">{question}</h3><p>{answer}</p></div>)}<div className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">Vad kostar testet?</h3><p>Hela självtestet är kostnadsfritt. Du får ditt ADHD-relaterade index, sex delresultat och en förklaring baserad på dina svar.</p></div></GuideSection>
+    <GuideSection title="Nyfiken på vad dina egna svar visar?"><p>Svara på 30 frågor och se hur dina egna svar fördelar sig över sex områden.</p><Link data-rv="button" href="/adhd-test/test" className={cta}>Starta gratis test</Link></GuideSection>
     <GuideSection title="Läs mer om ADHD"><p>Utforska symtom, olika uttryck och situationer i vuxenlivet.</p><GuideLinks links={adhdGuides.map((guide) => ({ href: `/${guide.slug}`, label: guide.label }))} /></GuideSection>
     </div></article>
   </main></EditorialSurface>;
