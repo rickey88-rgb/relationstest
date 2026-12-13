@@ -9,7 +9,7 @@ export default function LocalizedDocument({ children, header, footer, externalSt
   children: ReactNode;
   header: ReactNode;
   footer: ReactNode;
-  externalStatisticsMode?: Ga4NeutralMode;
+  externalStatisticsMode?: Ga4NeutralMode | "client";
 }) {
   const pathname = usePathname();
   const norsk = pathname === "/no" || pathname?.startsWith("/no/");

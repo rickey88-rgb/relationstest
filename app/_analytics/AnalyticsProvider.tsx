@@ -12,6 +12,7 @@ import {
 import { clearProductMetricMemory, recordProductLanding } from "./testEvents";
 import { ga4NeutralPages, type Ga4NeutralMode } from "./ga4Neutral";
 import { clearGa4NeutralSession, ga4ChoiceKey, ga4NeutralGranted, recordGa4NeutralPage, setGa4NeutralChoice } from "./ga4Neutral.client";
+import { ga4WebChoice, ga4WebChoiceKey, ga4WebEligible, setGa4WebChoice, stopGa4Web, syncGa4Web } from "./ga4Web";
 
 const button = "min-h-11 flex-1 rounded-lg border border-neutral-300 px-3 py-2 text-sm font-semibold hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2";
 
@@ -22,7 +23,7 @@ function Choice({ market, value, onChoice }: { market: Market; value: Consent; o
   </div>;
 }
 
-export default function Analytics({ market = "sv", externalMode }: { market?: Market; externalMode?: Ga4NeutralMode }) {
+export default function Analytics({ market = "sv", externalMode }: { market?: Market; externalMode?: Ga4NeutralMode | "client" }) {
   const pathname = usePathname();
   const [site, setSite] = useState<Consent | null>(null);
   const [products, setProducts] = useState<Consent>("unknown");
@@ -39,22 +40,30 @@ export default function Analytics({ market = "sv", externalMode }: { market?: Ma
       const productChoice = productStatisticsPreference();
       setProducts(productChoice);
       if (productChoice !== "granted") clearProductMetricMemory();
-      if (externalMode) setExternal(ga4NeutralGranted(externalMode) ? "granted" : "denied");
+      if (externalMode === "client") {
+        const externalChoice = ga4WebChoice();
+        if (siteChoice !== "granted" || externalChoice !== "granted") stopGa4Web();
+        setExternal(externalChoice);
+      } else if (externalMode) setExternal(ga4NeutralGranted(externalMode) ? "granted" : "denied");
     };
     const show = () => { update(); setSettings(true); };
     const storage = (event: StorageEvent) => {
       if (!event.key || event.key === CONSENT_KEY || event.key === PRODUCT_CONSENT_KEY
-        || (externalMode && event.key === ga4ChoiceKey(externalMode))) window.dispatchEvent(new Event(CONSENT_EVENT));
+        || (externalMode && event.key === (externalMode === "client" ? ga4WebChoiceKey : ga4ChoiceKey(externalMode)))) {
+        window.dispatchEvent(new Event(CONSENT_EVENT));
+      }
     };
     clearLegacyStatistics();
     update();
     window.addEventListener(CONSENT_EVENT, update);
     window.addEventListener(SETTINGS_EVENT, show);
     window.addEventListener("storage", storage);
+    window.addEventListener("pageshow", update);
     return () => {
       window.removeEventListener(CONSENT_EVENT, update);
       window.removeEventListener(SETTINGS_EVENT, show);
       window.removeEventListener("storage", storage);
+      window.removeEventListener("pageshow", update);
     };
   }, [externalMode]);
 
@@ -78,7 +87,19 @@ export default function Analytics({ market = "sv", externalMode }: { market?: Ma
   }, [pathname]);
 
   useEffect(() => {
-    if (!externalMode) return;
+    if (externalMode !== "client") return;
+    const update = () => syncGa4Web(pathname);
+    update();
+    window.addEventListener("pageshow", update);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.removeEventListener("pageshow", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [external, externalMode, pathname, site]);
+
+  useEffect(() => {
+    if (!externalMode || externalMode === "client") return;
     if (site !== "granted" || external !== "granted" || !Object.hasOwn(ga4NeutralPages, pathname)) {
       clearGa4NeutralSession(externalMode);
       return;
@@ -100,20 +121,26 @@ export default function Analytics({ market = "sv", externalMode }: { market?: Ma
   }, [external, externalMode, pathname, site]);
 
   function chooseSite(allow: boolean) {
-    if (!allow && externalMode) setGa4NeutralChoice(false, externalMode);
+    if (externalMode === "client") {
+      if (!allow) setGa4WebChoice(false);
+    }
+    else if (!allow && externalMode) setGa4NeutralChoice(false, externalMode);
     setConsent(allow ? "granted" : "denied");
   }
 
-  if (!(settings || (site === "unknown" && automaticStatisticsPrompt(pathname)))) return null;
+  const googlePrompt = !settings && externalMode === "client" && site === "granted"
+    && external === "unknown" && ga4WebEligible(pathname);
+  const showSite = settings || site === "unknown";
+  if (!(settings || googlePrompt || (site === "unknown" && automaticStatisticsPrompt(pathname)))) return null;
   return <aside aria-labelledby="statistics-title" className="fixed inset-x-2 bottom-2 z-50 mx-auto max-h-[85dvh] max-w-[410px] overflow-y-auto rounded-xl border border-neutral-300 bg-white p-3 text-neutral-900 shadow-lg">
     <div className="flex items-center justify-between gap-2">
-      <h2 id="statistics-title" className="text-sm font-semibold">{marketText(market, "Valfri besöksstatistik", "Valgfri besøksstatistikk")}</h2>
+      <h2 id="statistics-title" className="text-sm font-semibold">{googlePrompt ? "Google Analytics" : marketText(market, "Valfri besöksstatistik", "Valgfri besøksstatistikk")}</h2>
       {settings && <button type="button" className="min-h-11 px-2 text-xs underline underline-offset-4" onClick={() => setSettings(false)}>{marketText(market, "Stäng", "Lukk")}</button>}
     </div>
-    <p className="mt-1 text-xs leading-5">{marketText(market,
+    {showSite && <><p className="mt-1 text-xs leading-5">{marketText(market,
       "Får vi räkna sidvisningar, besök, breda trafikkällor och godkända kampanjkoder? Ändra ditt val under Statistikinställningar i sidfoten.",
       "Kan vi telle sidevisninger, besøk, brede trafikkilder og godkjente kampanjekoder? Endre valget under Statistikkinnstillinger nederst på siden.")}</p>
-    <Choice market={market} value={site ?? "unknown"} onChoice={chooseSite} />
+    <Choice market={market} value={site ?? "unknown"} onChoice={chooseSite} /></>}
     {settings && <section aria-labelledby="product-statistics-title" className="mt-3 border-t border-neutral-200 pt-2">
       <h3 id="product-statistics-title" className="text-sm font-semibold">{marketText(market, "Intern produktstatistik för vuxna", "Intern produktstatistikk for voksne")}</h3>
       <p className="mt-1 text-xs leading-5">{marketText(market,
@@ -121,13 +148,16 @@ export default function Analytics({ market = "sv", externalMode }: { market?: Ma
         "Jeg er minst 18 år og samtykker uttrykkelig til at dere teller steg for tester og bøker. Produktvalg kan si noe om helse. Svar, resultater og kjøpsidentifikatorer inngår ikke.")}</p>
       <Choice market={market} value={products} onChoice={allow => setProductStatisticsConsent(allow ? "granted" : "denied")} />
     </section>}
-    {settings && externalMode && site === "granted" && <section aria-labelledby="external-statistics-title" className="mt-3 border-t border-neutral-200 pt-2">
-      <h3 id="external-statistics-title" className="text-sm font-semibold">Google Analytics</h3>
-      <p className="mt-1 text-xs leading-5">{marketText(market,
+    {externalMode && site === "granted" && (settings || googlePrompt) && <section aria-labelledby={settings ? "external-statistics-title" : "statistics-title"} className={settings ? "mt-3 border-t border-neutral-200 pt-2" : undefined}>
+      {settings && <h3 id="external-statistics-title" className="text-sm font-semibold">Google Analytics</h3>}
+      <p className="mt-1 text-xs leading-5">{externalMode === "client" ? marketText(market,
+        "Får Google Analytics använda statistikcookies för besök, sidvisningar och trafikkällor på vissa publika sidor? Tester, resultat och kunduppgifter ingår inte. Du kan ändra ditt val under Statistikinställningar.",
+        "Kan Google Analytics bruke statistikkcookies for besøk, sidevisninger og trafikkilder på enkelte offentlige sider? Tester, resultater og kundeopplysninger inngår ikke. Du kan endre valget under Statistikkinnstillinger.") : marketText(market,
         "Google får sidvisningar för startsidan och boköversikten, en tillfällig sessionskod och en bred trafikkategori. Valet gäller endast dessa två sidor.",
         "Google får sidevisninger for startsiden og bokoversikten, en midlertidig øktkode og en bred trafikkategori. Valget gjelder bare disse to sidene.")}</p>
       <Choice market={market} value={external} onChoice={allow => {
-        setGa4NeutralChoice(allow, externalMode);
+        if (externalMode === "client") setGa4WebChoice(allow);
+        else setGa4NeutralChoice(allow, externalMode);
         window.dispatchEvent(new Event(CONSENT_EVENT));
       }} />
     </section>}

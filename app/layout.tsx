@@ -32,5 +32,7 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return <LocalizedDocument header={<SiteHeader />} footer={<SiteFooter />} externalStatisticsMode={ga4NeutralConfiguration()?.mode}>{children}</LocalizedDocument>;
+  const externalStatisticsMode = process.env.RV_GA4_NEUTRAL_MODE === "client" && process.env.VERCEL_ENV === "production"
+    ? "client" : ga4NeutralConfiguration()?.mode;
+  return <LocalizedDocument header={<SiteHeader />} footer={<SiteFooter />} externalStatisticsMode={externalStatisticsMode}>{children}</LocalizedDocument>;
 }
