@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return reply(400);
   let payload;
   try { payload = neutralTrafficPayload(await readSmallJson(request, 120),
-    configuration.mode === "sandbox" && process.env.RV_GA4_NEUTRAL_DEBUG === "1"); }
+    configuration.mode === "sandbox" && process.env.RV_GA4_NEUTRAL_DEBUG === "1", configuration.historical); }
   catch { return reply(400); }
   if (!payload) return reply(400);
   const destination = new URL("https://region1.google-analytics.com/mp/collect");

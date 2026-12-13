@@ -104,9 +104,37 @@ test("GA4 has separate opt-in and forwards only neutral traffic to the configure
     client.setGa4NeutralChoice(false, "production");
     assert.equal((await request({ ...body, page: "test" }, productionConsent)).status, 400);
     assert.equal(external.length, 3);
+
+    process.env.RV_GA4_NEUTRAL_MODE = "historical";
+    assert.equal((await request(body, productionConsent)).status, 404, "the historical stream needs its own credential");
+    process.env.GA4_MEASUREMENT_PROTOCOL_API_SECRET = "historical-fixture";
+    process.env.VERCEL_ENV = "preview";
+    assert.equal((await request(body, productionConsent)).status, 404, "preview must never write into historical data");
+    process.env.VERCEL_ENV = "production";
+    assert.equal((await request({ ...body, page: "test", campaign: "private-token" }, productionConsent)).status, 400);
+    assert.equal((await request(body, productionConsent)).status, 204);
+    const historical = external.at(-1);
+    assert.equal(historical.url.searchParams.get("measurement_id"), "G-XWVSHHNY7G");
+    const historicalPayload = JSON.parse(historical.options.body);
+    assert.deepEqual(historicalPayload.events.map(event => event.name), ["campaign_details", "page_view"]);
+    assert.deepEqual(historicalPayload.events[0].params, { source: "search", medium: "cpc", session_id: 123 });
+    assert.equal(historicalPayload.events[1].params.page_location, "https://www.relationsvarning.se/");
+    assert.deepEqual(historicalPayload.consent, { ad_user_data: "DENIED", ad_personalization: "DENIED" });
+
+    client.setGa4NeutralChoice(true, "production");
+    const firstView = external.length;
+    for (const pathname of ["/", "/", "/bocker", "/bocker", "/"]) {
+      global.location = new URL(origin + pathname);
+      client.recordGa4NeutralPage(pathname, "production");
+    }
+    await Promise.all(pending);
+    const navigation = external.slice(firstView).map(call => JSON.parse(call.options.body));
+    assert.deepEqual(navigation.map(event => event.events.map(item => item.name)), [["page_view"], ["page_view"], ["page_view"]]);
+    assert.deepEqual(navigation.map(event => event.events[0].params.page_group), ["home", "catalog", "home"]);
+    assert.equal(new Set(navigation.map(event => event.client_id)).size, 1);
   } finally {
     global.fetch = originalFetch;
     for (const key of ["RV_GA4_NEUTRAL_MODE", "RV_GA4_NEUTRAL_TEST_MEASUREMENT_ID", "RV_GA4_NEUTRAL_TEST_SECRET",
-      "RV_GA4_NEUTRAL_PRODUCTION_MEASUREMENT_ID", "RV_GA4_NEUTRAL_PRODUCTION_SECRET", "RV_GA4_NEUTRAL_PRODUCTION_REVIEW", "RV_GA4_NEUTRAL_DEBUG", "VERCEL_ENV"]) delete process.env[key];
+      "RV_GA4_NEUTRAL_PRODUCTION_MEASUREMENT_ID", "RV_GA4_NEUTRAL_PRODUCTION_SECRET", "RV_GA4_NEUTRAL_PRODUCTION_REVIEW", "RV_GA4_NEUTRAL_DEBUG", "GA4_MEASUREMENT_PROTOCOL_API_SECRET", "VERCEL_ENV"]) delete process.env[key];
   }
 });
