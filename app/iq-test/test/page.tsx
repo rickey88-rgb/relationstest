@@ -56,7 +56,7 @@ export default function IqTestPage() {
     if (answerLock.current) return;
     answerLock.current = true; setTransitioning(true);
     const next = answers.map((answer, position) => position === index ? value : answer); const nextTimes = responseTimes.map((time, position) => position === index ? Math.max(0, Math.round((Date.now() - startedQuestionAt.current) / 1000)) : time);
-    tracking.answer(answered + (answers[index] < 0 ? 1 : 0), index + 1); setAnswers(next); setResponseTimes(nextTimes); setEditing(true);
+    tracking.answer(answered + (answers[index] < 0 ? 1 : 0), index + 1, answers[index] < 0); setAnswers(next); setResponseTimes(nextTimes); setEditing(true);
     timer.current = setTimeout(() => { moveFocus.current = true; if (index < questions.length - 1) { setIndex(index + 1); startedQuestionAt.current = Date.now(); } else if (next.every(answer => answer >= 0)) { setEditing(false); setAnalysisStep(0); setAnalysing(true); } else { const nextIndex = next.findIndex(answer => answer < 0); setIndex(nextIndex); startedQuestionAt.current = Date.now(); } answerLock.current = false; setTransitioning(false); timer.current = null; }, 220);
   }
   function restart() { tracking.restart(); setCheckoutUnavailable(false); setIndex(0); setAnswers(emptyAnswers()); setResponseTimes(emptyResponseTimes()); setUnlocked(hasPaidReturn(STORAGE_KEY)); setEditing(false); setAnalysing(false); startedQuestionAt.current = Date.now(); moveFocus.current = true; try { localStorage.removeItem(STORAGE_KEY); } catch { setStorageUnavailable(true); } }

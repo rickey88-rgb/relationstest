@@ -3,6 +3,7 @@ import { isProductMetricFor, progressMetrics, sendProductMetric, type FreeResult
 import type { TestId } from "./config";
 import { npfLocalPreview } from "../_content/npfLocalPreview";
 import { recordConversionStage } from "./conversionPilot.client";
+import { recordGa4IqStage, resetGa4IqStages } from "./ga4Web";
 
 // Each counter is attempted once per observed journey in this page lifetime.
 // The server receives a product and a counter name, never a journey identifier.
@@ -38,17 +39,22 @@ export function recordProductProgress(product: string, answered: number, total: 
   if (answered === total) recordProductMetric(product, "test_complete", prerequisite);
 }
 
-export function answerEvent(id: TestId, answered: number, _currentQuestion: number, total: number) {
+export function answerEvent(id: TestId, answered: number, _currentQuestion: number, total: number, newlyAnswered = true) {
   if (npfLocalPreview) return;
   if (total > 0) {
     if (answered === 1) recordConversionStage(id, "start");
     if (answered === total) recordConversionStage(id, "complete");
+    if (id === "iq_test" && newlyAnswered) {
+      if (answered === 1) recordGa4IqStage("test_start");
+      if (answered === total) recordGa4IqStage("test_complete");
+    }
   }
   recordProductProgress(id, answered, total);
 }
 
 export function paywallEvent(id: TestId | "persona_test") {
   if (npfLocalPreview) return;
+  if (id === "iq_test") recordGa4IqStage("paywall_view");
   recordProductMetric(id, "paywall_view");
   if (id !== "persona_test") recordConversionStage(id, "paywall");
 }
@@ -66,6 +72,7 @@ export function premiumOfferEvent(id: NpfStatisticsProduct) {
 }
 
 export function internalCheckoutEvent(product: string) {
+  if (product === "iq_test") recordGa4IqStage("begin_checkout");
   recordProductMetric(product, "test_checkout");
 }
 
@@ -88,7 +95,10 @@ export function checkoutEvent(id: TestId, navigate?: () => void) {
 export function purchaseEvent(_id: TestId) {}
 export function teaserEvent(_id: TestId) {}
 export function diagnosticEvent(_id: TestId, _name: "analysis_view" | "result_view") {}
-export function restartEvents(id: TestId) { restartProductMetrics(id); }
+export function restartEvents(id: TestId) {
+  if (id === "iq_test") resetGa4IqStages();
+  restartProductMetrics(id);
+}
 export function restartProductMetrics(id: string) { recordedProductMetrics.delete(id); }
 export function clearProductMetricMemory() { recordedProductMetrics.clear(); }
 export function clearAttemptMemory() { clearProductMetricMemory(); checkoutNavigationInFlight = false; }

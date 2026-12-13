@@ -43,7 +43,13 @@ assert.equal(scripts.length, 0);
 web.setGa4WebChoice(false);
 web.syncGa4Web("/");
 assert.equal(scripts.length, 0);
+storage.delete("rv_ga4-web-v2");
+storage.set("rv_ga4-web-v1", "granted");
+storage.set("rv_ga4-neutral-v2", "denied");
+assert.equal(web.ga4WebChoice(), "denied", "withdrawal applies immediately in the current document");
 web.setGa4WebChoice(true);
+storage.delete("rv_ga4-web-v2");
+assert.equal(web.ga4WebChoice(), "unknown", "a previous client opt-in needs renewal for IQ");
 web.syncGa4Web("/");
 web.syncGa4Web("/");
 assert.equal(scripts.length, 1);
@@ -71,9 +77,32 @@ assert(!JSON.stringify(views()).includes("synthetic"));
 assert.equal(web.ga4WebReferrer(base + "/mina-sidor/analyser/synthetic-id"), base + "/");
 assert.equal(web.ga4WebReferrer("https://private.example.invalid/member"), base + "/");
 
+navigate("/iq-test/test");
+assert.equal(window[disabled], true);
+web.recordGa4IqStage("test_start");
+assert.equal(views().length, 4, "older consent still covers general traffic only");
+web.setGa4WebChoice(true);
+web.syncGa4Web("/iq-test/test");
+for (const stage of ["test_start", "test_complete", "paywall_view", "begin_checkout"]) {
+  web.recordGa4IqStage(stage);
+  web.recordGa4IqStage(stage);
+}
+assert.deepEqual(views().slice(4).map(args => args[1]), [
+  "page_view", "test_start", "test_complete", "paywall_view", "begin_checkout",
+]);
+assert.deepEqual(views().slice(5).map(args => args[2].test_id), Array(4).fill("iq_test"));
+assert.deepEqual(Object.keys(views()[5][2]).sort(), ["page_location", "page_title", "send_to", "test_id"]);
+assert.deepEqual(views()[8][2].items, [{ item_id: "iq_test", item_name: "IQ-test" }]);
+web.resetGa4IqStages();
+navigate("/iq-test/test?session_id=synthetic-secret");
+web.recordGa4IqStage("test_start");
+navigate("/no/audhd-test/test");
+web.recordGa4IqStage("test_start");
+assert.equal(views().length, 9);
+
 document.cookie = "rv_ga4_ga=synthetic";
 web.setGa4WebChoice(false);
 assert.match(document.cookie, /rv_ga4_ga=; Max-Age=0/);
 navigate("/grona-flaggor-relation");
 assert.equal(window[disabled], true);
-assert.equal(views().length, 4);
+assert.equal(views().length, 9);

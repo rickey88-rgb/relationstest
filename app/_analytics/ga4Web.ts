@@ -2,18 +2,24 @@ import { GA_MEASUREMENT_ID } from "./config";
 import { statisticsPreference, type Consent } from "./analytics";
 
 const origin = "https://www.relationsvarning.se";
-const choiceKey = "rv_ga4-web-v1";
-const previousChoiceKey = "rv_ga4-neutral-v2";
+const choiceKey = "rv_ga4-web-v2";
+const previousWebChoiceKey = "rv_ga4-web-v1";
+const previousServerChoiceKey = "rv_ga4-neutral-v2";
 const cookiePrefix = "rv_ga4";
 const disableKey = `ga-disable-${GA_MEASUREMENT_ID}` as const;
 const denied = { analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" };
 const permittedFragments = new Set(["", "#statistik", "#statistikk", "#bocker"]);
+const iqLandingPath = "/iq-test";
+const iqTestPath = "/iq-test/test";
 
 // Exact pages only. A matching parent never opts in its descendants.
 const publicPages: Readonly<Record<string, string>> = {
   "/": "Relationsvarning",
   "/bocker": "Böcker",
   "/du-tanker-sonder-dig-sjalv": "Du tänker sönder dig själv",
+  [iqLandingPath]: "IQ-test",
+  [iqTestPath]: "IQ-test – uppgifter",
+  "/kontakt": "Kontakt",
   "/grona-flaggor-relation": "Gröna flaggor i en relation",
   "/sund-relation": "Sund relation",
   "/anknytning/trygg-anknytning": "Trygg anknytning",
@@ -63,7 +69,7 @@ export function ga4WebReferrer(value: string) {
   if (value) {
     const url = new URL(value);
     if (url.origin === origin) {
-      return Object.hasOwn(publicPages, url.pathname) ? origin + url.pathname : origin + "/";
+      return Object.hasOwn(publicPages, url.pathname) && !isIqPage(url.pathname) ? origin + url.pathname : origin + "/";
     }
     if (url.protocol === "https:" && !url.port && referrals.has(url.hostname.replace(/^www\./, ""))) return url.origin + "/";
   }
@@ -85,17 +91,32 @@ let withdrawn = false;
 let previousPath = "";
 let initialReferrer = "";
 let renderedPath = "";
+type IqStage = "test_start" | "test_complete" | "paywall_view" | "begin_checkout";
+const iqStages = new Set<IqStage>();
 
-export const ga4WebChoiceKey = choiceKey;
+export const ga4WebChoiceKeys = [choiceKey, previousWebChoiceKey] as const;
 
 export function ga4WebChoice(): Consent {
   try {
     if (suppressed) return "denied";
     const choice = localStorage.getItem(choiceKey);
     if (choice === "granted" || choice === "denied") return choice;
-    if (localStorage.getItem(previousChoiceKey) === "denied") return "denied";
+    const previousWebChoice = localStorage.getItem(previousWebChoiceKey);
+    if (previousWebChoice === "denied"
+      || (previousWebChoice !== "granted" && localStorage.getItem(previousServerChoiceKey) === "denied")) return "denied";
   } catch { return "denied"; }
   return "unknown";
+}
+
+export function ga4WebTrafficGranted() {
+  const choice = ga4WebChoice();
+  if (choice !== "unknown") return choice === "granted";
+  try { return localStorage.getItem(previousWebChoiceKey) === "granted"; }
+  catch { return false; }
+}
+
+function isIqPage(path: string) {
+  return path === iqLandingPath || path === iqTestPath;
 }
 
 function pause() {
@@ -128,14 +149,14 @@ export function ga4WebEligible(path: string) {
 function sync() {
   const browser = ga();
   if (!browser.navigation || !browser.navigation.currentEntry?.url
-    || statisticsPreference() !== "granted" || ga4WebChoice() !== "granted") {
+    || statisticsPreference() !== "granted" || !ga4WebTrafficGranted()) {
     if (started) stopGa4Web();
     return;
   }
   if (withdrawn) return;
   const url = new URL(window.location.href);
   const view = ga4WebPage(url);
-  if (!view) {
+  if (!view || (isIqPage(url.pathname) && ga4WebChoice() !== "granted")) {
     if (started) {
       pause();
       previousPath = "";
@@ -157,7 +178,7 @@ function sync() {
       const { destination } = event as Event & { destination: { url: string; sameDocument: boolean } };
       if (!destination.sameDocument) return;
       const target = new URL(destination.url);
-      if (!ga4WebPage(target)) {
+      if (!ga4WebPage(target) || (isIqPage(target.pathname) && ga4WebChoice() !== "granted")) {
         pause();
         previousPath = "";
       }
@@ -198,3 +219,25 @@ export function syncGa4Web(path: string) {
   renderedPath = path;
   sync();
 }
+
+export function recordGa4IqStage(stage: IqStage) {
+  if (!started || withdrawn) return;
+  const browser = ga();
+  if (browser[disableKey] || renderedPath !== iqTestPath
+    || previousPath !== iqTestPath || statisticsPreference() !== "granted" || ga4WebChoice() !== "granted"
+    || document.visibilityState !== "visible" || iqStages.has(stage)) return;
+  const url = new URL(window.location.href);
+  if (url.pathname !== iqTestPath || !ga4WebPage(url)) return;
+  try {
+    browser.gtag?.("event", stage, {
+      send_to: GA_MEASUREMENT_ID,
+      page_location: origin + iqTestPath,
+      page_title: publicPages[iqTestPath],
+      test_id: "iq_test",
+      ...(stage === "begin_checkout" ? { items: [{ item_id: "iq_test", item_name: "IQ-test" }] } : {}),
+    });
+    iqStages.add(stage);
+  } catch { /* Optional reporting must never interrupt a test or checkout. */ }
+}
+
+export function resetGa4IqStages() { iqStages.clear(); }
