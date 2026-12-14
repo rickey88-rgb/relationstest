@@ -24,24 +24,25 @@ export function synthesis(p:Profile,ranked:Axis[],flat:boolean) {
   const other=ranked.find(c=>c[0]!==main[0]);
   const opening=observation(p,main)+(other?" "+observation(p,other):"");
   // A three-way observation brings the ending back to the reader's starting point.
-  const link=([
-    [sign("E5")>0&&sign("C6")<0&&sign("E3")>0,
+  const links=[
+    [sign("E5")>0&&sign("C6")<0&&sign("E3")>0,"E5",
       "Du drivs av spänningen i att pröva, tar gärna täten och går snabbt från förslag till beslut.",
       "Det här ger dig en särskild roll när andra vill göra något nytt men tvekar inför första steget. Du kan få ett försök att bli av medan alla fortfarande är intresserade. Det är också här du själv har mest att vinna på att skilja mellan två sorters ja. Ett ja till att pröva kan du ge direkt. Ett ja till att fortsätta kan få vänta tills ni sett vad det faktiskt kostar."],
-    [sign("O5")>0&&sign("C5")>0&&sign("E2")<0,
+    [sign("O5")>0&&sign("C5")>0&&sign("E2")<0,"O5",
       "Du vill förstå hur saker hänger ihop, följer gärna en plan och trivs när få personer är inblandade.",
       "Det du kan göra särskilt väl i ett litet sammanhang är att hålla liv i en svår fråga över tid. Du har både intresset för resonemanget och vanan att återvända till det du påbörjat. En risk är att den som kommer in sent i arbetet bara får se din slutsats. Visa gärna ett vägval som fick dig att tänka om. Det ger nästa person en chans att bidra på samma nivå."],
-    [sign("A6")>0&&sign("E2")>0&&sign("N6")>0,
+    [sign("A6")>0&&sign("E2")>0&&sign("N6")>0,"A6",
       "Du uppskattar stora sällskap och fångar lätt upp andras bekymmer. När många behöver dig samtidigt kan överblicken gå förlorad.",
-      "Det finns alltså en viktig skillnad mellan att ha många människor omkring dig och att känna ansvar för många människors bekymmer på samma gång. Du kan längta efter en kväll med vänner och ändå gå hem trött av allt du fått höra. Att be en annan vän följa upp ett av samtalen ger dig möjlighet att vara kvar i gemenskapen utan att varje berättelse blir något du själv ska lösa."],
-    [sign("O4")>0&&sign("C2")>0&&sign("C6")>0,
+      "Det finns alltså en viktig skillnad mellan att ha många människor omkring dig och att känna ansvar för många människors bekymmer på samma gång. Du kan längta efter en kväll med vänner och ändå gå hem trött av allt du fått höra. När du och vännen talat om vad som skulle hjälpa går det också att komma överens om vem mer vännen vill vända sig till."],
+    [sign("O4")>0&&sign("C2")>0&&sign("C6")>0,"O4",
       "Du söker omväxling och skapar gärna ordning kring det du vill pröva. Även när idén är ny vill du hinna tänka igenom följderna.",
       "Om man följer en idé från första tanke till genomförande hos dig får ordningen en tydlig funktion. Du kan ge något nytt en chans genom att hålla andra delar av vardagen stabila. Där ligger också en fråga värd att pröva. Hur mycket behöver du verkligen ha på plats innan du kan göra ett försök? Någon annan kan ha nytta av att se en ofärdig version medan du fortfarande överväger alternativen."],
-    [sign("O4")<0&&sign("C2")<0&&sign("C6")<0,
+    [sign("O4")<0&&sign("C2")<0&&sign("C6")<0,"O4",
       "Du föredrar välbekanta arbetssätt och kommer snabbt till beslut. Att allt ligger på sin plats har mindre betydelse.",
       "Det välbekanta fyller en särskild funktion här. När du känner till arbetsgången kan du röra dig snabbt även om ingen har sorterat materialet eller skrivit ned stegen. För den som försöker lära sig av dig kan det se ut som att du improviserar. Prova att visa en annan person hur du gör. Lägg märke till vilken kunskap du tar för given när personen behöver stanna och fråga."],
-  ] as const).find(([match])=>match);
-  const summary=link?.[1]??opening;
+  ] as const;
+  const link=links.find(([match])=>match);
+  const summary=link?.[2]??opening;
   const strong=(...axes:Axis[])=>axes.some(c=>sign(c));
   const lead={
     O:"Det märks redan när en möjlighet dyker upp. Vad behöver du veta för att det ska kännas värt att lägga en ledig kväll på något du inte gjort förut?",
@@ -50,7 +51,21 @@ export function synthesis(p:Profile,ranked:Axis[],flat:boolean) {
     E:"Det mönstret går att följa genom ett helt möte, från vilka du söker dig till i början till hur du vill tillbringa tiden efteråt. Redan valet av sammanhang kan påverka vad andra får se av dig.",
     N:"Ett sätt att förstå det mönstret är att följa en viktig fråga över tid. Det som tar mest kraft medan du väntar på besked kan vara något helt annat än det som kräver din uppmärksamhet när beskedet väl kommer."
   }[main[0] as keyof Profile["dimensions"]];
-  const start=opening+" "+lead;
+  const bridges:Record<string,[string,string]>={
+    E5:["En ny möjlighet väcker två frågor hos dig nästan på samma gång. Hur skulle det kännas att prova? Och hur snart kan vi börja? Följ det ögonblicket genom en vanlig dag så blir det tydligare både vad du får att hända och vad som behöver lite mer tid.",
+        "Pröva det nästa gång du sätter fart på en gemensam idé. Bestäm redan från början när ni ska stanna upp. Låt den som haft mest att invända börja då. Det ger dig en andra chans att påverka riktningen med hjälp av det ni lärt er."],
+    O5:["Det finns uppgifter som du kan vilja fortsätta med långt efter att andra är nöjda. Ibland är det en princip du vill förstå. Ibland handlar det om att få en detalj att fungera i praktiken. Det intressanta är vad som händer när de båda drivkrafterna får mötas.",
+        "Välj en fråga som du hittills har arbetat med på egen hand. Bjud in någon du gärna tänker tillsammans med och visa en del som ännu är olöst. Vad fick du syn på tidigare än du hade gjort om du väntat tills allt var klart?"],
+    A6:["Bland människor får du tillgång till mycket av det du uppskattar. Där märker du också snabbt när någon behöver dig. En och samma kväll kan därför ge både energi och nya åtaganden. Vad avgör vilket av dem du tar med dig hem?",
+        "Nästa gång någon söker ditt stöd, ta en stund för att höra vad personen faktiskt ber om. Säg sedan vad du har utrymme för den dagen. Lägg märke till om det blir lättare att stanna kvar i samtalet när du vet var ditt ansvar slutar."],
+    O4:sign("O4")>0?[
+        "När du har frihet att förändra något vill du också kunna följa vad som händer med förändringen. Den kombinationen är en bra utgångspunkt för att förstå hur du går från nyfikenhet till ett genomtänkt val, både på egen hand och tillsammans med andra.",
+        "Välj en idé som du fortfarande håller på att förbereda. Bestäm vad som måste finnas på plats för ett första försök och låt en person du litar på se det. Lägg märke till vilket av dina frågetecken som först gick att räta ut när du väl började."]:[
+        "En vardagsrutin som fungerar är värdefull för dig, också när det ser ganska fritt ut runt omkring. Mycket av det som gör rutinen användbar ligger i det du redan vet om nästa steg. Den erfarenheten påverkar hur du väljer, hur du samarbetar och vad som händer när en dag plötsligt ändrar riktning.",
+        "Välj en rutin som du nyligen visat någon annan. Fråga vilket moment som var svårast att följa. Bestäm sedan tillsammans vad ni vill göra lättare att hitta eller komma ihåg. En enda sådan ändring kan göra arbetssättet användbart för fler."]
+  };
+  const shared=link&&bridges[link[1]];
+  const start=shared?.[0]??opening+" "+lead;
   const motive=moment("O4","C2",
     "Tänk dig att du får fria händer att göra om något som har sett likadant ut länge. Du vill gärna prova dig fram, samtidigt som du vill veta var du har dina saker. Att ordna arbetsplatsen först kan ge dig större frihet under själva försöket. Då kan du lägga din uppmärksamhet på vad du vill ändra och låta resten vara bekant.",
     "När du får fria händer är själva möjligheten att göra på ett annat sätt lockande. Materialet får gärna ligga framme medan du provar. Det gör det lätt att följa en ny tanke mitt i arbetet. Frågan som kan bli hängande är vilket av försöken du helst vill bygga vidare på när det är dags att börja igen nästa dag.",
@@ -59,12 +74,12 @@ export function synthesis(p:Profile,ranked:Axis[],flat:boolean) {
     "Föreställ dig en uppgift du gärna återkommer till. Vad skulle du sakna mest om någon annan bestämde hur du skulle göra den? Svaret kan visa om det är friheten att välja metod eller tryggheten i ett välkänt arbetssätt som betyder mest just där.");
   const effort=moment("C4","C5",
     "När du väl har valt uppgift knyter du ihop två saker som ofta behövs på olika dagar. Du vill se ett gott resultat och du fortsätter också när arbetet är enformigt. Den förmågan gör störst nytta där en extra genomgång verkligen märks för någon. Vem kan berätta vilken del som är värd den där sista timmen?",
-    "Det finns också en skillnad mellan den kvalitet du vill nå och hur lätt det är att komma igång. Du kan veta precis hur ett färdigt arbete borde se ut och ändå skjuta upp starten. Låt det första försöket få en egen uppgift, till exempel att visa vilken information du saknar. Då har det ett värde redan innan det är bra.",
+    "När du tar på dig en uppgift kan avståndet mellan din ambition och den första arbetsstunden bli stort. Du kan veta precis hur ett färdigt arbete borde se ut och ändå skjuta upp starten. Låt det första försöket få en egen uppgift, till exempel att visa vilken information du saknar. Då har det ett värde redan innan det är bra.",
     "Du har lätt att börja på det du bestämt dig för och kan avsluta när insatsen räcker. Det är användbart när någon behöver ett besked för att själv komma vidare. Innan du släpper uppgiften kan du vinna på att höra vad mottagaren ska göra med resultatet. Då blir det tydligare var en extra genomgång lönar sig.",
     "En uppgift får gärna ha ett tydligt slut för att kännas värd insatsen. Om det dessutom tar emot att börja kan en allmänt formulerad ambition bli liggande länge. Att någon väntar på en bestämd sak vid en bestämd tid gör det lättare att välja ett första steg som faktiskt för arbetet närmare målet.",
     "Lägg märke till vilken del av arbetet du gärna återvänder till utan att någon påminner dig. Den säger ofta mer om vad som håller intresset vid liv än vad du tänkte den första dagen. Jämför med det moment du helst lämnar över till någon annan.");
   const choice=moment("E3","C6",
-    "Så kommer ögonblicket när flera ska enas. Du kan formulera det första förslaget långt innan du är färdig med din egen bedömning. För den som lyssnar låter det lätt som om du redan valt. Om du säger vilken följd du fortfarande funderar på får de andra en chans att tänka tillsammans med dig medan det ännu finns tid att påverka beslutet.",
+    "När du ska fatta beslut tillsammans med andra blir ditt sätt att pröva en tanke särskilt viktigt. Du kan formulera det första förslaget långt innan du är färdig med din egen bedömning. För den som lyssnar låter det lätt som om du redan valt. Om du säger vilken följd du fortfarande funderar på får de andra en chans att tänka tillsammans med dig medan det ännu finns tid att påverka beslutet.",
     "När beslutet berör flera är vägen kort från att du föreslår en lösning till att du är beredd att genomföra den. Du kan bespara gruppen en lång väntan. Din första tolkning får samtidigt stort inflytande. Den mest värdefulla frågan före ett ja kan vara vad den som ännu inte har talat skulle vilja ändra.",
     "När flera ska enas lyssnar du gärna in andras förslag och ger dig själv tid att tänka. Du kan upptäcka en följd som blir synlig först när du föreställer dig nästa steg. Om gruppen fattar beslut redan under första samtalet riskerar den att gå miste om den tanken. Be om underlaget en dag innan ni ska ses.",
     "När ni ska välja tillsammans lämnar du ofta plats åt den som kommer med ett förslag. Så snart det finns något konkret att ta ställning till kan du bestämma dig fort. Det är då lätt att själva urvalet redan gjorts av någon annan. Vilket förslag hade du velat lägga till om du själv hade fått formulera frågan?",
@@ -112,7 +127,7 @@ export function synthesis(p:Profile,ranked:Axis[],flat:boolean) {
   ] as const;
   const paragraphs=[start,...supported.filter(([ok])=>ok).map(([,s])=>s)];
   if(paragraphs.length<3) paragraphs.push(readings[main][sign(main)>0?3:1].split(". ").slice(1).join(". "));
-  if(link)paragraphs.push(link[2]);
-  paragraphs.push(endings[main[0] as keyof typeof endings]);
+  if(link)paragraphs.push(link[3]);
+  paragraphs.push(shared?.[1]??endings[main[0] as keyof typeof endings]);
   return {summary,paragraphs};
 }

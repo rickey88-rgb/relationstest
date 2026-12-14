@@ -58,7 +58,7 @@ export const readings: Record<Facet,Reading> = {
   ],
   O2: [
     "Konstintresse handlar om vilken plats bilder, poesi och skönhetsupplevelser tar i ditt liv.",
-    "De uttrycksformer som frågorna tar upp lockar dig i mindre grad. Om någon vill dela ett konstverk kan berättelsen om varför det betyder något för just den personen bli en bättre ingång till samtalet.",
+    "Du har ett mer begränsat intresse för konst och poesi. Om någon vill dela ett konstverk kan berättelsen om varför det betyder något för just den personen bli en bättre ingång till samtalet.",
     "Det kan vara en enskild textrad eller en viss miljö som fångar dig. Jämför något du har valt att ha framme hemma med något du knappt lägger märke till. Vad fick dig att välja det första?",
     "Du dröjer gärna kvar vid en bild, en text eller en vacker omgivning. När du inreder ett rum kan du använda ett enda fotografi för att visa andra vilken stämning du vill skapa.",
     "O3","Börja gärna med det som faktiskt syns eller hörs när någon ber dig beskriva ett intryck.","Vad lägger du först märke till i en miljö du tycker om?","Du känner tydligt hur något berör dig. Ett minne av en plats kan därför vara en bra utgångspunkt för ett samtal om känslor."
