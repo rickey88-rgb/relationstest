@@ -19,7 +19,7 @@ Länkarna gäller den lokala utvecklingsservern. Starta vid behov med `npm run d
 
 ## Innehåll och metod
 
-De nio ämneskapitlen följs av ett avslutande kapitel och en separat visuell sammanfattning. Säljtexten och det korta utdraget på landningssidan och betalväggen är bevarade på begäran. Vid en senare kommersiell översyn kan produktägaren besluta om texten om nio kapitel även ska nämna avslutningen.
+Landningssidan och betalväggen presenterar alla tio kapitel, inklusive den avslutande helhetsanalysen. Din profil i korthet följer som en separat nedladdningsbar sammanfattning. Båda sidorna visar personlighetsradarn, initiativ och eftertanke samt ett utdrag ur helhetsanalysen för den fiktiva profilen Variation. Webbläsarprovet jämför kapitelförteckningen och utdraget med den fullständiga exempelrapporten.
 
 - `interpretations.ts` innehåller tre läsningar per fasett. Den kundnära texten använder ordet delområden. Kopplingar till ett annat drag styrs separat av det dragets värde. Värderingsfasetten O6 hålls utanför kombinationer, råd, framträdande drag och helhetsanalys.
 - `pairs.ts` omfattar 27 olika par. Varje par har fyra riktade tolkningar och en öppen fråga. Råpoäng högst 9 eller lägst 15 används som redaktionella gränser. Båda fasetterna ska nå en sådan gräns för att en riktad läsning ska användas. Prioriteringen utgår från den svagare av de båda signalerna, mätt som avstånd från skalans mittpunkt. En skillnad på några poäng avgör aldrig om två drag står i kontrast.

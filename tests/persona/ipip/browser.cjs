@@ -21,7 +21,22 @@ fs.mkdirSync(folder,{recursive:true});
     const check=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     const shot=async n=>page.screenshot({path:folder+"/"+n+".png"});
     const button=name=>page.getByRole("button",{name,exact:true});
+    async function checkOffer(area){
+      const copy=await area.innerText();
+      for(const field of [/tio kapitel/i,/personlighetsradar/i,/fördjupade helhetsanalysen/i,/separat PDF/i,/79 kr/]){
+        assert.ok(field.test(copy),String(field));
+      }
+      assert.doesNotMatch(copy,/nio kapitel/i);
+      const chapters=area.getByRole("list",{name:"Premiumrapportens tio kapitel"}).getByRole("listitem");
+      assert.equal(await chapters.count(),10);
+      assert.equal(await area.getByRole("img",{name:/^Personlighetsradar/}).count(),1);
+      return {
+        chapters:(await chapters.allTextContents()).map(text=>text.slice(1)),
+        quote:(await area.locator("blockquote").innerText()).slice(1,-1)
+      };
+    }
     await page.goto(base);
+    const offer=await checkOffer(page.locator("main"));
     assert.equal(await page.locator("h1").textContent(),"Vem är du egentligen?");
     assert.ok(await page.locator("header svg path").count()>4);
     await page.getByText("Inte övertygad?",{exact:true}).click();
@@ -60,6 +75,9 @@ fs.mkdirSync(folder,{recursive:true});
     assert.equal(fs.readFileSync(folder+"/kort.png").readUInt32BE(20),1440);
     await check();
     assert.equal(await page.getByRole("button",{name:/Köp min rapport/}).isDisabled(),true);
+    assert.deepEqual(await checkOffer(page.locator("#premium")),offer);
+    await page.getByRole("link",{name:/Gå till köp/}).click();
+    await page.waitForURL(base+"/test#kop-rapport");
     await page.getByRole("heading",{name:/Din rapport för/}).scrollIntoViewIfNeeded();
     await shot("paywall");
     await page.reload();
@@ -70,6 +88,8 @@ fs.mkdirSync(folder,{recursive:true});
     console.log("PASS 120 answers, result, paywall lock, PNG and deletion");
     await page.goto(base+"/dev-ipip");
     await page.waitForSelector("article");
+    assert.deepEqual((await page.locator("article section h2").allTextContents()).slice(0,10),offer.chapters);
+    assert.ok((await page.locator("#kapitel-9").innerText()).includes(offer.quote));
     await check();
     const [pdf]=await Promise.all([page.waitForEvent("download"),button("Hämta PDF ↓").click()]);
     await pdf.saveAs(folder+"/report.pdf");

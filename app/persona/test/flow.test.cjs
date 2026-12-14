@@ -327,6 +327,7 @@ test("server preview returns exactly one real finding and no premium analysis", 
 test("landing and shell render semantic content and locked brand without browser APIs", () => {
   const styles=new Proxy({}, {get:(_,key)=>`persona_${String(key)}`});
   const componentLoader=createLoader({
+    "./premium.module.css":{default:styles},
     "./persona.module.css":{default:styles},"../persona.module.css":{default:styles},
     "next/link":{default:({children,...props})=>React.createElement("a",props,children)},
     "../../_analytics/AnalyticsProvider":{AnalyticsSettings:()=>React.createElement("button",null,"Statistikinställningar")},
