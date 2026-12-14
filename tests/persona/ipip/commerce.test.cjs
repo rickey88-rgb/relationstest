@@ -32,7 +32,16 @@ test("IPIP follows normal encrypted purchase, delivery, recovery, ownership and 
     await assert.rejects(()=>r.recovery.indexGuestRecovery(row.session_id));
     assert.equal(r.outbox.length,0);
     r.pay({row});
-    await r.recovery.indexGuestRecovery(row.session_id);
+    const event=JSON.stringify({id:"evt_ipip",object:"event",type:"checkout.session.completed",data:{object:r.sessions.get(row.session_id)}});
+    const signature=r.webhookSdk.webhooks.generateTestHeaderString({payload:event,secret:r.webhookSecret});
+    const notify=sig=>r.handler(new Request("https://persona-fixture.supabase.co/functions/v1/customer-tests/stripe-webhook",{
+      method:"POST",headers:{"stripe-signature":sig},body:event}));
+    assert.equal((await notify("invalid")).status,400);
+    r.setMailFailure(true);
+    assert.equal((await notify(signature)).status,503);
+    assert.equal((await guest()).status,200);
+    r.setMailFailure(false);
+    assert.equal((await notify(signature)).status,200);
     assert.equal(r.outbox.length,1);
     assert.match(r.outbox[0].text,/Hämta PDF/);
     assert.ok(!r.outbox[0].text.includes(id));

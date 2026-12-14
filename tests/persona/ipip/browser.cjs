@@ -11,7 +11,7 @@ fs.mkdirSync(folder,{recursive:true});
   try {
     const page=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,isMobile:true});
     const errors=[],external=[];
-    page.on("pageerror",e=>errors.push(e.name));
+    page.on("pageerror",e=>errors.push(e.name+":"+e.message.slice(0,70)));
     await page.route("**/*",route=>{
       const u=new URL(route.request().url());
       if(u.protocol==="blob:"||u.hostname==="127.0.0.1")return route.continue();
@@ -77,6 +77,7 @@ fs.mkdirSync(folder,{recursive:true});
         await page.goto(base+path);await page.waitForSelector(path==="/test"?"#fraga":"h1");await check();
       }
     }
+    if(errors.length)console.log(errors.slice(0,2));
     assert.equal(errors.length,0);assert.equal(external.length,0);
     console.log("PASS PDF, responsive layouts at 6 widths and no external transfers");
   }finally{await browser.close();}

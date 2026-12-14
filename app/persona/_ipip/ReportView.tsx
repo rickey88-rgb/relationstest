@@ -33,10 +33,10 @@ export default function ReportView({report}:{report:Report}){
         {i===0&&<Chart bars={report.overview.bars} labels/>}
         {blocks.map((block,n)=><div key={n} className={s.reading}>
           <h3>{block.title}</h3>
-          {block.bars&&(i!==0||n>4)&&<Chart bars={block.bars}/>}
+          {block.bars&&(i!==0||n>4)&&<Chart bars={block.bars} heading={block.title}/>}
           <p>{block.body}</p>
-          {block.opportunity&&<p><b>Möjlig styrka</b> {block.opportunity}</p>}
-          {block.caution&&<p><b>Möjlig utmaning</b> {block.caution}</p>}
+          {block.opportunity&&<p><b>{block.conditional?"Möjlighet vid högre poäng":"Möjlig styrka"}</b> {block.opportunity}</p>}
+          {block.caution&&<p><b>{block.conditional?"Svårighet vid lägre poäng":"Möjlig utmaning"}</b> {block.caution}</p>}
           {block.note&&<p className={s.note}>{block.note}</p>}
         </div>)}
       </section>)}

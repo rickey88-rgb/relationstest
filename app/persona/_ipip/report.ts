@@ -1,13 +1,14 @@
 import { facetNames, questions, type Facet } from "./bank";
-import { complete, domainCodes, domains, facetCodes, reportVersion,  } from "./score";
+import { complete, domainCodes, domains, facetCodes, reportVersion } from "./score";
 import { direction, interpret, type Topic } from "./pairs";
 import { readings } from "./interpretations";
+import { strengths } from "./strengths";
 import { chapters } from "./settings";
 
 import { overview, rank, type Overview } from "./overview";
 
 export type Bar = {name:string; scale:number};
-export type Block = {title:string; body:string; bars?:Bar[]; note?:string; opportunity?:string; caution?:string};
+export type Block = {title:string; body:string; bars?:Bar[]; note?:string; opportunity?:string; caution?:string; conditional?:boolean};
 export type Chapter = {title:string; intro:string; blocks:Block[]};
 export type Report = {reportVersion:string; questionVersion:string; scoringVersion:string; overview:Overview; sections:Chapter[]};
 export function buildReport(answers:unknown): Report {
@@ -18,9 +19,13 @@ export function buildReport(answers:unknown): Report {
     return {title:r.title,body:r.text,bars:r.codes.map(bar),note:r.experiment};
   };
   const ranked = facetCodes.filter((c): c is Exclude<Facet,"O6"> => c!=="O6" && direction(p.facets[c].scale)!==0).sort((a,b)=>rank(p.facets[a],p.facets[b]));
+  const allNeutral = (answers as number[]).every(a=>a===3);
   const central = (c:Facet) => {
+    if(allNeutral)return "";
     const group = questions.flatMap((q,i)=>q.facet===c ? [(answers as number[])[i]] : []);
     if(group.every(x=>x===3))return "Du valde mittalternativet fyra gånger.";
+    const values=questions.flatMap((q,i)=>q.facet===c ? [q.reverse?6-(answers as number[])[i]:(answers as number[])[i]] : []);
+    if(Math.max(...values)-Math.min(...values)>=3)return "Din placering nära mitten rymmer svar som pekar åt olika håll.";
     return "Summan ligger i mittområdet och ger svagt stöd för en bestämd riktning.";
   };
   const facets: Block[] = domainCodes.flatMap(d=>facetCodes.filter(c=>c[0]===d).map(c=>{
@@ -28,9 +33,8 @@ export function buildReport(answers:unknown): Report {
     const [reading,opportunity,caution]=sign>0 ? high : low;
     const base={title:facetNames[c],bars:[bar(c)],note:domains[d]+" · "+p.facets[c].raw+" av 20 råpoäng"};
     if(c==="O6") return {...base,body:definition+" "+(sign?reading:central(c))+" Resultatet ger inget säkert besked om svensk politisk hemvist eller personlig moral.",note:question};
-    if(!sign) return {...base,body:definition+" "+central(c),note:question,
-      opportunity:"När du känner igen den ena sidan kan följande vara relevant. "+high[1],
-      caution:"Fundera också på det motsatta läget. "+low[2]};
+    if(!sign) return {...base,body:(definition+" "+central(c)).trim(),note:question,
+      opportunity:high[1],caution:low[2],conditional:true};
     return {...base,body:definition+" "+reading,opportunity,caution};
   }));
   function highlights(kind:"strength"|"difficulty"): Block[] {
@@ -43,26 +47,34 @@ export function buildReport(answers:unknown): Report {
     }];
     const selected:typeof ranked=[];
     for(const c of ranked) if(!selected.some(f=>f[0]===c[0]) && selected.length<3)selected.push(c);
-    return selected.map((c,index)=>{
-      const row=readings[c], reading=row[p.facets[c].raw>12 ? 3 : 1];
-      const lens=["När ni planerar tillsammans","I ett svårt samtal","När du arbetar själv"][index];
-      return { title:strength?facetNames[c]:lens,bars:[bar(c)],body:strength?reading[1]:reading[2],
-        note:strength?row[2]:["Vilka förväntningar vill du att ni klargör innan ni börjar?","Hur skulle du kunna uttrycka ett behov utan att gissa vad den andra tänker?","Vilket första tecken kan hjälpa dig att märka när du behöver byta arbetssätt?"][index]};
+    return selected.map(c=>{
+      const side=p.facets[c].raw>12 ? 1 : 0;
+      const [title,body]=strengths[c][side];
+      if(strength)return {title,body,bars:[bar(c)],note:readings[c][2]};
+      return {title:facetNames[c],bars:[bar(c)],body:actions[c][side],
+        note:readings[c][side?3:1][2]};
     });
   }
   function section(index:number,intro:string,blocks:Block[]):Chapter {return {title:chapters[index],intro,blocks};}
   const contrasts = (["pace","change","support"] as Topic[]).map(interpretKey=>interpret(p,interpretKey)).sort((a,b)=>b.weight-a.weight);
-  const practice = ranked.slice(0,2).map((c,i)=>({
-    title:(i?"Andra veckan · ":"Första veckan · ")+facetNames[c],bars:[bar(c)],
-    body:actions[c][p.facets[c].raw>12?1:0],
-    note:i?"Be någon som var med beskriva vad som märktes. Jämför deras observation med din egen.":"Gör försöket vid två tillfällen. Vad förändrades andra gången och vad kostade det i tid eller ork?",
-  }));
+  const practice = ranked.slice(0,2).map((c,i)=>{
+    const side=p.facets[c].raw>12 ? 1 : 0;
+    const aim=strengths[c][side][0].toLowerCase();
+    return {
+      title:(i?"Andra veckan · ":"Första veckan · ")+facetNames[c],bars:[bar(c)],
+      body:i?"Välj en återkommande situation där du vill pröva att "+aim+". Be en person som känner dig väl beskriva vad du brukar göra i den situationen. Gör ett eget försök och fråga vad personen lade märke till den här gången.":
+        "Prova att "+aim+" vid två tillfällen. Börja i ett sammanhang där du känner dig trygg. Skriv ned vad du gjorde och hur det gick. Välj sedan ett sammanhang där samma sak brukar vara svårare.",
+      note:i?"Jämför dina egna anteckningar med det den andra såg. Vad vill du göra igen?":"Vilken skillnad gjorde sammanhanget för hur mycket tid eller ork som gick åt?",
+    };
+  });
+  const guide=allNeutral?"Du valde mittalternativet på samtliga frågor. Alla fasetter får därför samma poäng. Läs exemplen som två tänkbara lägen att jämföra. ":
+    "Vid mittvärden får du exempel från varsin ände av skalan att fundera över. ";
   const sections=[
     section(0,free.summary,[...free.bars.map(b=>({title:b.name,body:b.text,bars:[b],note:b.raw+" av 120 råpoäng"})),
       {title:"När två drag möts",body:"Läs "+free.bars[0].name.toLowerCase()+" tillsammans med "+free.bars[3].name.toLowerCase()+". Att söka kontakt och att anpassa sig till andra är olika sidor av ett samtal. "+(p.dimensions.E.scale>=62.5 && p.dimensions.A.scale<=37.5?"Du kan gärna ta plats och samtidigt hålla fast vid det du själv vill.":p.dimensions.E.scale<=37.5 && p.dimensions.A.scale>=62.5?"Du kan ge stort utrymme åt andra utan att själv vilja stå i centrum.":"Lägg märke till om den som oftast inleder ett samtal också är den som först föreslår en kompromiss."),bars:[free.bars[0],free.bars[3]]}]),
-    section(1,"Sex fasetter hör till varje dimension. Fyra svar ger mellan 4 och 20 råpoäng per fasett. Små skillnader är osäkra. Möjligheterna och svårigheterna är exempel att pröva.",facets),
+    section(1,"Sex fasetter hör till varje dimension. Fyra svar ger mellan 4 och 20 råpoäng per fasett. Små skillnader är osäkra. "+guide,facets),
     section(2,"Här är sätt att använda några av de sidor som framträder tydligast i dina svar. Leta efter egna exempel innan du drar slutsatser.",highlights("strength")),
-    section(3,"Samma tendens kan få olika följder beroende på vad situationen kräver. Pröva frågorna nedan mot något som hänt nyligen.",highlights("difficulty")),
+    section(3,"Samma tendens kan få olika följder beroende på vad situationen kräver. Pröva ett av förslagen nästa gång en liknande situation uppstår.",highlights("difficulty")),
     section(4,"Tänk på en nära relation när du läser. Den andra personens upplevelse behöver du fråga om.",["contact","disagreement","joint"].map(k=>evidence(k as Topic))),
     section(5,"Jämför ett eget projekt med ett uppdrag där flera personer delar på arbetet.",["structure","lead","drive"].map(k=>evidence(k as Topic))),
     section(6,"Välj en vecka när du hade mycket att göra. Dina svar beskriver hur det brukar kännas och kan inte avgöra hur mycket belastning du tål.",[evidence("pressure"),evidence("recovery")]),

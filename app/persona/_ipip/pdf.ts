@@ -14,10 +14,10 @@ export async function pdf(report:Report){
     y+=lines.length*size*0.49+2;
   }
   function line(at:number){doc.setDrawColor("#CCD9D3").setLineWidth(.3).line(23,at,187,at);}
-  function chart(bars:Bar[]){
+  function chart(bars:Bar[],heading:string){
     for(const b of bars){
       doc.setFont("helvetica","bold").setFontSize(10).setTextColor(ink);
-      doc.text(b.name,23,y);doc.text(String(Math.round(b.scale)),187,y,{align:"right"});
+      doc.text(heading===b.name?"Skalpoäng":b.name,23,y);doc.text(String(Math.round(b.scale)),187,y,{align:"right"});
       doc.setFillColor("#DDE8E1").roundedRect(23,y+3,164,1.7,.8,.8,"F");
       if(b.scale>0)doc.setFillColor(jade).rect(23,y+3,1.64*b.scale,1.7,"F");
       doc.setFillColor(gold).circle(23+1.64*b.scale,y+3.85,1.5,"F");
@@ -35,13 +35,13 @@ export async function pdf(report:Report){
       doc.setFont(serif?"times":"helvetica",bold?"bold":"normal").setFontSize(size);
       return str?doc.splitTextToSize(str,164).length*size*.49+2:0;
     };
-    const strength=b.opportunity&&"Möjlig styrka. "+b.opportunity;
-    const caution=b.caution&&"Möjlig utmaning. "+b.caution;
+    const strength=b.opportunity&&(b.conditional?"Möjlighet vid högre poäng. ":"Möjlig styrka. ")+b.opportunity;
+    const caution=b.caution&&(b.conditional?"Svårighet vid lägre poäng. ":"Möjlig utmaning. ")+b.caution;
     const required=height(b.title,16,true,true)+(b.bars?.length??0)*13+height(b.body,11)+height(strength,10)+height(caution,10)+height(b.note,10,false,true)+6;
     if(y+required>274)newPage(label);
     line(y-7);
     text(b.title,16,ink,true,true);
-    if(b.bars)chart(b.bars);
+    if(b.bars)chart(b.bars,b.title);
     text(b.body);
     if(strength)text(strength,10,muted);
     if(caution)text(caution,10,muted);
