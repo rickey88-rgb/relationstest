@@ -8,5 +8,6 @@ export const metadata: Metadata = {
 };
 export default function PersonaLayout({ children }: { children: React.ReactNode }) {
   if (process.env.NODE_ENV === "production" && process.env.TEST_ACCOUNTS_PERSONA_V61_ONLY === "true") notFound();
+  if (process.env.NODE_ENV === "development") return children;
   return <PersonaShell>{children}</PersonaShell>;
 }

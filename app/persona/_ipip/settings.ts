@@ -5,3 +5,6 @@ export const chapters = [
   "Dina utvecklingsområden", "Relationer och kommunikation", "Arbetsliv och prestation",
   "Stress och återhämtning", "Personlig utveckling", "Kombinationer och kontraster",
 ] as const;
+
+export const title="Persona – personlighetstest på svenska med Big Five | Relationsvarning";
+export const description="Upptäck din personlighetsprofil med 120 påståenden. Se fem personlighetsdrag och utforska 30 fasetter i din personliga rapport för relationer, arbete och vardag.";

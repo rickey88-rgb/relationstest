@@ -61,14 +61,16 @@ export async function pdf(report:Report){
   const indexY=y;
   const starts:number[]=[];
   let label="";
-  for(const [i,section] of report.sections.entries()){
+  for(let i=0;i<report.sections.length;i++){
+    const section=report.sections[i];
     label=String.fromCharCode(65+i)+"   /   "+section.title;
     newPage(label);starts.push(doc.getNumberOfPages());
     text(section.title,24,ink,false,true);text(section.intro,11,muted);y+=10;
     for(const b of section.blocks)block(b);
   }
   doc.setPage(2);y=indexY;
-  for(const [i,section] of report.sections.entries()){
+  for(let i=0;i<report.sections.length;i++){
+    const section=report.sections[i];
     const n=starts[i];
     doc.setTextColor(ink).setFontSize(12).setFont("helvetica","normal");
     doc.textWithLink(String.fromCharCode(65+i)+"     "+section.title,23,y,{pageNumber:n});

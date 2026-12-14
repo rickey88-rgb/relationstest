@@ -1,8 +1,6 @@
-import { facetNames, type Facet } from "./bank";
+import { facetNames } from "./bank";
 import { domainCodes, domains, facetCodes, type Domain, type Profile } from "./score";
-import { direction, interpret, type Topic } from "./pairs";
-
-
+import type { Facet } from "./bank";
 
 const descriptions: Record<Domain,[string,string,string]> = {
   E: ["Du beskriver en mer tillbakadragen social stil.", "Dina svar om social energi ligger sammantaget nära skalans mitt.", "Du beskriver en aktiv och utåtriktad sida."],
@@ -22,8 +20,33 @@ export function overview(p: Profile) {
   const marked = [...bars].sort(rank).filter(s=>Math.abs(s.scale-50)>=12.5);
   const summary = marked.length ? marked.slice(0,2).map(d=>d.text).join(" ") :
     "Alla fem dimensioner ligger i skalans mittområde. Enskilda sidor kan ändå skilja sig åt. Leta efter konkreta situationer där du känner igen dig.";
-  const topics: Topic[] = ["pace","change","support","contact","drive","joint","pressure","recovery","lead","structure","disagreement"];
-  const insight = topics.map(t=>interpret(p,t)).sort((a,b)=>b.weight-a.weight)[0];
+  // Separate, short public readings. The paid interpretation catalogue stays on the server.
+  const examples:[Facet,Facet,string,string,string,string,string][]=[
+    ["E3","C6","Från initiativ till beslut",
+      "Du tar gärna kommandot och tycks vilja tänka igenom beslut. Prova att öppna nästa möte med en fråga och bestämma senare.",
+      "Du tar gärna kommandot och kan fatta snabba beslut. Vem behöver du höra innan du väljer väg?",
+      "Du ger gärna andra första ordet och tänker efter innan du svarar. Be om frågan i förväg inför nästa möte.",
+      "Du kan låta andra inleda ett samtal och ändå vara snabb att välja när alternativen ligger på bordet."],
+    ["O4","C2","Nytt eller välbekant?",
+      "Du verkar uppskatta både omväxling och ordning. Vad händer om du provar en ny metod men behåller din vanliga arbetsplats?",
+      "Du verkar uppskatta omväxling även när allt inte är på plats. Prova att skriva upp vad du ändrar så att du kan jämföra efteråt.",
+      "Du verkar uppskatta både rutiner och ordning. Vilken liten del skulle du kunna ändra utan att förlora överblicken?",
+      "Du verkar uppskatta rutiner även om saker får ligga framme. En bekant arbetsgång kan vara viktigare för dig än ett tomt skrivbord."],
+    ["A3","A1","Hur snabbt säger du ja?",
+      "Du beskriver både hjälpsamhet och tillit. Prova att fråga hur mycket tid som behövs innan du erbjuder dig att hjälpa.",
+      "Du ställer gärna upp men vill kanske först se vad den andra gör. Ett litet gemensamt åtagande kan vara en bra början.",
+      "Du verkar kunna lita på någon utan att vilja ge så mycket av din egen tid. När räcker det att visa att du tror på deras idé?",
+      "Du tycks vilja veta vad som väntar innan du avsätter tid eller ger någon ditt förtroende. Vilken fråga vill du ställa först?"],
+    ["N1","N6","När märks pressen?",
+      "Du beskriver både oro inför en uppgift och stress när kraven stiger. Prova att bestämma en enda sak som ska bli klar först.",
+      "Väntan på besked kan kännas tyngre än stunden när du behöver agera. Vad skulle göra väntan lättare?",
+      "Du tycks sällan oroa dig i förväg men kan känna dig överväldigad när mycket händer samtidigt. Skriv upp vad som kan vänta.",
+      "Du beskriver lugn både inför och under press. Vilka andra tecken än oro talar om för dig att det är dags för en paus?"],
+  ];
+  const insight=examples.map(([a,b,title,hh,hl,lh,ll])=>{
+    const x=p.facets[a].raw-12,y=p.facets[b].raw-12;
+    return {title,weight:Math.min(Math.abs(x),Math.abs(y)),text:x>0?(y>0?hh:hl):(y>0?lh:ll)};
+  }).sort((a,b)=>b.weight-a.weight)[0];
   if(insight.weight<3){
     const focus=marked[0]?.code;
     const tips: Record<Domain,string>={

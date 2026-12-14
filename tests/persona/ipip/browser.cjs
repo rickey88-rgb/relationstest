@@ -1,0 +1,83 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+// Requires an isolated Next dev server on loopback with no external service configuration.
+const {chromium,webkit}=require("playwright"),assert=require("node:assert/strict"),fs=require("node:fs");
+const input=require("./reference.json");
+const base="http://127.0.0.1:3182/persona";
+const mode=process.argv.includes("--webkit"),edge=process.argv.includes("--edge");
+const folder=".private/browser-"+(mode?"webkit":edge?"edge":"chrome");
+fs.mkdirSync(folder,{recursive:true});
+(async()=>{
+  const browser=mode?await webkit.launch({executablePath:process.env.PERSONA_WEBKIT}):await chromium.launch({channel:edge?"msedge":"chrome"});
+  try {
+    const page=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,isMobile:true});
+    const errors=[],external=[];
+    page.on("pageerror",e=>errors.push(e.name));
+    await page.route("**/*",route=>{
+      const u=new URL(route.request().url());
+      if(u.protocol==="blob:"||u.hostname==="127.0.0.1")return route.continue();
+      external.push(u.hostname);return route.abort();
+    });
+    const check=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    const shot=async n=>page.screenshot({path:folder+"/"+n+".png"});
+    const button=name=>page.getByRole("button",{name,exact:true});
+    await page.goto(base);
+    await page.getByText("Inte övertygad?",{exact:true}).click();
+    await page.waitForURL(base+"#rapport");
+    await check();
+    await page.getByRole("link",{name:/Starta testet/}).first().click();
+    await page.waitForSelector("#fraga");
+    const q=async i=>page.waitForFunction(t=>document.querySelector("#fraga")?.innerText.includes(t),input.items[i-1].draft_sv,{timeout:5000});
+    await q(1);
+    assert.deepEqual(await page.getByRole("group").getByRole("button").allTextContents(),input.response_scale.options.map(o=>o.value+o.label));
+    await page.getByLabel("Spara mina svar i den här webbläsaren").check();
+    await button("Hoppa över →").click();await q(2);
+    await page.keyboard.press("2");await q(3);
+    await page.keyboard.press("ArrowLeft");await q(2);
+    await page.keyboard.press("5");await q(3);
+    await page.reload();await q(3);
+    console.log("PASS skip, edit and resume");
+    for(let i=3;i<=120;i++){
+      await q(i);
+      if(i===28||i===58||i===88)await check();
+      if(i===58)await shot("long");
+      const value=1+(i*7%5);
+      await button(input.response_scale.options[value-1].label).tap();
+    }
+    await q(1);
+    await page.getByText("119 besvarade").waitFor();
+    await page.keyboard.press("3");
+    await page.getByRole("heading",{name:"Din personlighetsprofil",exact:true}).waitFor();
+    await check();await shot("result");
+    assert.equal(await page.locator("meta[name=robots]").getAttribute("content"),"noindex, nofollow");
+    await page.getByRole("button",{name:/Skapa ett resultatkort/}).click();
+    await page.locator("fieldset input").first().check();
+    const [download]=await Promise.all([page.waitForEvent("download"),button("Spara bild").click()]);
+    await download.saveAs(folder+"/kort.png");
+    assert.equal(fs.readFileSync(folder+"/kort.png").readUInt32BE(16),1080);
+    assert.equal(fs.readFileSync(folder+"/kort.png").readUInt32BE(20),1440);
+    await check();
+    assert.equal(await page.getByRole("button",{name:/Köp min rapport/}).isDisabled(),true);
+    await page.getByRole("heading",{name:/Din rapport för/}).scrollIntoViewIfNeeded();
+    await shot("paywall");
+    await page.reload();
+    await page.getByRole("heading",{name:"Din personlighetsprofil",exact:true}).waitFor();
+    await page.getByText("Radera svar och börja om").click();
+    await button("Radera alla mina lokala svar").click();
+    await q(1);await page.getByText("0 besvarade").waitFor();
+    console.log("PASS 120 answers, result, paywall lock, PNG and deletion");
+    await page.goto(base+"/dev-ipip");
+    await page.waitForSelector("article");
+    await check();
+    const [pdf]=await Promise.all([page.waitForEvent("download"),button("Hämta PDF ↓").click()]);
+    await pdf.saveAs(folder+"/report.pdf");
+    assert.equal(fs.readFileSync(folder+"/report.pdf").subarray(0,5).toString(),"%PDF-");
+    for(const width of [320,360,390,428,768,1280]){
+      await page.setViewportSize({width,height:840});
+      for(const path of ["","/test","/dev-ipip"]){
+        await page.goto(base+path);await page.waitForSelector(path==="/test"?"#fraga":"h1");await check();
+      }
+    }
+    assert.equal(errors.length,0);assert.equal(external.length,0);
+    console.log("PASS PDF, responsive layouts at 6 widths and no external transfers");
+  }finally{await browser.close();}
+})().catch(err=>{console.error(err.name,err.message.split("\n")[0].slice(0,160),err.stack.split("\n").filter(l=>l.includes("browser.cjs")).at(-1));process.exitCode=1;});
