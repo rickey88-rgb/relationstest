@@ -1,0 +1,95 @@
+import type { Facet } from "./bank";
+import type { Profile } from "./score";
+
+type Pair = [string, Facet, Facet, string, string, string, string, string, string];
+/** Title, evidence, four possible joint readings (++, +−, −+, −−), open reading, experiment. */
+const pairs = {
+  contact: ["Sällskap och närhet", "E2", "E1",
+    "Du verkar både trivas bland många och lätt få kontakt. En kväll med flera nya bekantskaper kan passa dig. En nära vän kan ändå sakna en stund på tu man hand.",
+    "Du kan uppskatta en full lokal och samtidigt vilja hålla viss distans. Att hälsa på många under en kväll behöver inte innebära att du vill berätta något personligt.",
+    "Du tycks uppskatta nära kontakt i mindre sällskap. En vän som får nej till en stor middag kan ha lättare att förstå ditt intresse om du föreslår en promenad.",
+    "Både nya kontakter och stora grupper verkar ta emot. Att träffa samma person några gånger i en lugn miljö kan ge mer utrymme för närhet.",
+    "Att trivas i en grupp och att känna sig nära någon är två olika saker. Tänk på vem du söker upp när en stor middag börjar gå mot sitt slut.",
+    "Föreslå ett sätt att umgås som du faktiskt vill tacka ja till och fråga vad den andra föredrar."],
+  disagreement: ["När åsikterna går isär", "N2", "A4",
+    "Du kan bli arg snabbt och ändå hålla tillbaka hårda ord. Den du talar med kanske inte förstår att en gräns redan är nådd.",
+    "Irritation kan snabbt följas av ett skarpt svar. När båda vill få sista ordet riskerar det ursprungliga problemet att försvinna.",
+    "Du beskriver både en hög tröskel för irritation och få hårda utspel. Ett lugnt tonfall kan få den andra att tro att ni redan är överens.",
+    "Du beskriver ganska lite irritation men känner igen dig i konfrontation. Ett kraftfullt mothugg kan därför låta argare än du känner dig.",
+    "Skilj på när du känner irritation och när den hörs i ditt sätt att svara. Det är inte säkert att de två tillfällena sammanfaller.",
+    "Beskriv en konkret händelse, säg hur den påverkade dig och låt den andra återge vad den uppfattade."],
+  joint: ["Att dela på ansvaret", "A3", "C3",
+    "När någon ber om stöd kan både hjälplust och viljan att hålla ditt ord väga tungt. Ett spontant ja kan därför bli svårt att justera.",
+    "Du verkar gärna erbjuda stöd även om fasta åtaganden passar dig sämre. Ett erbjudande kan låta mer bindande än du tänkt.",
+    "Ett uttalat löfte tycks väga tungt även när du inte spontant erbjuder hjälp. En tydlig förfrågan kan fungera bättre än en antydan.",
+    "Du tycks sällan erbjuda tid spontant och beskriver ett friare förhållande till åtaganden. Andra kan behöva veta exakt vilken del du tar.",
+    "Lägg märke till om den andra personen hör ett löfte när du själv mest ville visa omtanke.",
+    "Avsluta nästa planering med att säga vad du kan göra och vad som behöver en annan lösning."],
+  structure: ["Arbetsyta och genomförande", "C2", "C5",
+    "Du beskriver både ordning omkring dig och förmåga att följa en plan. En förberedd arbetsyta kan minska antalet beslut när du börjar.",
+    "En ordnad arbetsplats kan kännas viktig även när själva starten dröjer. Att fortsätta sortera kan bli ett sätt att skjuta på första utkastet.",
+    "Du verkar kunna följa en plan även när saker ligger framme. En kollega som tar över kan behöva en tydligare ordning än du själv.",
+    "Både ordningen och starten kan kräva extra uppmärksamhet. Ett synligt första steg kan vara lättare att följa än ett stort organisationssystem.",
+    "En prydlig arbetsyta och ett genomfört arbete behöver inte gå hand i hand. Undersök vilka förberedelser som faktiskt gör starten enklare.",
+    "Lämna en rad om nästa handling på den plats där du ska börja i morgon."],
+  lead: ["Initiativ och självständighet", "E3", "C1",
+    "Du tycks både vilja styra arbetet och lita på din förmåga att avsluta det. Det kan bli lätt att själv ta över de svåraste momenten.",
+    "Du kan vilja sätta riktningen och ändå vara osäker på hur du ska ro arbetet i hamn. Det kan hjälpa att skilja samordning från utförande.",
+    "Du verkar trygg med att utföra uppgifter utan att alltid vilja leda gruppen. Din självständighet kan märkas först när du äger en avgränsad del.",
+    "Du beskriver viss tvekan både inför att leda och inför att själv lösa en uppgift. Ett tydligt mandat kan minska osäkerheten.",
+    "Fundera på när det räcker att ha ansvar för en egen del och när du vill påverka hela gruppens riktning.",
+    "Be en kollega välja vilken del den vill äga innan ni delar upp resten."],
+  drive: ["Motivation och beslut", "C4", "C6",
+    "Du verkar vilja lägga ner både tanke och arbete på resultatet. När marginalnyttan blir liten kan ett sista beslut ta en stor del av tiden.",
+    "Du beskriver stor arbetsinsats och snabba beslut. En tidig kurskontroll kan spara mycket arbete om uppgiften är oklar.",
+    "Du verkar vilja tänka igenom valet och sedan begränsa arbetsinsatsen. En tydlig miniminivå kan göra det lättare att välja metod.",
+    "Korta överväganden och en avgränsad insats kan passa enkla beslut. Vid följder som är svåra att ändra kan en extra granskning löna sig.",
+    "Se efter vad som motiverar dig när en uppgift nästan är klar. Är det viktigast att göra en sista förbättring eller att kunna börja med nästa sak?",
+    "Bestäm före start vad som är tillräckligt bra och vem som får fatta slutbeslutet."],
+  pressure: ["Före och under press", "N1", "N6",
+    "Du beskriver oro inför det som kan hända och en stark reaktion när trycket stiger. Förväntan och själva situationen kan därför båda ta kraft.",
+    "Du verkar kunna oroa dig i förväg men behålla lugnet när det händer. Väntan på besked kan vara mer krävande än att faktiskt få det.",
+    "Du rapporterar mindre oro i förväg och större känslighet när kraven väl ökar. En plötslig anhopning av uppgifter kan därför överraska.",
+    "Du beskriver begränsad oro och ett relativt lugn under tryck. Avsaknad av starka varningssignaler säger ändå lite om hur länge belastningen är hållbar.",
+    "Jämför stunden när du väntar på besked med den då du måste agera. I vilket skede skulle en tydlig plan hjälpa mest?",
+    "Skriv ned vad du kan påverka före beskedet. När det kommer, välj en enda sak att börja med."],
+  recovery: ["Vilken paus passar?", "E4", "E2",
+    "Du beskriver en aktiv vardag och intresse för sällskap. Att göra något enkelt tillsammans med andra kan vara ett möjligt sätt att växla tempo.",
+    "Du verkar trivas med aktivitet och mindre sällskap. En egen promenad kan ge omväxling utan fler samtal att hantera.",
+    "Du beskriver ett lugnare tempo och intresse för sällskap. En lång fika utan nästa hålltid kan vara värd att pröva.",
+    "Både ett lugnare tempo och färre sociala intryck verkar passa dig. En stund utan bokade aktiviteter kan vara en bra jämförelse med en full kväll.",
+    "Hur mycket du gör och hur många du träffar kan påverka en paus på olika sätt. Det går inte att läsa av ditt återhämtningsbehov direkt ur poängen.",
+    "Jämför två lika långa pauser, en på egen hand och en i sällskap. Anteckna hur lätt du kommer tillbaka till uppgiften."],
+  pace: ["Vem börjar och när bestämmer ni er?", "E3", "C6",
+    "Du tycks gärna ta ledningen och ändå vilja tänka före beslut. Du kan vara först med att öppna diskussionen och sist med att vilja stänga den.",
+    "Du tycks gärna både sätta igång och fatta beslut snabbt. En grupp kan uppfatta din första tanke som den enda möjliga vägen.",
+    "Du låter gärna andra börja och tar tid till eftertanke. Ett välgrundat förslag kan komma först när mötet redan är över.",
+    "Du tycks gärna lämna initiativet till någon annan men kan snabbt haka på när ett förslag väl finns. Det kan ge oväntat kort tid att formulera egna villkor.",
+    "Tänk på ett gemensamt beslut. Den som först tar till orda behöver inte vara den som först är redo att välja.",
+    "Säg när du vill ha idéer och när du tror att ni kan bestämma er."],
+  change: ["Variation och ordning", "O4", "C2",
+    "Du tycks vilja prova nya sätt och samtidigt ha ordning omkring dig. Ett experiment kan kännas lättare när materialet ligger på sin plats och det går att återgå till det gamla.",
+    "Du beskriver lust till variation och ett friare förhållande till ordning. Flera parallella försök kan göra det svårt att se vilken ändring som hjälpte.",
+    "Både invanda arbetssätt och en bestämd plats för saker verkar passa dig. När något ska ändras kan den gamla ordningen vara en användbar utgångspunkt.",
+    "Du tycks uppskatta invanda sätt att göra saker utan att behöva särskilt mycket ordning runt dig. En rutin kan vara lättare att följa än ett detaljerat sorteringssystem.",
+    "En ny metod och en ny arbetsmiljö är olika sorters förändring. Vilken skulle du helst välja om du bara fick ändra en sak?",
+    "Byt en del av en rutin under tre dagar och låt resten vara sig likt. Jämför tidsåtgång och hur lätt det var att börja."],
+  support: ["Att hjälpa och att lita på någon", "A3", "A1",
+    "Du verkar gärna hjälpa och utgår ofta från goda avsikter. Det kan gå fort från en fråga till ett åtagande innan ni rett ut vem som ansvarar för vad.",
+    "Du verkar vilja hjälpa även när tilliten behöver tid. Du kan gärna ge en timme av din tid och ändå vilja veta hur den andra tänker ta vid.",
+    "Du tycks gärna lita på andras avsikter samtidigt som du håller igen med din egen tid. Du kan tro på någons plan utan att vilja delta.",
+    "Du verkar vilja veta mer innan du både litar på någon och avsätter tid. Ett begränsat första steg kan ge er båda något konkret att bedöma.",
+    "Det kan vara lättare att erbjuda praktisk hjälp än att lita på att någon annan tar nästa steg. Fundera på när det omvända gäller för dig.",
+    "Fråga vad den andra själv tänker göra innan du erbjuder en avgränsad insats."],
+} satisfies Record<string, Pair>;
+
+export type Topic = keyof typeof pairs;
+// Editorial bands only. No population inference.
+export const direction = (value: number) => value >= 68.75 ? 1 : value <= 31.25 ? -1 : 0;
+export function interpret(p: Profile, key: Topic) {
+  const [title, a, b, hh, hl, lh, ll, mid, experiment] = pairs[key];
+  const x = direction(p.facets[a].scale), y = direction(p.facets[b].scale);
+  const text = !x || !y ? mid : x > 0 ? (y > 0 ? hh : hl) : (y > 0 ? lh : ll);
+  const weight = Math.min(Math.abs(p.facets[a].raw-12),Math.abs(p.facets[b].raw-12));
+  return { title, codes: [a,b] as Facet[], text, experiment, weight };
+}
