@@ -24,7 +24,7 @@ export default function PersonaLanding(){
     <section className={s.hero}>
       <div>
         <p className={s.kicker}>Personlighetstest &nbsp; / &nbsp; Big Five</p>
-        <h1>Upptäck fler<br/>sidor av <em>dig själv.</em></h1>
+        <h1>Vem är du <br/><em>egentligen?</em></h1>
         <p className={s.lead}>Vad får dig att ta initiativ, söka närhet eller behöva en paus? Persona visar hur dina personlighetsdrag samspelar i relationer, i arbetet och under press.</p>
         <Start more/>
         <p className={s.fine}>Kostnadsfritt grundresultat. Valfri premiumrapport för {offer.sek} kr.</p>
