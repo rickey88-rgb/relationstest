@@ -1,6 +1,6 @@
 import { facetNames, questions, questionVersion, type Facet } from "./bank";
 
-export const reportVersion = "persona-ipip-report-sv-1";
+export const reportVersion = "persona-ipip-report-sv-2";
 export const scoringVersion = "johnson-120-sum-1";
 export const domains = {
   E: "Extraversion", O: "Öppenhet", C: "Samvetsgrannhet", A: "Tillmötesgående", N: "Emotionell reaktivitet",

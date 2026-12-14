@@ -1,188 +1,220 @@
 import type { Facet } from "./bank";
 
-// Each pole has an observation, an opportunity and a possible difficulty.
-// The central band uses a question because the score alone does not distinguish
-// consistent midpoint responses from different responses that cancel out.
-type Reading = [string, string, string];
-export const readings: Record<Facet, [string, Reading, string, Reading]> = {
+// Every reading describes a situation, with a second, independently scored
+// observation. An open question replaces the link when the second score is central.
+type Reading = [
+  meaning:string, low:string, middle:string, high:string,
+  related:Facet, lower:string, question:string, higher:string
+];
+export const readings: Record<Facet,Reading> = {
   E1: [
-    "Hur lätt du känner dig hemma med nya människor.",
-    ["Du tycks vilja ha lite avstånd i början.","Du kan låta förtroende växa i egen takt.","Den som söker kontakt kan bli osäker på ditt intresse."],
-    "Vilka personer är det lättast att närma sig?",
-    ["Du verkar snabbt kunna känna dig bekväm med andra.","Ett första samtal kan bli mindre spänt.","Den du möter kan behöva längre startsträcka."],
+    "Social värme handlar om hur lätt du kommer nära någon du nyss träffat.",
+    "Du tar tid på dig i början. Vid en första middag hinner du känna efter vad du vill berätta. Ett kort meddelande dagen därpå kan visa intresse som var svårt att läsa av vid bordet.",
+    "En enkel ingång kan göra stor skillnad. Jämför ett första möte där ni hade något att göra tillsammans med ett där hela kontakten hängde på småprat. När berättade du något personligt?",
+    "Du får snabbt kontakt. När du tar upp något personligt redan under första samtalet får den andra en chans att göra detsamma. Ge också plats för korta svar från den som behöver tid.",
+    "E2","En promenad på tu man hand passar din förkärlek för mindre sällskap.","Är det lättare att möta en ny person ensam eller genom andra?","I större sällskap, där du trivs, kan du välja vem du vill lära känna bättre."
   ],
   E2: [
-    "Hur du trivs i stora sällskap och bland många intryck.",
-    ["Du verkar föredra färre personer omkring dig.","I små grupper får enskilda samtal plats.","Ett stort mingel kan kräva mer förberedelse."],
-    "Gör det skillnad om du känner gästerna?",
-    ["Du verkar trivas med många människor omkring dig.","Du kan få ut mycket av att byta samtalspartner.","En lugn kväll kan kännas tunn när du längtar efter sällskap."],
+    "Sällskaplighet beskriver hur mycket du uppskattar att ha många människor omkring dig.",
+    "Du väljer gärna ett mindre sällskap. Där hinner ett samtal ta en oväntad vändning utan att ni tappar tråden. Den som bara ser dig tacka nej till en stor fest kan missa att du gärna ses i ett annat sammanhang.",
+    "Storleken på gruppen ger bara en del av svaret. På en middag kan det vara skönt att röra sig mellan samtal och senare vilja sitta kvar med en person. När brukar det skiftet komma för dig?",
+    "Ett rum fullt av människor har mycket att erbjuda dig. På en fest kan du gå från ett samtal till nästa och fånga upp flera olika perspektiv. En vän med något viktigt att berätta kan behöva en egen stund.",
+    "N4","Du känner dig också ganska bekväm när andras blickar vänds mot dig.","Hur påverkas lusten att umgås om du själv får allas uppmärksamhet?","Du är mer tveksam inför att hamna i blickfånget. Att delta och att stå i centrum är två skilda behov."
   ],
   E3: [
-    "I vilken mån du brukar ta ledningen.",
-    ["Du tycks gärna låta någon annan börja.","Gruppen får tid att formulera egna förslag.","Din idé kanske aldrig kommer upp om andra tar över."],
-    "Vem brukar börja när ingen har fått en roll?",
-    ["Du beskriver att du gärna tar ledningen.","Du kan ge ett stillastående samtal en riktning.","Ett tidigt förslag kan uppfattas som ett färdigt beslut."],
+    "Här syns hur gärna du tar initiativ och påverkar gruppens riktning.",
+    "Du lämnar ofta första ordet åt andra. När flera förslag redan finns på bordet har du något att jämföra. Väntar du tills någon sammanfattar beslutet kan det däremot vara svårt att få in ett nytt alternativ.",
+    "Det finns tillfällen då den som kan ämnet tar befälet och andra då den som blir otålig börjar. Tänk på senaste gången en grupp väntade på ett förslag. Vad fick dig att tala eller avvakta?",
+    "Du tar gärna täten när en grupp står och väger. En fråga om vad ni ska hinna med kan räcka för att få fart på samtalet. Ditt första förslag får lätt stor tyngd när ingen ännu formulerat ett eget.",
+    "A5","Du berättar också gärna vad du själv har bidragit med. Det gör din roll synlig.","Hur fördelar du äran när gruppen lyckas?","Du gör mindre väsen av din egen insats. Andra kan minnas beslutet bättre än vem som fick till det."
   ],
   E4: [
-    "Hur mycket aktivitet som brukar fylla din dag.",
-    ["Du beskriver ett lugnare tempo.","Du kan ge en uppgift gott om utrymme.","Täta byten kan kännas påfrestande."],
-    "Hur skiljer sig en ledig dag från en dag med många måsten?",
-    ["Du beskriver en vardag med mycket på gång.","Ett högt tempo kan passa när många saker behöver hända.","Pauser kan försvinna ur kalendern."],
+    "Aktivitetsnivån beskriver tempot i din vardag.",
+    "Du föredrar att ha färre saker på gång. En ledig eftermiddag kan få kretsa kring ett enda ärende och ändå kännas väl använd. När andra bokar in flera stopp på vägen är det värt att säga hur mycket tid du vill ha.",
+    "En full dag med korta ärenden och en hel dag med samma uppgift kan båda vara intensiva. Jämför hur lätt du kom igång igen efter lunch de båda dagarna. Vad gjorde tempot lagom?",
+    "Du fyller gärna dagen med aktiviteter. När flera små saker behöver bli gjorda kan du utnyttja stunden mellan två tider väl. Om ett ärende drar över försvinner samma marginal snabbt.",
+    "C4","Du håller gärna insatsen till vad uppgiften kräver. Antalet aktiviteter säger lite om hur mycket du vill finslipa varje del.","Vilken uppgift får mest av din tid när dagen fylls?","Du lägger dessutom gärna extra arbete på resultatet. Välj vilka delar som förtjänar den tiden."
   ],
   E5: [
-    "Hur gärna du söker spänning och äventyr.",
-    ["Du verkar sällan söka spänning för dess egen skull.","Du kan välja det förutsägbara när andra vill chansa.","Ett ovant försök kan se mer riskabelt ut än det är."],
-    "Vilken osäkerhet känns rolig och vilken känns onödig?",
-    ["Du verkar uppskatta spänning.","Du kan vara villig att prova ett oprövat upplägg.","Det mest lockande alternativet kan få förtur framför det säkraste."],
+    "Spänningssökande rör själva nöjet i fart, ovisshet och äventyr.",
+    "Du väljer sällan en aktivitet för pirrets skull. Inför en resa kan det vara skönt att veta vad som väntar. Om andra vill lämna allt öppet kan ni i förväg enas om var dagen ska sluta.",
+    "En överraskning i ett bekant sammanhang kan kännas helt annorlunda än ett äventyr där du har liten kontroll. Fundera på vad du själv skulle vilja få veta innan du tackar ja.",
+    "Du uppskattar när utgången är oviss. Det kan räcka för att du ska vilja prova en ny aktivitet som andra tvekar inför. Låt också kostnaden i tid och pengar få plats i beslutet när lockelsen är som störst.",
+    "O4","Till vardags trivs du med invanda sätt att göra saker. En utflykt och en ny vardagsrutin ställer olika krav.","Hur ofta längtar du efter omväxling i en helt vanlig vecka?","Du söker också omväxling i vardagen. Ett nytt sätt att göra något välbekant kan vara tillräckligt."
   ],
   E6: [
-    "Hur mycket glädje och positiva förväntningar du beskriver.",
-    ["Du känner igen dig mindre i starka uttryck för glädje.","Du kan ge mer lågmälda positiva upplevelser ett språk.","Andra kan ha svårt att se när du är nöjd."],
-    "När syns det på dig att du har roligt?",
-    ["Du känner igen dig i att ha roligt och visa glädje.","Andra kan lätt se vad du uppskattar.","Entusiasm kan göra invändningar svårare att höra."],
+    "Glädje handlar om hur ofta du känner dig upprymd och visar att du har roligt.",
+    "Stora glädjeuttryck hör till undantagen för dig. När en vän ordnat en fin kväll kan några ord om vad du särskilt uppskattade säga mer än ett leende som lätt går förbi.",
+    "Ett skratt i stunden och en varm känsla långt efteråt är två sätt att uppleva glädje. Vilket av dem märks mest när du kommer hem efter en lyckad kväll?",
+    "Din glädje tar ofta plats. När du skrattar åt något en vän berättar får vännen direkt veta vad som gick hem. I en grupp kan ett entusiastiskt mottagande också få ett preliminärt förslag att låta avgjort.",
+    "O3","Du ägnar mindre uppmärksamhet åt att följa känslor i detalj. Ett konkret minne kan vara lättare att dela.","Vilka detaljer från en bra dag stannar kvar hos dig?","Du uppmärksammar känslor tydligt. Beskriv gärna ögonblicket då stämningen vände."
   ],
   O1: [
-    "Hur gärna tankarna går till egna bilder och föreställningar.",
-    ["Du tycks ägna mindre tid åt dagdrömmar.","Ett konkret exempel kan ge dig en snabb start.","En öppen idéövning kan behöva tydliga ramar."],
-    "Vad brukar sätta fart på din fantasi?",
-    ["Du beskriver en livlig inre bildvärld.","Du kan föreställa dig flera möjliga fortsättningar.","Det kan bli svårt att välja en av alla idéer."],
+    "Fantasi är förmågan du använder när du i tanken prövar hur något skulle kunna bli.",
+    "Du dagdrömmer sällan. När någon vill göra om ett rum kan ett foto eller en enkel skiss ge dig mer att utgå från än ett långt resonemang om möjligheter. Be om ett exempel tidigt i samtalet.",
+    "Vissa idéer går lätt att se framför sig medan andra tar form först när du provar. Minns något du nyligen skapat. Vilken del fanns i huvudet från början och vad upptäckte du under tiden?",
+    "Du tillbringar gärna tid i egna tankevärldar. Långt innan en resa är bokad kan du ha föreställt dig flera sätt att tillbringa första dagen. Be någon välja mellan två av förslagen när alternativen börjar bli många.",
+    "O5","Du föredrar konkreta exempel när en diskussion blir teoretisk.","Vad händer med en idé när du försöker förklara hur den skulle fungera?","Du tycker också om att pröva resonemang. Där kan du undersöka vad som behöver vara sant för att en idé ska fungera."
   ],
   O2: [
-    "Vilken plats konst, poesi och skönhetsupplevelser har för dig.",
-    ["Konst och poesi tycks ha en mindre plats för dig.","Du kan fråga vad något ska användas till när andra diskuterar form.","Konst som ingång till ett samtal kan kännas avlägsen."],
-    "Vilka uttryck fångar din blick utanför ett museum?",
-    ["Du beskriver ett tydligt estetiskt intresse.","Du kan upptäcka detaljer i en bild eller miljö.","En miljö som skaver kan stjäla uppmärksamhet."],
+    "Konstintresse handlar om vilken plats bilder, poesi och skönhetsupplevelser tar i ditt liv.",
+    "De uttrycksformer som frågorna tar upp lockar dig i mindre grad. Om någon vill dela ett konstverk kan berättelsen om varför det betyder något för just den personen bli en bättre ingång till samtalet.",
+    "Det kan vara en enskild textrad eller en viss miljö som fångar dig. Jämför något du har valt att ha framme hemma med något du knappt lägger märke till. Vad fick dig att välja det första?",
+    "Du dröjer gärna kvar vid en bild, en text eller en vacker omgivning. När du inreder ett rum kan du använda ett enda fotografi för att visa andra vilken stämning du vill skapa.",
+    "O3","Börja gärna med det som faktiskt syns eller hörs när någon ber dig beskriva ett intryck.","Vad lägger du först märke till i en miljö du tycker om?","Du känner tydligt hur något berör dig. Ett minne av en plats kan därför vara en bra utgångspunkt för ett samtal om känslor."
   ],
   O3: [
-    "Hur starkt du upplever och uppmärksammar känslor.",
-    ["Du känner igen dig mindre i att uppmärksamma starka känslor.","Du kan börja med händelseförloppet i ett laddat samtal.","En känsloreaktion kan behöva mer tid för att få ett namn."],
-    "Hur snabbt märker du vad du känner efter ett besked?",
-    ["Du verkar ofta lägga märke till känslor.","Du kan sätta ord på en stämning medan den pågår.","Din bild av någon annans känsla kan behöva stämmas av."],
+    "Här handlar det om hur starkt du upplever känslor och hur mycket uppmärksamhet de får.",
+    "Du lägger mindre vikt vid känslornas skiftningar. När ett besked kommer kan det vara enklare att först reda ut vad som hände. Ge dig själv möjlighet att återkomma om du märker först senare vad beskedet betydde.",
+    "En del känslor märks medan ett samtal pågår, andra blir tydliga på vägen hem. När du ändrat uppfattning om ett besked i efterhand, vad var det du då fick syn på?",
+    "Du fångar ofta upp vad som händer inom dig. I ett svårt samtal kan du sätta ord på ögonblicket när du blev besviken. Det ger den andra något konkret att svara på utan att du behöver gissa avsikten.",
+    "A6","När en annan person berörs kan en direkt fråga hjälpa dig att förstå just den personens upplevelse.","Hur tar du reda på vad den andra kände i samma stund?","Du berörs lätt av andras svårigheter. Ge också den andra utrymme att själv beskriva sin reaktion."
   ],
   O4: [
-    "Hur gärna du växlar mellan välkända och nya sätt att göra saker.",
-    ["Du verkar trivas med välbekanta sätt att göra saker.","Det går att bygga vidare på fungerande rutiner.","En plötslig ändring kan behöva en tydlig anledning."],
-    "När känns en ny rutin värd besväret?",
-    ["Du tycks gärna söka variation.","Du kan få syn på nya vägar när en rutin kärvar.","En fungerande rutin kan bytas ut innan den hunnit ge effekt."],
+    "Det här delområdet beskriver hur gärna du byter miljö, vana eller arbetssätt.",
+    "Du återvänder gärna till det välbekanta. En väl inarbetad rutin kan spara många små beslut en stressig morgon. När en rutin tar allt längre tid kan det löna sig att prova ett enda nytt steg.",
+    "Viljan till förändring kan bero på vem som föreslår den. Jämför en vana du själv bytte ut med en ny ordning någon annan införde. Hur lång tid tog det innan du visste vad du tyckte?",
+    "Du söker gärna omväxling. När en arbetsuppgift går på tomgång kan du hitta ett nytt sätt att angripa den. Bestäm vad du vill se hända innan du byter igen, så får också en lovande metod tid att fungera.",
+    "C5","Att komma igång kostar dig en del kraft. Ett tydligt första moment kan underlätta även när upplägget är väl valt.","Vad behöver finnas på plats för att du ska komma igång?","Du brukar omsätta en plan i handling. Det ger dig möjlighet att följa ett försök hela vägen."
   ],
   O5: [
-    "Intresse för abstrakta resonemang och krävande läsning. Här mäts ingen intelligens.",
-    ["Du verkar föredra konkret innehåll framför långa teoretiska resonemang.","Du kan be om ett tillämpbart exempel tidigt.","En idé kan behöva få vara oprövad en stund."],
-    "Vilket ämne skulle du gärna läsa en svår text om?",
-    ["Du verkar uppskatta att arbeta med idéer och teori.","Du kan hålla liv i en svår fråga genom att undersöka antaganden.","Ett samtal kan stanna vid principer när ett konkret svar behövs."],
+    "Intresset för idéer gäller lusten att tänka abstrakt och läsa krävande texter. Frågorna mäter ingen begåvning.",
+    "Du vill gärna se vad ett resonemang betyder i praktiken. Ett verkligt fall kan hjälpa en hel grupp att förstå frågan. Prova gärna tanken på ytterligare ett fall innan ni bestämmer er för en allmän regel.",
+    "Ett svårt resonemang kan bli intressant först när det förklarar något du redan undrar över. Vilken fråga fick dig senast att fortsätta läsa trots att du behövde gå tillbaka flera gånger?",
+    "Du går gärna till botten med en idé. När två personer kommer fram till olika svar kan du bli nyfiken på vilka antaganden de utgår från. Det blir särskilt användbart när samma problem återkommer i olika skepnader.",
+    "C6","Du går samtidigt snabbt till beslut. Lämna utrymme för en invändning innan du väljer.","När har du tänkt tillräckligt för att kunna välja?","Du väger också gärna följderna. En tid för beslut kan hjälpa när det alltid finns en till fråga att ställa."
   ],
   O6: [
-    "Originalets frågor om röstning, rätt och fel samt samhällssyn är kulturberoende.",
-    ["Dina svar ligger mot den lägre änden av originalnyckeln.","Ett konkret exempel kan klargöra vad du vill bevara.","Orden kan betyda olika saker för olika deltagare."],
-    "Vilka av orden i frågorna kändes svåra att översätta till din vardag?",
-    ["Dina svar ligger mot den högre änden av originalnyckeln.","Du kan använda en sakfråga för att tydliggöra vad du vill ompröva.","Skalan kan inte avgöra hur du röstar eller hur tolerant du är."],
+    "Originalets frågor om värderingar blandar politiska ord, röstning och synen på rätt och fel.",
+    "Din poäng ligger i den lägre delen av originalskalan. Två personer kan hamna här av skilda skäl, till exempel för att de tolkar en politisk beteckning olika.",
+    "Mittläget kan rymma helt olika ställningstaganden. Att vara säker på vad som är rätt i en enskild fråga säger lite om hur du ställer dig i nästa.",
+    "Din poäng ligger i den övre delen av originalskalan. En politisk beteckning kan väcka olika associationer beroende på var och när man har mött den.",
+    "O6","", "Värdet ingår i öppenhet. Rapporten drar inga slutsatser om hur du röstar och använder det inte för personliga råd.", ""
   ],
   C1: [
-    "Din egen upplevelse av att kunna slutföra uppgifter med gott resultat.",
-    ["Du beskriver mindre tilltro till att klara uppgifter utan besvär.","En tidig avstämning kan göra stöd lättare att be om.","Tvekan kan göra första steget onödigt stort."],
-    "Vilken uppgift vet du hur du ska börja med?",
-    ["Du verkar lita på din förmåga att få saker gjorda.","Du kan ta dig an en uppgift utan många försäkringar.","Du kan underskatta nyttan av hjälp vid en ny sorts uppgift."],
+    "Tilltro till den egna förmågan handlar om hur säker du känner dig på att klara det du tar dig an.",
+    "Du kan tvivla på att du kommer i mål även med en tydlig uppgift. Be om respons på en tidig version. Då får du veta vilka delar du redan behärskar och var du skulle ha nytta av stöd.",
+    "Det kan vara en sak att veta hur du ska börja och en annan att bedöma om resultatet håller. Tänk på en uppgift du klarade nyligen. När under arbetet blev du säker på att det skulle gå?",
+    "Du litar på att du kan ro en uppgift i hamn. Det gör det lättare att tacka ja innan varje detalj är klar. I ett nytt sammanhang kan någon med erfarenhet hjälpa dig att upptäcka vad som brukar ta längst tid.",
+    "C5","Själva starten är en annan fråga för dig. En första tid i kalendern kan göra skillnad.","Hur ser ditt första steg ut när uppgiften är ny?","Du brukar också komma igång med det du föresatt dig. En tidig avstämning kan då handla om kvaliteten på det du redan gjort."
   ],
   C2: [
-    "Hur gärna du håller ordning på saker i din omgivning.",
-    ["Du verkar ha lättare att lämna saker framme.","Du kan ha det du arbetar med nära till hands.","Gemensamma ytor kan bli svåra för andra att använda."],
-    "Var spelar det störst roll att saker ligger på sin plats?",
-    ["Du tycks uppskatta att saker har en bestämd plats.","Du kan göra ett gemensamt utrymme lätt att hitta i.","Återställning kan ta tid från nästa uppgift."],
+    "Ordningsamhet gäller hur gärna du ger saker en bestämd plats och plockar undan efter dig.",
+    "Du låter gärna sådant du arbetar med ligga framme. En uppslagen bok på bordet kan påminna dig om var du slutade. Delar du ytan med någon kan en egen bricka för pågående arbete göra det enklare för er båda.",
+    "En del ytor kan vara viktiga att hålla fria medan andra får bära spår av dagens arbete. Var börjar du leta när något är borta? Där kan det löna sig att ge saken en fast plats.",
+    "Du vill gärna kunna hitta det du behöver direkt. När andra ska ta över en uppgift kan en ordnad arbetsplats spara många frågor. I en brådskande situation räcker det ibland att ordna just det ni behöver nu.",
+    "C3","Om en gemensam rutin börjar kännas onödig, tala om för de andra vad du vill ändra.","Vilken ordning behöver fler än du kunna lita på?","Du tar överenskommelser på allvar. En enkel gemensam regel kan vara lättare att hålla än flera outtalade förväntningar."
   ],
   C3: [
-    "Hur du beskriver löften, regler och åtaganden.",
-    ["Du känner igen dig mindre i att alltid följa regler och löften.","Ett åtagande kan omprövas när förutsättningar ändras.","Den som räknar med ett löfte behöver tidig information om ändringar."],
-    "Vad gör du när två löften krockar?",
-    ["Du beskriver en stark vilja att hålla det du lovat.","Andra kan få tydliga besked om vad de kan räkna med.","Det kan bli svårt att omförhandla ett för stort löfte."],
+    "Pliktkänsla beskriver hur bindande löften, regler och överenskommelser känns för dig.",
+    "Du lämnar utrymme för att ompröva ett åtagande. Det kan vara rimligt när omständigheterna ändras. Den som byggt sin egen plan på ditt besked behöver få veta i god tid att ni behöver en ny överenskommelse.",
+    "Två löften kan båda vara viktiga och ändå krocka. Tänk på vem du kontaktade först när du senast fick ändra en plan. Vad avgjorde vilket åtagande du höll fast vid?",
+    "Du lägger stor vikt vid att hålla vad du lovat. Den som väntar på din del kan planera sin tid därefter. När ett litet uppdrag växer kan du behöva ta upp villkoren på nytt innan du arbetar vidare.",
+    "A3","Du erbjuder mer sällan hjälp spontant. Det kan underlätta om andra frågar rakt ut vad de behöver få gjort.","När övergår ett erbjudande om hjälp till ett löfte för dig?","Du erbjuder gärna hjälp. Säg hur mycket tid du har redan när du sträcker ut handen."
   ],
   C4: [
-    "Hur mycket ansträngning du brukar lägga på en uppgift.",
-    ["Du verkar oftare stanna när insatsen räcker.","Du kan spara tid när ett enkelt resultat duger.","En uppgift med otydliga krav kan få för lite tid."],
-    "Vilka saker vill du göra lite bättre än vad som krävs?",
-    ["Du tycks gärna lägga extra kraft på det du gör.","Du kan höja kvaliteten även på sista delen av ett arbete.","Det kan vara svårt att avgöra när något är klart."],
+    "Prestationssträvan gäller hur mycket kraft du vill lägga på att nå ett gott resultat.",
+    "Du kan släppa en uppgift när den fyller sitt syfte. Det sparar tid när någon bara behöver ett första förslag. Om ni har olika bilder av vad som räcker, be att få se ett exempel på en färdig version.",
+    "En detalj du själv bryr dig om kan få en extra timme medan du snabbt avslutar en annan uppgift. Vad brukar avgöra när du är nöjd med ett arbete som ingen annan ska bedöma?",
+    "Du arbetar gärna vidare när det redan finns något användbart att visa. Det märks till exempel när du provar en instruktion på någon som aldrig sett den förut. Ta reda på vilken förbättring som spelar störst roll för mottagaren.",
+    "C1","När du tvivlar på resultatet ger respons från mottagaren ett bättre underlag än ännu en egen genomgång.","Hur vet du att din bedömning av kvaliteten stämmer?","Din tilltro till den egna förmågan gör det naturligt att själv föreslå när arbetet är klart."
   ],
   C5: [
-    "Hur du kommer igång och fullföljer en plan.",
-    ["Du beskriver en högre tröskel för att börja eller följa en plan.","En liten startuppgift kan ge snabb återkoppling om vad som behövs.","Ett sent första steg kan göra slutet bråttom."],
-    "Var i en plan brukar det ta stopp?",
-    ["Du verkar ofta kunna omsätta planer i handling.","Du kan hålla arbetet igång efter den första entusiasmen.","En gammal plan kan bli kvar trots att uppgiften har ändrats."],
+    "Självdisciplin handlar om steget från avsikt till handling och om att fortsätta när det tar emot.",
+    "Det kan dröja innan du får fart på en plan. Ett oskrivet brev blir lätt kvar hela veckan. Att skriva första meningen medan ärendet är aktuellt ger dig något att återvända till när du har mer tid.",
+    "Starten och avslutningen kan kräva olika mycket av dig. Om en uppgift ofta blir liggande, se efter vad som hände precis före avbrottet. Saknades ett beslut, tid eller lust att fortsätta?",
+    "Du brukar få saker gjorda även när den första lusten lagt sig. Det är värdefullt i ett arbete som kräver många små insatser. Stanna upp vid en naturlig paus och kontrollera att uppgiften fortfarande behövs.",
+    "N5","Du har dessutom lätt att avstå från något lockande. Använd en ostörd stund till det steg du helst vill ha gjort.","Vad kan få dig att lämna en uppgift mitt i?","När något lockar är det svårt för dig att sluta i tid. Spara gärna det avbrottet tills du nått en tydlig hållpunkt."
   ],
   C6: [
-    "Hur mycket du tänker efter innan du handlar.",
-    ["Du beskriver att du ofta går snabbt till handling.","Små beslut kan bli av medan möjligheten finns.","Ett svårt beslut kan få för lite betänketid."],
-    "Vilka beslut brukar du sova på?",
-    ["Du tycks gärna tänka efter innan du agerar.","Du kan upptäcka följder innan du binder dig.","Även små val kan få vänta på mer information."],
+    "Eftertanke rör hur länge du överväger följderna innan du handlar.",
+    "Du går snabbt från tanke till handling. Ett enkelt val som går att göra om kan vara avklarat på några minuter. När ett ja också binder andra människor är det värt att hinna fråga dem först.",
+    "Hur lätt ett beslut går att ändra kan påverka hur mycket tid du ger det. Vilket av dina senaste val fick vänta över natten? Minns om du fick ny information eller bara behövde tänka i fred.",
+    "Du vill hinna se följderna innan du väljer. Ett erbjudande om en ny uppgift kan få dig att tänka igenom hur nästa månad skulle se ut. Vid mindre val kan du spara tid genom att bestämma vad du behöver veta på förhand.",
+    "N1","Oro inför framtiden tar liten plats. En fråga om vad som skulle kunna gå fel kan komplettera bedömningen.","Vilka frågor ger ny information och vilka återkommer utan att hjälpa dig vidare?","Oro inför framtiden tar plats hos dig. Skilj gärna på det du kan undersöka och det som får vara ovisst."
   ],
   A1: [
-    "I vilken mån du brukar utgå från att andra vill väl.",
-    ["Du tycks vilja ha mer underlag innan du litar på någon.","Du kan be om ett konkret besked innan du förbinder dig.","En kontrollfråga kan uppfattas som misstro."],
-    "Vad behöver du få se innan du litar på en ny kontakt?",
-    ["Du beskriver en benägenhet att lita på andra.","Du kan ge en ny kontakt en chans tidigt.","Viktiga villkor kan förbli outtalade."],
+    "Tillit handlar om vilka avsikter du brukar tillskriva andra när du ännu vet ganska lite om dem.",
+    "Du vill se hur någon handlar innan du ger ett större förtroende. Ett litet gemensamt åtagande kan ge dig den erfarenheten. Förklara gärna varför du ber om en avstämning så att den andra förstår vad du behöver.",
+    "Du kan anförtro en vän något personligt och ändå vilja få en praktisk överenskommelse på pränt. Vad behöver du veta om en ny bekantskap innan du låter personen ta ansvar för något viktigt?",
+    "Du räknar ofta med att andra vill väl. Det kan ge en ny samarbetspartner frihet att hitta sitt eget sätt att lösa uppgiften. En tydlig överenskommelse hjälper även när ni har goda avsikter men olika bilder av målet.",
+    "A4","Du tar gärna strid när något blir fel. En tidig avstämning kan reda ut ett missförstånd innan det växer.","Hur reagerar du när någon bryter en överenskommelse för första gången?","Du undviker gärna hårda motsättningar. Ta upp ett brutet löfte medan händelsen fortfarande är lätt att beskriva."
   ],
   A2: [
-    "Hur du förhåller dig till att vinna fördelar på andras bekostnad.",
-    ["Du känner igen dig i fler av frågorna om att gynna egna intressen på andras bekostnad.","Att se din egen vinning tydligt kan ge dig ett tillfälle att förklara den öppet.","Andra kan få svårt att bedöma om villkoren är rättvisa."],
-    "När blir en egen fördel också en kostnad för någon annan?",
-    ["Du tar oftast avstånd från att utnyttja andra för egen vinning.","Du kan vara tydlig med vilka metoder du vill undvika.","Det kan krävas övning att samtidigt föra fram dina egna behov."],
+    "Frågorna gäller hur du ser på att skaffa dig fördelar på andras bekostnad.",
+    "Du känner igen dig i flera av de sätten att få din vilja igenom. När ni fördelar något ni båda vill ha, pröva att beskriva villkoren från den andras plats. Vilken information skulle du själv vilja ha inför beslutet?",
+    "En förhandling kan se olika ut beroende på vad båda känner till. Tänk på en gång när du hade mer information än den andra. Vad valde du att berätta innan ni kom överens?",
+    "Du tar avstånd från att utnyttja någon för egen vinning. När ni ska dela en kostnad kan du göra villkoren synliga för båda redan från början. Då blir det också lättare att förklara vad du själv vill få ut av uppgörelsen.",
+    "A5","Du berättar gärna vad du själv tillför. Be gärna den andra beskriva sitt bidrag på samma villkor.","Hur väger du din egen insats mot någon annans?","När du sällan framhäver dig själv kan en konkret beskrivning av ditt bidrag hjälpa er att fördela ansvaret."
   ],
   A3: [
-    "Hur mycket tid och omtanke du ger åt andra.",
-    ["Du beskriver mindre utrymme för att hjälpa andra.","Du kan sätta en tydlig gräns för tillgänglighet.","Den som väntar på ett erbjudande om hjälp kan bli utan."],
-    "Vem brukar få din tid när flera ber om hjälp?",
-    ["Du verkar gärna avsätta tid för att hjälpa.","Du kan vara den som tar det första praktiska steget när någon har det svårt.","Du kan hinna lova hjälp innan du vet vad som behövs."],
+    "Hjälpsamhet gäller hur gärna du lägger tid och kraft på att underlätta för andra.",
+    "Du är sparsam med att erbjuda din tid. Det ger utrymme för egna åtaganden. Någon som har svårt att be om hjälp kan uppskatta ett begränsat erbjudande, till exempel att du läser igenom ett brev en gång.",
+    "En förfrågan med ett tydligt slut kan kännas annorlunda än ett löpande ansvar. Tänk på senaste gången du hjälpte någon. Vad fick dig att avgöra hur mycket tid du kunde lägga?",
+    "Du ställer gärna upp. När en vän ska flytta kan du vara den som erbjuder skjuts innan någon hunnit fråga. Ta reda på om det är skjuts, packning eller sällskap som skulle göra störst skillnad just då.",
+    "A6","Du går lättare in i den praktiska frågan än i själva känslan. Fråga gärna hur situationen har varit för den andra.","Vad brukar du lägga märke till först när någon behöver stöd?","Andras svårigheter berör dig lätt. En fråga om vad personen önskar kan avgöra om det är dags att lyssna eller göra något."
   ],
   A4: [
-    "Hur du beskriver bråk, hårda ord och viljan att ge igen.",
-    ["Du känner igen dig mer i att ta strid eller ge igen.","Att märka en konflikt tidigt ger en chans att uttrycka vad som skaver.","Ett hårt svar kan få sakfrågan att försvinna."],
-    "Vad brukar få dig att avbryta ett gräl?",
-    ["Du beskriver att du sällan tar till hårda ord eller ger igen.","En motsättning kan få stanna vid en sakfråga.","En annan person kan missa hur viktig frågan är för dig."],
+    "Den här delen av samarbete handlar särskilt om hur du möter motstånd, gräl och hårda ord.",
+    "Du är beredd att ta strid och ibland ge igen. En motsättning blir då svår att missa. Om ni fastnar i vem som sa vad kan en fråga om vad som behöver ändras föra samtalet framåt.",
+    "Samma invändning kan väcka olika svar i ett enskilt samtal och inför en grupp. När du senast valde att släppa en diskussion, hade ni löst problemet eller behövde ni återkomma?",
+    "Du avstår ofta från att ge igen. Det kan göra det lättare att fortsätta prata även när den andra uttrycker sig hårt. Tala om vilken del du fortfarande invänder mot så att lugnet inte tas för ett ja.",
+    "E3","När du helst låter andra börja kan det hjälpa att skriva ned din viktigaste invändning före mötet.","Vem brukar föreslå hur ni ska gå vidare?","Du tar gärna ledningen. Be båda sidor att formulera vad ni vill ha löst innan du föreslår nästa steg."
   ],
   A5: [
-    "Hur du värderar och framhäver dina egna egenskaper.",
-    ["Du uttrycker en positiv bild av dig själv eller framhäver gärna egna förtjänster.","Du kan ha lätt att beskriva ditt bidrag.","Det kan behövas utrymme för andras insatser i samma berättelse."],
-    "När berättar du gärna om något du gjort bra?",
-    ["Du verkar återhållsam med att framhäva dig själv.","Du kan lämna plats åt andras bidrag.","Den som inte såg arbetet kan missa din del."],
+    "Blygsamhet rör hur du värderar och lyfter fram dina egna förtjänster.",
+    "Du ger dina egna förtjänster utrymme. När någon ska fördela ansvar kan ett tydligt exempel på vad du gjort göra valet enklare. Berätta också om de delar andra gjorde för att helheten skulle fungera.",
+    "Det är ofta enklare att svara på en direkt fråga om sin insats än att själv föra den på tal. Vad skulle en utomstående få veta om din roll om du beskrev senaste gången ni lyckades tillsammans?",
+    "Du gör sällan ett stort nummer av din insats. Då finns det plats att lyfta fram vad andra gjorde. Den som bara ser slutresultatet kan också behöva höra vilken del som var din för att veta vad den kan be dig om nästa gång.",
+    "C1","Du känner viss tvekan inför den egna förmågan. Ett avslutat arbete ger ett konkret exempel att utgå från.","Hur väl motsvarar det du berättar vad du själv tycker att du klarar?","Du litar på att du kan klara en uppgift. Hur mycket du berättar om den förmågan är en annan sak."
   ],
   A6: [
-    "Hur du beskriver din medkänsla med människor i svåra situationer.",
-    ["Du känner igen dig mindre i beskrivningar av att leva dig in i andras problem.","En konkret fråga kan hjälpa dig att ta reda på vilket stöd som behövs.","Den som söker förståelse kan behöva höra att du har lyssnat."],
-    "Vad gör ett problem lättare att leva sig in i?",
-    ["Du verkar lätt beröras av andras svårigheter.","Du kan uppmärksamma vem som drabbas av ett beslut.","Det kan bli tungt att följa flera personers bekymmer samtidigt."],
+    "Medkänsla gäller hur starkt du berörs när andra har det svårt.",
+    "Du känner mindre igen dig i att dras in i andras bekymmer. När någon berättar om en förlust kan en enkel fråga om vad som varit svårast ge dig en ingång. Vänta in svaret innan du erbjuder en lösning.",
+    "Det kan vara lättare att känna med en person du känner väl än med någon du bara läst om. Vilka detaljer gör en annan människas situation begriplig för dig?",
+    "Du berörs lätt av vad andra går igenom. När en grupp ska fatta beslut kan du uppmärksamma vem som får bära följderna. Fråga gärna den det gäller hur den själv ser på saken innan du för dess talan.",
+    "N6","Du behåller ofta överblicken under press. Det kan ge dig tid att lyssna färdigt även en intensiv dag.","Hur mycket utrymme finns det att lyssna när du själv har en krävande dag?","När dina egna krav hopar sig blir det svårare att tänka klart. Bestäm gärna när du har tid att lyssna i lugn och ro."
   ],
   N1: [
-    "Hur lätt tankarna går till det som kan gå fel.",
-    ["Du beskriver relativt lite oro.","Du kan hålla uppmärksamheten på det som händer nu.","En farhåga som någon annan har kan behöva uttalas tydligt."],
-    "Vilka ovissa besked tar mest plats i tankarna?",
-    ["Du verkar snabbt kunna föreställa dig det värsta utfallet.","Du kan få syn på sådant som behöver förberedas.","Även osannolika utfall kan ta tid och kraft."],
+    "Oro gäller hur lätt tankarna söker sig till sådant som kan gå fel.",
+    "Du ägnar sällan mycket tid åt att föreställa dig det värsta. Medan du väntar på besked kan andra saker få din uppmärksamhet. Inför ett beslut med stora följder kan det vara värdefullt att fråga vad någon annan ser för risk.",
+    "Ovisshet tar olika mycket plats beroende på vad som står på spel. Tänk på en gång när du väntade på ett svar. När ledde tankarna till en användbar förberedelse och när gick de runt?",
+    "Du tänker lätt på vad som kan gå snett. Inför en resa kan det få dig att hitta en alternativ väg i god tid. När en reservplan redan finns kan du bestämma vid vilket besked du behöver ta fram den.",
+    "C2","Saker omkring dig får gärna ligga framme. En synlig påminnelse kan vara praktisk inför en viktig dag.","Vad i dina förberedelser gör störst skillnad för hur väntan känns?","Du vill gärna ha saker på plats. En färdigpackad väska kan bli en tydlig signal om att förberedelserna är klara."
   ],
   N2: [
-    "Hur nära till hands irritation och ilska ligger.",
-    ["Du beskriver en hög tröskel för irritation.","Du kan behålla samtalstonen när något går snett.","En liten irritation kan vara svår för andra att upptäcka."],
-    "När går en irritation över i ilska för dig?",
-    ["Du tycks snabbt märka när något väcker ilska.","Reaktionen kan uppmärksamma dig på en viktig gräns.","Tonen kan bli skarpare än du tänkt."],
+    "Ilska beskriver hur lätt något väcker irritation och hur stark reaktionen blir.",
+    "Det krävs en del för att du ska bli arg. Ett klumpigt formulerat besked behöver därför sällan avbryta ett samtal. Om ett litet irritationsmoment återkommer kan du ändå vilja säga till redan andra gången.",
+    "En enstaka försening och ett återkommande brutet löfte kan kännas helt olika. Tänk på senaste gången du blev irriterad. Var det händelsen i sig eller att den upprepades som spelade störst roll?",
+    "Ilskan kan komma snabbt. När någon avbryter dig flera gånger märker du kanske direkt att en gräns är nådd. Ge dig tid att välja vad du vill få ändrat innan du svarar på det sista som sades.",
+    "A4","Du känner igen dig i att ge svar på tal. Hur skarpt du svarar behöver inte motsvara hur arg du blev.","Hur stor del av det du känner märks i ditt svar?","Du håller ofta tillbaka hårda ord. Andra kan behöva höra vad som störde dig även när tonen är vänlig."
   ],
   N3: [
-    "Hur ofta du känner dig nere och hur du trivs med dig själv.",
-    ["Du känner igen dig mindre i beskrivningar av nedstämdhet.","Du kan lägga märke till när ditt vanliga stämningsläge förändras.","En ovanligt tung dag kan vara svår att sätta ord på."],
-    "Vad skiljer en tung dag från en dag när du trivs med dig själv?",
-    ["Du känner igen dig i flera beskrivningar av nedstämdhet eller självkritik.","Att sätta ord på en tung stund kan göra det lättare att berätta vad du behöver.","Ett tillfälligt bakslag kan färga bilden av dig själv."],
+    "Här ingår både stunder av nedstämdhet och hur du ser på dig själv när något går emot dig.",
+    "Du känner sällan igen dig i de tyngre stämningslägena som beskrivs i frågorna. Om en motgång ändå dröjer sig kvar kan det vara hjälpsamt att beskriva för en närstående vad som skiljer dagen från en vanlig dag.",
+    "Att vara besviken på ett resultat och att vara missnöjd med sig själv är olika erfarenheter. Tänk tillbaka på en motgång. Vilka ord använde du om själva händelsen och vilka använde du om dig själv?",
+    "Du känner igen dig i nedstämdhet eller en sträng blick på dig själv. Efter ett bakslag kan en enskild händelse färga bilden av en hel vecka. Beskriv gärna för någon vad som hände och vad som kändes tyngst.",
+    "E6","Stark upprymdhet tar också mindre plats. Lägg märke till stunder av stilla tillfredsställelse när du ser tillbaka på veckan.","Vilken plats fick de goda stunderna när du tänkte tillbaka på veckan?","Du beskriver också stunder av stark glädje. Båda frågorna behövs för att förstå hur en vecka kan kännas."
   ],
   N4: [
-    "Hur bekväm du är med att ta kontakt och få uppmärksamhet.",
-    ["Du beskriver mindre obehag inför social uppmärksamhet.","Du kan ta upp en fråga även när många lyssnar.","Det kan vara lätt att missa hur stort steget är för någon annan."],
-    "När känns det lättast att ta kontakt med någon ny?",
-    ["Du tycks känna en tröskel inför kontakt eller uppmärksamhet.","Du kan planera en lugnare väg in i ett samtal.","Ett önskat möte kan bli uppskjutet."],
+    "Social osäkerhet rör obehaget som kan uppstå när du blir uppmärksammad eller närmar dig någon.",
+    "Du är förhållandevis bekväm när blickarna vänds mot dig. Det kan göra det lätt att fråga om något som flera undrar över. Ge andra möjlighet att höra av sig efteråt om de har svårt att ta ordet där och då.",
+    "Vem som lyssnar kan spela stor roll. Jämför att be en bekant om en tjänst med att ställa en enkel fråga inför en hel grupp. I vilken situation tänkte du mest på hur du skulle uppfattas?",
+    "Det kan ta emot att ta kontakt eller hamna i centrum. På en träff kan det hjälpa att börja med en enda person medan ni väntar på de andra. Då finns det någon att vända sig till när gruppen blir större.",
+    "E1","Du vill också ha tid på dig med nya bekantskaper. Flera korta möten kan passa bättre än ett långt.","När i ett nytt möte brukar du känna dig hemma?","Du brukar snabbt bli bekväm med nya människor. Det första steget och resten av samtalet kan kännas helt olika."
   ],
   N5: [
-    "Hur svårt det känns att stå emot en frestelse eller sluta i tid.",
-    ["Du beskriver att du ofta kan stå emot ett sug.","Du kan hålla fast vid en gräns du valt i förväg.","Det kan vara svårt att uppskatta hur lockande något känns för en annan person."],
-    "I vilket sammanhang är det lättast att hålla en gräns?",
-    ["Du verkar ibland ha svårt att hejda dig när något lockar.","Om du känner igen tillfället går det att göra ett val i förväg.","Det som lockar just nu kan tränga undan en tidigare avsikt."],
+    "Här gäller det hur svårt det är att stå emot något som lockar eller att sluta när du har fått nog.",
+    "Du kan ofta hålla en gräns du bestämt i förväg. Om du valt att se ett avsnitt av en serie är det fullt möjligt att stänga av där. Lägg märke till vad som gör just det beslutet enkelt.",
+    "Det är olika saker att tacka nej från början och att avbryta något som redan är roligt. Tänk på senaste gången du höll på längre än du tänkt. Var fanns ett naturligt tillfälle att sluta?",
+    "Det kan vara svårt att sluta när något är riktigt lockande. Ett avsnitt till kan kosta mer av kvällen än du tänkt. Om du vill ha tid över till annat, välj i förväg vad du ska göra när eftertexterna börjar.",
+    "C6","Du fattar också beslut snabbt. En bestämd paus före nästa val ger dig tid att känna efter.","När är det lättast att bestämma hur mycket som räcker?","Du tänker gärna igenom beslut. Prova att välja en hållpunkt redan innan du börjar."
   ],
   N6: [
-    "Hur du upplever att du kan hantera press i stunden.",
-    ["Du beskriver att du ofta kan behålla lugnet under press.","Du kan hjälpa till att sortera vad som är brådskande.","Andra kanske inte ser när din belastning växer."],
-    "Vilken typ av krav gör det svårast att tänka klart?",
-    ["Du tycks lätt kunna känna dig överväldigad när kraven ökar.","En tydlig reaktion kan hjälpa dig att upptäcka när kraven behöver minska.","Det kan bli svårt att välja vad som ska göras först."],
+    "Känslighet för press handlar om vad som händer med överblicken när kraven stiger.",
+    "Du behåller ofta lugnet när flera saker händer samtidigt. I ett stökigt läge kan du skilja det som kräver svar nu från det som kan vänta. En titt på kalendern kan visa hur full veckan är även när det känns hanterbart.",
+    "Tidspress och motstridiga önskemål kan påverka dig olika. Minns en dag när det blev svårt att prioritera. Behövde du mer tid eller ett besked om vad som fick vänta?",
+    "När flera krav kommer samtidigt kan det vara svårt att välja var du ska börja. Be den som lägger till en uppgift att också säga vad som får vänta. Det ger dig en konkret ordning att följa medan tempot är högt.",
+    "E4","Du föredrar ett lugnare tempo. Ge gärna nästa uppgift en egen starttid.","Hur känns det när tempot är högt men du själv bestämmer ordningen?","Du har gärna mycket på gång. En full dag du själv valt kan kännas annorlunda än flera oväntade krav på en gång."
   ],
 };
