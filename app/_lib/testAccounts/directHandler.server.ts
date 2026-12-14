@@ -1,3 +1,4 @@
+import { ipipEnabled, ipipCapabilities, isIpip, prepareIpip, ipipAmount } from "../../persona/_ipip/commerce.server";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { accountPortalEnabled } from "../accountGate.server";
 import { runCleanupScope } from "../accountCleanupScope.server";
@@ -87,6 +88,7 @@ export function directCustomerHandler(overrides: Partial<typeof defaults> = {}) 
         ...(model.product === "persona_test" && process.env.TEST_ACCOUNTS_PERSONA_V61_ONLY === "true" ? {
           checkoutReportVersions: process.env.TEST_ACCOUNTS_PERSONA_V61_ENABLED === "true" ? ["persona-report-v61-release1","persona-report-v61-release2"] : [],
         } : {}),
+          ...(model.product === "persona_test" && ipipEnabled() ? ipipCapabilities() : {}),
           checkout,
         };
       }), consentVersion, guestRecovery: guestRecoveryEnabled() });
@@ -111,8 +113,12 @@ export function directCustomerHandler(overrides: Partial<typeof defaults> = {}) 
         if (body.consent !== guestProcessingConsentVersion) return respond(neutral, 400);
         if (!await d.health()) return respond(neutral, 503); // do not sell a new account-saving flow during a known cleanup outage
         const isV61 = product === "persona_test" && ["persona-report-v61-release1","persona-report-v61-release2"].includes(String((body.payload as { reportVersion?: unknown } | null)?.reportVersion));
-        if (product === "persona_test" && process.env.TEST_ACCOUNTS_PERSONA_V61_ONLY === "true" && !isV61) return respond(neutral, 503);
-        if (isV61) (await import("./personaV61Commerce.server")).prepareV61Checkout(body.payload);
+        const ipip = isIpip(product, (body.payload as {reportVersion?:unknown} | null)?.reportVersion);
+        if (product === "persona_test" && ipipEnabled() !== ipip) return respond(neutral, 503);
+        if (product === "persona_test" && process.env.TEST_ACCOUNTS_PERSONA_V61_ONLY === "true" && !isV61 && !ipip) return respond(neutral, 503);
+        if (ipip && body.expectedAmount !== ipipAmount) return respond(neutral, 409);
+        if (ipip) prepareIpip(body.payload);
+        else if (isV61) (await import("./personaV61Commerce.server")).prepareV61Checkout(body.payload);
         else model.parse(body.payload); // complete versioned answers; paid/email/owner fields are not purchase proof
         const config = d.paymentConfig(product), stripe = d.stripeClient();
         const live = config.live !== false;
@@ -120,7 +126,7 @@ export function directCustomerHandler(overrides: Partial<typeof defaults> = {}) 
         if (!live && (process.env.VERCEL_ENV !== "preview" || conversionSandboxStudy()?.product !== product
           || !overrides.paymentConfig || !overrides.stripeClient)) throw new Error("Sandbox checkout unavailable");
         const price = await stripe.prices.retrieve(config.price);
-        if (price.livemode !== live || !price.active || price.type !== "one_time" || price.unit_amount !== model.amount || price.currency !== "sek") throw new Error("Price unavailable");
+        if (price.livemode !== live || !price.active || price.type !== "one_time" || price.unit_amount !== (ipip ? ipipAmount : model.amount) || price.currency !== "sek") throw new Error("Price unavailable");
         const supplied = request.headers.get("x-test-possession") ?? "";
         const secret = /^[A-Za-z0-9_-]{43}$/.test(supplied) ? supplied : randomBytes(32).toString("base64url");
         const id = await d.store.createAttempt(product, body.payload, secret, config.price, guestProcessingConsentVersion);

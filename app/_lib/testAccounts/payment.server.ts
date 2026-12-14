@@ -1,9 +1,10 @@
+import { isIpip, ipipAmount } from "../../persona/_ipip/commerce.server";
 import Stripe from "stripe";
 import { configuredPriceIdsForProduct } from "../paymentProductCatalog.server";
 import { adapter } from "./adapter";
 import { npfCurrentPrice, npfReportAmount } from "../../_content/npfPricing";
 
-export type PaymentBinding = { id: string; product: string; session_id: string; price_id: string; live_mode: boolean };
+export type PaymentBinding = { id: string; product: string; session_id: string; price_id: string; live_mode: boolean; report_version?: string };
 export function stripeClient() {
   const key = process.env.STRIPE_SECRET_KEY?.trim();
   if (!key) throw new Error("Payment unavailable");
@@ -21,7 +22,7 @@ export async function verifyPayment(binding: PaymentBinding, stripe = stripeClie
   const model = adapter(binding.product);
   // Historical account reads use the product allowlist, not the currently selected checkout Price.
   if (!configuredPriceIdsForProduct(model.product).includes(binding.price_id) || !binding.live_mode) throw new Error("Payment denied");
-  const amount = npfReportAmount(model.product, binding.price_id, model.amount);
+  const amount = isIpip(binding.product,binding.report_version) ? ipipAmount : npfReportAmount(model.product, binding.price_id, model.amount);
   const session = await stripe.checkout.sessions.retrieve(binding.session_id);
   const items = await stripe.checkout.sessions.listLineItems(binding.session_id, { limit: 2 });
   const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;

@@ -1,3 +1,4 @@
+import { isIpip, openIpip } from "../../persona/_ipip/commerce.server";
 import { adapter, assertFlag, consentVersion } from "./adapter";
 import { resolvePersonaVersion } from "../../persona/_domain/registry";
 import { context, matchesSecret, seal, unseal } from "./crypto.server";
@@ -16,6 +17,10 @@ export async function notErased(generation: string, identity: string) {
 }
 async function payload(row: { product: string; question_version: string; report_version: string; ciphertext: string }, id: string, owner?: string, purchase?: string) {
   const model = adapter(row.product);
+  if (isIpip(row.product, row.report_version)) {
+    const data = unseal(row.ciphertext, context(row, id, owner, purchase));
+    return { data, result: openIpip(data, row.question_version) };
+  }
   if (row.product === "persona_test" && ["persona-report-v61-release1","persona-report-v61-release2"].includes(row.report_version)) {
     if (row.question_version !== "persona-questions-v3") throw new Error("Unsupported report version");
     const data = unseal(row.ciphertext, context(row, id, owner, purchase));

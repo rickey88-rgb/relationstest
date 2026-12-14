@@ -1,3 +1,4 @@
+import { isIpip, sendDelivery } from "../../persona/_ipip/commerce.server";
 import { createHmac, randomBytes } from "node:crypto";
 import { db, attempt, type Attempt } from "./store.server";
 import { secretHash } from "./crypto.server";
@@ -38,6 +39,7 @@ export async function indexGuestRecovery(sessionId: string) {
       and not exists(select 1 from public.test_account_purchases p where p.id=a.id)
       and not exists(select 1 from public.test_account_erasure_receipts e where e.generation_id=a.analysis_id)
     on conflict(attempt_id) do nothing`;
+  if(isIpip(row.product,row.report_version)) await sendDelivery(email,row.id);
 }
 
 type Grant={attempt_id:string;email_hash:string;token_expires_at:Date;browser_hash_at_issue:string};

@@ -6,7 +6,8 @@ export const productConsentVersion = "internal-products-v2";
 export const progressMetrics = [[25, "test_progress_25"], [50, "test_progress_50"], [75, "test_progress_75"]] as const;
 const testMetrics = ["test_start", "test_complete", "free_result_view", "premium_offer_view", "paywall_view",
   "test_checkout", ...progressMetrics.map(([, event]) => event)] as const;
-export const productMetrics = ["product_landing_view", ...testMetrics, "book_checkout_start"] as const;
+const personaMetrics = ["persona_start_click", "persona_more_click", "persona_share_preview", "persona_share_save", "persona_share_native"] as const;
+export const productMetrics = [...personaMetrics, "product_landing_view", ...testMetrics, "book_checkout_start"] as const;
 export type ProductMetric = typeof productMetrics[number];
 const npfStatisticsProducts = ["adhd_test", "autism_test", "audhd_test", "audhd_test_no"] as const;
 export type NpfStatisticsProduct = typeof npfStatisticsProducts[number];
@@ -41,6 +42,7 @@ testLandingProducts.set("/ar-min-relation-sund", "healthy_relationship_test");
 testLandingProducts.set("/roda-flaggor-relation-test", "red_flags_quickcheck");
 
 export function isProductMetricFor(product: string, metric: unknown): metric is ProductMetric {
+  if (product === "persona_test" && (metric === "free_result_view" || personaMetrics.some(m => m === metric))) return true;
   if (bookProductIds.has(product)) return metric === "product_landing_view" || metric === "book_checkout_start";
   if (Object.hasOwn(freeTestProducts, product)) {
     return metric === "product_landing_view" || metric === "free_result_view" || metric === "test_start"
