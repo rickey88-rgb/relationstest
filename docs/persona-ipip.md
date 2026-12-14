@@ -1,5 +1,7 @@
 # Persona 2.0 för produktgranskning
 
+**Uppdatering 14 december 2026** · [Premiumrapportens andra utgåva](persona-ipip-premium-2.md) ersätter uppgifterna nedan om rapportversion, diagram, kombinationsurval, exempel och rapportprov. Den här sidan beskriver den första leveransen och dess plattformsintegration.
+
 Arbetet ligger i `codex/persona-2` från `persona-pre-2.0-20261214` (2807769). Granskningen avser den lokala utvecklingsversionen. Inga produktionsdata, hemligheter eller pågående Kontrollcenter-ändringar följde med. Ingen driftsättning eller migrering har gjorts mot en extern miljö.
 
 ## Öppna och prova

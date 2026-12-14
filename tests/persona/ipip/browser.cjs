@@ -11,6 +11,7 @@ fs.mkdirSync(folder,{recursive:true});
   try {
     const page=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,isMobile:true});
     const errors=[],external=[];
+    page.on("console",m=>{if(m.type()==="error"&&/hydrat/i.test(m.text()))errors.push("Hydration mismatch");});
     page.on("pageerror",e=>errors.push(e.name+":"+e.message.slice(0,70)));
     await page.route("**/*",route=>{
       const u=new URL(route.request().url());
@@ -21,6 +22,8 @@ fs.mkdirSync(folder,{recursive:true});
     const shot=async n=>page.screenshot({path:folder+"/"+n+".png"});
     const button=name=>page.getByRole("button",{name,exact:true});
     await page.goto(base);
+    assert.equal(await page.locator("h1").textContent(),"Vem är du egentligen?");
+    assert.ok(await page.locator("header svg path").count()>4);
     await page.getByText("Inte övertygad?",{exact:true}).click();
     await page.waitForURL(base+"#rapport");
     await check();
@@ -71,6 +74,17 @@ fs.mkdirSync(folder,{recursive:true});
     const [pdf]=await Promise.all([page.waitForEvent("download"),button("Hämta PDF ↓").click()]);
     await pdf.saveAs(folder+"/report.pdf");
     assert.equal(fs.readFileSync(folder+"/report.pdf").subarray(0,5).toString(),"%PDF-");
+    const [brief]=await Promise.all([page.waitForEvent("download"),button("Spara sammanfattningen som PDF ↓").click()]);
+    await brief.saveAs(folder+"/brief.pdf");
+    assert.equal(fs.readFileSync(folder+"/brief.pdf").subarray(0,5).toString(),"%PDF-");
+    for(const profile of ["variation","kontrast","samspel","tempo","fokus","neutral"]){
+      await page.goto(base+"/dev-ipip?profil="+profile);
+      await page.getByText("PERSONA – DIN PROFIL I KORTHET",{exact:true}).waitFor();
+      assert.equal(await page.locator("#kapitel-1 h3").count(),31);
+      assert.equal(await page.locator("#kapitel-0 svg polygon").count(),5);
+      assert.equal(await page.locator("#kapitel-10 svg polygon").count(),5);
+      await check();
+    }
     for(const width of [320,360,390,428,768,1280]){
       await page.setViewportSize({width,height:840});
       for(const path of ["","/test","/dev-ipip"]){
