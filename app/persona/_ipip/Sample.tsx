@@ -1,30 +1,32 @@
+import { cache } from "react";
 import { example } from "./example";
 import { Chart } from "./Chart";
-import { chapters } from "./settings";
+import { Radar } from "./Radar";
+import { letters, title } from "./visuals";
 import s from "./persona.module.css";
+
+// Share the fictional report across the two server-rendered sales components.
+const preview=cache(()=>example("variation"));
 export default function Sample(){
-  // Preserve the approved public excerpt independently of premium chapter ordering.
-  const report=example(), facets=report.sections[1].blocks;
-  const pair={
-    title:"Variation och ordning",bars:["O4","C2"].map(code=>facets.find(b=>b.bars?.[0].code===code)!.bars![0]),
-    body:"Du tycks vilja prova nya sätt och samtidigt ha ordning omkring dig. Ett experiment kan kännas lättare när materialet ligger på sin plats och det går att återgå till det gamla.",
-    note:"Byt en del av en rutin under tre dagar och låt resten vara sig likt. Jämför tidsåtgång och hur lätt det var att börja."
-  };
+  const report=preview();
+  const pair=report.sections[8].blocks.find(b=>b.bars?.map(bar=>bar.code).join() === "E3,C6")!;
   return <div className={s.sample}>
-    <div className={s.page}>
-      <p className={s.kicker}>Grundresultat · Fiktivt exempel</p>
-      <h3>Fem personlighetsdrag</h3>
-      <Chart bars={report.overview.bars} labels/>
-      <p className={s.fine}>Poängen visar en plats på skalan från 0 till 100. Ingen jämförelse med andra personer görs.</p>
+    <div className={s.page+" "+s.radarPage}>
+      <p className={s.kicker}>Fiktivt exempel · Kapitel A</p>
+      <h3>Personlighetsradar</h3>
+      <Radar bars={report.overview.bars} preview/>
     </div>
-    <div className={s.page}>
-      <p className={s.kicker}>Premium · Samma exempelprofil</p>
-      <h3>{pair.title}</h3>
-      <Chart bars={pair.bars}/>
-      <p>{pair.body}</p><p className={s.note}>{pair.note}</p>
+    <div className={s.page+" "+s.excerpt}>
+      <p className={s.kicker}>Samma profil · Kapitel I</p>
+      <h3>Initiativ och eftertanke</h3>
+      <Chart bars={pair.bars!}/>
+      <p className={s.kicker}>Ur helhetsanalysen · Kapitel J</p>
+      <blockquote>”Du kan formulera det första förslaget långt innan du är färdig med din egen bedömning. För den som lyssnar låter det lätt som om du redan valt.”</blockquote>
+      <p className={s.note}><b>Prova nästa gång</b> {pair.note}</p>
     </div>
   </div>;
 }
 export function Contents(){
-  return <ol className={s.contents}>{chapters.map((c,i)=><li key={c}><b>{String.fromCharCode(65+i)}</b>{c}</li>)}</ol>;
+  const chapters=[...preview().sections.map(section=>section.title),title];
+  return <ol className={s.contents} aria-label="Premiumrapportens tio kapitel">{chapters.map((c,i)=><li key={c}><b>{letters[i]}</b>{c}</li>)}</ol>;
 }

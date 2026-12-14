@@ -34,7 +34,7 @@
 .hero .kicker{display:flex;align-items:center;gap:14px}
 .hero .kicker:before{content:"";width:32px;height:1px;background:var(--gold)}
 .lead{max-width:660px;font-size:clamp(18px,1.42vw,21px);line-height:1.57;color:#435e5d}
-.hero .lead{max-width:495px}
+.hero .lead{max-width:495px;text-wrap:pretty}
 .art{width:104%;max-width:none;transform:translateX(1%);height:auto}
 .actions{gap:14px;flex-wrap:wrap;margin:32px 0 17px}
 .primary,.secondary{display:inline-flex;justify-content:center;align-items:center;gap:24px;border-radius:999px;min-height:56px;padding:13px 26px;font:bold 16px/1.4 Arial,sans-serif;transition:background .18s,color .18s}
@@ -52,10 +52,30 @@
 .facts dt{color:#415e5b;font-size:15px}
 .section,.split,.faq{padding-block:clamp(68px,8vw,118px)}
 .section>.lead{margin-top:22px}
+.section h2 em,.offer h2 em{color:var(--accent);display:inline-block}
+.band h2 em{color:#f0d2a3}
+.band .split{align-items:center}
+.band .split>div>p{max-width:510px}
+.hero .fine span{display:inline-block}
+.band .price{display:flex;align-items:center;gap:18px;margin-top:24px}
+.price span{border-left:1px solid #799390;padding-left:18px;font-size:14px;line-height:1.45}
+.price strong{white-space:nowrap}
+.offer .toCheckout{margin-top:20px}
+.offer .checkout{scroll-margin-top:24px}
 .sample{gap:24px;margin-block:36px;align-items:stretch}
 .page,.checkout,.reading{background:#fff;border:1px solid var(--line);border-radius:24px;padding:clamp(24px,3.3vw,48px)}
 .page+.page{background:#f3eee1;border-color:#ebe2cd}
 .page .kicker{font-size:11px}
+.radarPage{background:linear-gradient(145deg,#e6f0e9,#fffdf9);display:flex;flex-direction:column;justify-content:center}
+.excerpt{display:flex;flex-direction:column;justify-content:center}
+.excerpt .chart{margin:28px 0 34px}
+.excerpt .chart+.kicker{padding-top:27px;border-top:1px solid #d6cbb6;margin-bottom:12px!important}
+.excerpt blockquote{margin:0;font:normal clamp(20px,1.66vw,25px)/1.44 Georgia,serif;letter-spacing:-.018em}
+.excerpt .note{font-size:16px;margin-top:24px;padding-left:14px;text-wrap:pretty}
+.excerpt .note b{display:block}
+.excerpt .chart>div:first-child .track div{background:#a54632}
+.excerpt .chart .track div:after{background:inherit}
+@media(min-width:761px) and (max-width:980px){.radarPage,.excerpt{padding:24px}}
 .page h2{font-size:clamp(28px,3.2vw,40px)}
 .note{color:#235e53;border-left:2px solid #ca975d;padding-left:16px}
 .textLink,.checkout a,.examples nav a,.storage summary,.storage button{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}

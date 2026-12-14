@@ -63,6 +63,13 @@
 .summary>div{border-top:1px solid #bdcfc5;padding-top:16px}
 .summary b{display:block;font:normal 25px Georgia,serif;margin-bottom:12px}
 .summary p{margin:4px 0!important}
+/* The sales excerpt sits in a narrower column than the full report. */
+.radar.preview{background:none;display:block;margin:10px 0 0;padding:0}
+.radar.preview svg{width:clamp(195px,17vw,224px)}
+.radar.preview>div>div{padding:5px 0;font-size:15px}
+.radar.preview b{font-size:21px}
+.radar.preview i{width:22px;height:22px;font-size:12px}
+.radar.preview p{margin-top:12px;font-size:11px}
 @media(max-width:760px){
   .hero,.map,.radar,.group>div,.domains>div{display:block}
   .hero{position:relative;padding:30px 22px}

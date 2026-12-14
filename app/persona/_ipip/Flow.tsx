@@ -134,18 +134,23 @@ function Result({answers,sample,contents,saving}:Parts&{answers:number[];saving:
     <div className={s.sample}>
       <div className={s.page}><p className={s.kicker}>Dina fem dimensioner</p><Chart bars={result.bars} labels/><p className={s.fine}>{explanation}</p></div>
       <div className={s.page}><p className={s.kicker}>En insikt att ta med dig</p><h2>{result.insight.title}</h2><p>{result.insight.text}</p>
-        <a href="#premium" className={s.textLink}>Se vad premiumrapporten innehåller ↓</a></div>
+        <a href="#premium" className={s.textLink}>Upptäck Persona Premium ↓</a></div>
     </div>
     <Card result={result}/>
     <section ref={paywall} id="premium" className={s.offer}>
-      <p className={s.kicker}>Persona Premium</p><h2>Så samspelar dina personlighetsdrag</h2>
-      <p className={s.lead}>Gå från fem skalor till 30 personliga tolkningar. Utforska hur du fattar beslut, reagerar under press och möter andra i ett svårt samtal. Få konkreta förslag att prova under två veckor.</p>
+      <p className={s.kicker}>Persona Premium · {offer.sek} kr</p>
+      <h2>Din personlighet i <em>tio kapitel.</em></h2>
+      <p className={s.lead}>Ditt grundresultat visar fem dimensioner. I Persona Premium ser du dem tillsammans i din personlighetsradar och får en personlig tolkning av alla 30 delområden.</p>
+      <p className={s.lead}>I den fördjupade helhetsanalysen ser du hur dina styrkor, behov och blinda fläckar hänger ihop. Ta med dig konkreta råd till nästa svåra beslut eller viktiga samtal.</p>
+      <a className={s.textLink+" "+s.toCheckout} href="#kop-rapport">Gå till köp · {offer.sek} kr ↓</a>
       <div className={s.columns}>{contents}</div>
-      <h3>Se hur en fördjupning kan se ut</h3>
+      <h3>Så kan två drag samspela</h3>
       {sample}
-      <a href="/persona/dev-ipip" target="_blank" rel="noreferrer" className={s.textLink}>Läs en hel fiktiv rapport i ny flik ↗</a>
-      <div className={s.checkout}>
-        <h3>Din rapport för {offer.sek} kr</h3><p>Engångsbetalning. Nio kapitel på webben och som PDF. Du får ett mejl med instruktioner när rapporten är klar.</p>
+      <a href="/persona/dev-ipip" target="_blank" rel="noreferrer" className={s.textLink}>Öppna hela exempelrapporten i en ny flik ↗</a>
+      <div className={s.checkout} id="kop-rapport">
+        <h3>Din rapport för {offer.sek} kr</h3><p>En betalning ger dig alla tio kapitel. Läs på webben eller ladda ned hela rapporten som PDF.</p>
+        <p>Ladda också ned sammanfattningen <b>Din profil i korthet</b> som en separat PDF. Där har du din radar, dina styrkor och dina nästa steg på en sida.</p>
+        <p className={s.fine}>Inget abonnemang. Du får ett mejl med instruktioner när rapporten är klar.</p>
         <Checkout answers={answers} saving={saving}/>
       </div>
     </section>
