@@ -10,7 +10,7 @@ import { overview, rank, type Overview } from "./overview";
 export type Bar = {name:string; scale:number};
 export type Block = {title:string; body:string; bars?:Bar[]; note?:string; opportunity?:string; caution?:string; conditional?:boolean};
 export type Chapter = {title:string; intro:string; blocks:Block[]};
-export type Report = {reportVersion:string; questionVersion:string; scoringVersion:string; overview:Overview; sections:Chapter[]};
+export type Report = {sample?:boolean; reportVersion:string; questionVersion:string; scoringVersion:string; overview:Overview; sections:Chapter[]};
 export function buildReport(answers:unknown): Report {
   const p = complete(answers), free = overview(p);
   const bar = (code:Facet) => ({name:facetNames[code],scale:p.facets[code].scale});
@@ -70,7 +70,7 @@ export function buildReport(answers:unknown): Report {
   const guide=allNeutral?"Du valde mittalternativet på samtliga frågor. Alla fasetter får därför samma poäng. Läs exemplen som två tänkbara lägen att jämföra. ":
     "Vid mittvärden får du exempel från varsin ände av skalan att fundera över. ";
   const sections=[
-    section(0,free.summary,[...free.bars.map(b=>({title:b.name,body:b.text,bars:[b],note:b.raw+" av 120 råpoäng"})),
+    section(0,"Varje dimension bygger på 24 svar och kan ge 24 till 120 råpoäng. De fem skalorna står för olika saker. Läs dem var för sig innan du jämför dem.",[...free.bars.map(b=>({title:b.name,body:b.text,bars:[b],note:b.raw+" av 120 råpoäng"})),
       {title:"När två drag möts",body:"Läs "+free.bars[0].name.toLowerCase()+" tillsammans med "+free.bars[3].name.toLowerCase()+". Att söka kontakt och att anpassa sig till andra är olika sidor av ett samtal. "+(p.dimensions.E.scale>=62.5 && p.dimensions.A.scale<=37.5?"Du kan gärna ta plats och samtidigt hålla fast vid det du själv vill.":p.dimensions.E.scale<=37.5 && p.dimensions.A.scale>=62.5?"Du kan ge stort utrymme åt andra utan att själv vilja stå i centrum.":"Lägg märke till om den som oftast inleder ett samtal också är den som först föreslår en kompromiss."),bars:[free.bars[0],free.bars[3]]}]),
     section(1,"Sex fasetter hör till varje dimension. Fyra svar ger mellan 4 och 20 råpoäng per fasett. Små skillnader är osäkra. "+guide,facets),
     section(2,"Här är sätt att använda några av de sidor som framträder tydligast i dina svar. Leta efter egna exempel innan du drar slutsatser.",highlights("strength")),

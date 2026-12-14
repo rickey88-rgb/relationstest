@@ -151,4 +151,3 @@ function Result({answers,sample,contents,saving}:Parts&{answers:number[];saving:
     </section>
   </>;
 }
-

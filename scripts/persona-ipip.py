@@ -81,4 +81,3 @@ if options.write:
     dest.write_text(out, encoding="utf-8")
 assert dest.read_text(encoding="utf-8") == out
 print("Snapshot OK")
-

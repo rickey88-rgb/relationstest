@@ -66,4 +66,3 @@ export function overview(p: Profile) {
   return {bars,summary,insight:{title:insight.title,text:insight.text}};
 }
 export type Overview = ReturnType<typeof overview>;
-

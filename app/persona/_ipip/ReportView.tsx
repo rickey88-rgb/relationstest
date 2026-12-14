@@ -18,7 +18,7 @@ export default function ReportView({report}:{report:Report}){
   }
   return <article className={s.report}>
     <header className={s.cover}>
-      <p className={s.kicker}>Persona &nbsp; / &nbsp; Big Five</p>
+      <p className={s.kicker}>Persona &nbsp; / &nbsp; Big Five{report.sample?" / Fiktivt exempel":""}</p>
       <h1>Din personliga rapport</h1>
       <p>{report.overview.summary}</p>
       <button className={s.primary} type="button" disabled={busy} onClick={save}>{busy?"Skapar PDF…":"Hämta PDF ↓"}</button>

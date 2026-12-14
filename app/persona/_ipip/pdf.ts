@@ -51,10 +51,11 @@ export async function pdf(report:Report){
   doc.setFillColor(ink).rect(0,0,210,297,"F");
   for(let i=0;i<22;i++)doc.setDrawColor(i%4===0?gold:"#43746D").setLineWidth(.27).ellipse(171-i*1.6,49+i*1.2,54-i,73-i*1.75);
   y=30;text("P E R S O N A",13,paper,true);
+  if(report.sample)text("Fiktivt exempel",10,"#F1CA92",true);
   y=119;text("Din personliga",38,paper,false,true);text("rapport",38,paper,false,true);
   y=178;text("Big Five    /    120 påståenden    /    30 fasetter",12,"#F1CA92",true);
   y=209;text(report.overview.summary,13,paper);
-  y=271;text("Relationsvarning.se   /   Personligt exemplar",10,paper);
+  y=271;text(report.sample?"Relationsvarning.se   /   Exempel med fiktiva svar":"Relationsvarning.se   /   Personligt exemplar",10,paper);
   newPage("Läsguide");y=44;text("Så läser du din profil",26,ink,false,true);
   y+=4;text(explanation);text("Du har svarat på den svenska arbetsversionen av Johnsons IPIP-NEO-120. Översättningen är under granskning. Se tolkningarna som underlag för reflektion. Testet ger ingen diagnos.");
   y+=12;
@@ -80,7 +81,7 @@ export async function pdf(report:Report){
   const pages=doc.getNumberOfPages();
   for(let i=2;i<=pages;i++){
     doc.setPage(i);line(280);doc.setFont("helvetica","normal").setTextColor(muted).setFontSize(9);
-    doc.text("Relationsvarning.se   /   Privat rapport",23,287);doc.text(i+"   /   "+pages,187,287,{align:"right"});
+    doc.text(report.sample?"Relationsvarning.se   /   Fiktivt exempel":"Relationsvarning.se   /   Privat rapport",23,287);doc.text(i+"   /   "+pages,187,287,{align:"right"});
   }
   return doc;
 }
