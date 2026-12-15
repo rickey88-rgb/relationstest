@@ -23,12 +23,16 @@ function Session(parts:Parts){
   const timer=useRef<number|null>(null);
   const heading=useRef<HTMLHeadingElement>(null);
   const history=useRef<number[]>([]);
+  const wasResult=useRef(false);
   useEffect(()=>{
     return ()=>{if(timer.current!==null)window.clearTimeout(timer.current);};
   },[]);
   useEffect(()=>{
+    const returningFromResult=wasResult.current&&!draft.result;
+    wasResult.current=draft.result;
     heading.current?.focus({preventScroll:true});
-    if(draft.result || window.scrollY>80)window.scrollTo(0,0);
+    const touch=window.matchMedia("(pointer: coarse)").matches;
+    if(draft.result || ((touch || returningFromResult) && window.scrollY>80))window.scrollTo(0,0);
   },[draft,analysing]);
   function persist(d:Draft){
     try{saveDraft(d);}
@@ -81,6 +85,7 @@ function Session(parts:Parts){
   function reset(){
     cancel();history.current=[];restartProductMetrics("persona_test");
     setSaving(false);setDraft(blank());setError("");
+    if(window.scrollY>80)window.scrollTo(0,0);
     try{removeDraft();}catch{setError("Det gick inte att radera den lokala kopian. Kontrollera webbplatsdata i din webbläsare.");}
   }
 
