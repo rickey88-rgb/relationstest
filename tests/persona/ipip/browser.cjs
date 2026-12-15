@@ -96,15 +96,15 @@ fs.mkdirSync(folder,{recursive:true});
     const chapters=premium.getByText("Se alla tio kapitel",{exact:true});
     const excerpt=premium.getByText("Se ett utdrag ur rapporten",{exact:true});
     await shot("premium");
-    const cover=premium.getByRole("link",{name:/Öppna en fiktiv exempelrapport/});
+    assert.equal(await page.locator('a[href*="/persona/dev-"]').count(),0);
+    const cover=premium.getByRole("img",{name:/Fiktivt exempel på rapport och sammanfattning/});
     for(const width of [320,375,768,1280]){
       await page.setViewportSize({width,height:844});
       await check();
       assert.ok(await cover.evaluate(node=>{
         const link=node.getBoundingClientRect();
         const radar=node.querySelector("svg[role=img]").getBoundingClientRect();
-        const label=node.lastElementChild.getBoundingClientRect();
-        return radar.width>0 && radar.right<link.right && radar.bottom<label.top;
+        return radar.width>0 && radar.right<link.right && radar.bottom<link.bottom;
       }));
     }
     await page.setViewportSize({width:375,height:812});

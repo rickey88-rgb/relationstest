@@ -75,7 +75,6 @@ export default function Results({heading,profile,answers,sample,contents,preview
       <details className={r.example}>
         <summary>Se ett utdrag ur rapporten</summary>
         {sample}
-        <a href="/persona/dev-ipip" target="_blank" rel="noreferrer" className={s.textLink}>Läs hela exempelrapporten i en ny flik ↗</a>
       </details>
     </section>
     <Card result={result}/>

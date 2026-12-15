@@ -34,7 +34,7 @@ export default function Checkout({answers,saving}:{answers:number[];saving:boole
     {!saving&&<p className={s.fine}>Välj lokal sparning nedan innan du går vidare om du vill kunna återvända till svaren efter ett avbrutet köp.</p>}
     <button type="submit" className={s.primary} disabled={!available||!consent||busy}>{busy?"Öppnar Stripe…":"Köp min rapport för "+offer.sek+" kr →"}</button>
     <p className={s.fine}>Betala med Stripe utan konto. Du får ett mejl med instruktioner när rapporten är klar. <a href="/villkor" target="_blank" rel="noreferrer">Köpvillkor</a></p>
-    {!available&&<p role="status">Köp är stängt i den här miljön. Du kan <a href="/persona/dev-ipip" target="_blank" rel="noreferrer">läsa exempelrapporten här ↗</a>.</p>}
+    {!available&&<p role="status">Köp är stängt i den här miljön.</p>}
     {error&&<p role="alert">Betalningen kunde inte starta. Försök igen eller kontrollera ditt köp på Mina sidor.</p>}
     {pendingPurchases().some(x=>x.product==="persona_test")&&<a href="/mina-sidor">Redan betalat? Öppna ditt köp på Mina sidor</a>}
   </form>;

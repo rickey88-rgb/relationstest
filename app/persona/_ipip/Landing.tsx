@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 import { offer,title,description } from "./settings";
 import Shell from "./Shell";
 import { Start } from "./Start";
@@ -39,7 +38,6 @@ export default function PersonaLanding(){
       <h2>Först att ta ordet. <em>Sist att bestämma dig?</em></h2>
       <p className={s.lead}>Du lägger fram en idé för att få igång ett samtal. De andra hör ett färdigt beslut. Se hur två personlighetsdrag kan förklara missförståndet.</p>
       <Sample/>
-      <Link href="/persona/dev-ipip" className={s.textLink}>Läs hela exempelrapporten ↗</Link>
     </section>
     <section className={s.band}><div className={s.split}>
       <div><p className={s.kicker}>Persona Premium</p><h2>Tio kapitel om <em>dig.</em></h2>

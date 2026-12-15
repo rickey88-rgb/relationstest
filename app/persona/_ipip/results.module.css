@@ -41,11 +41,10 @@
 .hook a:hover:not(:disabled){background:#ffe5bd}
 .hook small{display:block;color:#d4e4dc;font-size:14px;margin-top:12px}
 .preview{display:flex;flex-direction:column;align-items:center;gap:26px}
-.preview>span{font-size:14px;letter-spacing:.01em;color:#fff4e2;text-decoration:underline;text-underline-offset:4px}
 .sheets{width:93%;max-width:390px;position:relative;aspect-ratio:1.1;container-type:inline-size}
 .sheets>div{
   position:absolute;border-radius:2.4cqw;width:60%;height:90%;top:5%;color:var(--ink);padding:5.7cqw;
-  box-shadow:0 8px 18px #011b1d44,0 30px 35px #0e312f42;transition:transform .35s ease-out;
+  box-shadow:0 8px 18px #011b1d44,0 30px 35px #0e312f42;
   font:normal 3cqw/1.4 Arial,sans-serif
 }
 .back{background:#f8f6ec;transform:rotate(10deg);right:6%}
@@ -61,10 +60,6 @@
 .sheets .front>div:last-child{padding:0;background:none;margin:3.2cqw auto 0;width:39cqw;display:block}
 .sheets .front>div:last-child svg{width:100%;height:auto}
 .front>div:last-child>div{display:none}
-@media(hover:hover){
-  .preview:hover .front{transform:translate(-3%,-2%) rotate(-12deg)}
-  .preview:hover .back{transform:translate(4%,-1%) rotate(14deg)}
-}
 .purchase{align-items:start;gap:7%;padding:clamp(48px,5.5vw,80px) 2% 48px}
 .benefits h2{font-size:clamp(35px,3.55vw,51px);text-wrap:pretty}
 .benefits dl{margin:29px 0}
@@ -90,7 +85,6 @@
   .banner{padding-inline:5%}
   .overview{grid-template-columns:1fr 1fr}
   .graph{padding:22px}
-  .preview>span{font-size:13px}
 }
 @media(max-width:760px){
   .overview,.purchase,.banner{grid-template-columns:1fr;gap:29px}

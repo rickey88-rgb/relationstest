@@ -324,7 +324,7 @@ test("server preview returns exactly one real finding and no premium analysis", 
   const limited=await getPersonaPreview(allUnknown);
   assert.equal(limited.kind,"limited");assert.equal(limited.evidenceCount,0);
 });
-test("landing and shell render semantic content and locked brand without browser APIs", () => {
+test("legacy landing and shell render semantic content and locked brand without browser APIs", () => {
   const styles=new Proxy({}, {get:(_,key)=>`persona_${String(key)}`});
   const componentLoader=createLoader({
     "./premium.module.css":{default:styles},
@@ -332,7 +332,7 @@ test("landing and shell render semantic content and locked brand without browser
     "next/link":{default:({children,...props})=>React.createElement("a",props,children)},
     "../../_analytics/AnalyticsProvider":{AnalyticsSettings:()=>React.createElement("button",null,"Statistikinställningar")},
   });
-  const Landing=componentLoader(path.join(__dirname,"../page.tsx")).default;
+  const Landing=componentLoader(path.join(__dirname,"../LegacyLanding.tsx")).default;
   const Shell=componentLoader(path.join(__dirname,"../_components/PersonaShell.tsx")).default;
   const html=renderToStaticMarkup(React.createElement(Shell,null,React.createElement(Landing)));
   assert(html.includes("Vem är du egentligen?"));assert(html.includes("Upptäck din personlighet"));

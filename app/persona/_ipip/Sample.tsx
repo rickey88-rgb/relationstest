@@ -37,7 +37,7 @@ export function Contents(){
 // A miniature of the two downloads, built from the same fictional profile as the excerpt.
 export function ReportPreview(){
   const {bars}=preview().overview;
-  return <a className={r.preview} href="/persona/dev-ipip" target="_blank" rel="noreferrer">
+  return <div className={r.preview} role="img" aria-label="Fiktivt exempel på rapport och sammanfattning">
     <div className={r.sheets} aria-hidden="true">
       <div className={r.back}>
         <b>Din profil i korthet</b>
@@ -49,6 +49,5 @@ export function ReportPreview(){
         <Radar bars={bars} preview/>
       </div>
     </div>
-    <span>Öppna en fiktiv exempelrapport ↗</span>
-  </a>;
+  </div>;
 }
