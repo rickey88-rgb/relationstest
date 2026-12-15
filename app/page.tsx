@@ -149,9 +149,7 @@ export default async function Landing() {
                 <QuickLink href="/adhd-test" label="ADHD-test" />
                 <QuickLink href="/autism-test" label="Autismtest" />
                 <QuickLink href="/audhd-test" label="AuDHD-test" />
-                <HomeScrollLink targetId="relationship-tests" className={styles.quickLink}>
-                  Relationstester <span className={styles.quickArrow} aria-hidden="true">→</span>
-                </HomeScrollLink>
+                <QuickLink href="/persona" label="PERSONA" />
               </div>
             </nav>
             <HomeScrollLink targetId="relationship-tests" className={styles.allTestsLink}>Utforska fler tester <span aria-hidden="true">→</span></HomeScrollLink>
