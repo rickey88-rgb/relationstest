@@ -94,7 +94,7 @@ export function directCustomerHandler(overrides: Partial<typeof defaults> = {}) 
       }), consentVersion, guestRecovery: guestRecoveryEnabled() });
       if (action === "recovery-request") {
         if (!guestRecoveryEnabled()) return respond(neutral, 503);
-        try { await requestGuestRecovery(body.email); }
+        try { await requestGuestRecovery(body.email, body.purchase); }
         catch { console.error(JSON.stringify({event:"guest_recovery_request_failed"})); }
         return respond({ requested: true }, 202); // Identical for unknown, expired, owned, throttled and matching email.
       }

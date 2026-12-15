@@ -44,7 +44,7 @@ test("IPIP follows normal encrypted purchase, delivery, recovery, ownership and 
     assert.equal((await notify(signature)).status,200);
     assert.equal(r.outbox.length,1);
     assert.match(r.outbox[0].text,/Hämta PDF/);
-    assert.ok(!r.outbox[0].text.includes(id));
+    assert.ok(r.outbox[0].text.includes("/mina-sidor#report?id="+id+"&product=persona_test"));
     const paid=await (await guest()).json();
     assert.equal(paid.result.sections[1].blocks.length,30);
     assert.equal(paid.answers.length,120);

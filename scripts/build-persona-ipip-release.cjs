@@ -18,6 +18,7 @@ function edit(n,anchor,value) {
   lines[n-1]=line.replace(anchor,()=>value);
 }
 edit(1,"import * as", 'import * as personaIpip from "./_generated/app/persona/_ipip/commerce.server.mjs";\nimport * as');
+edit(1,"import * as personaIpip", 'import { sendReportDelivery } from "./_generated/app/_lib/testAccounts/reportDelivery.server.mjs";\nimport { parseReportTarget } from "./_generated/app/_lib/testAccounts/reportLink.mjs";\nimport * as personaIpip');
 edit(208,"...(() => {",`...(model.product === "persona_test" && personaIpip.ipipEnabled() ? personaIpip.ipipCapabilities() : {}),
                         ...(() => {`);
 for(const [line,arg] of [[254,"body.payload"],[8099,"input"]]){
@@ -46,14 +47,21 @@ edit(8462,'if (row.product === "persona_test"',`if (personaIpip.isIpip(row.produ
     if (row.product === "persona_test"`);
 edit(8763,'if (product === "persona_test"',`if (personaIpip.isIpip(product, reportVersion)) return personaIpip.describeIpip(answers, questionVersion);
     if (product === "persona_test"`);
-edit(9128,"}",`    if (personaIpip.isIpip(row.product, row.report_version)) await personaIpip.sendDelivery(email, row.id);
+edit(9128,"}",`    if (personaIpip.isIpip(row.product, row.report_version)) await sendReportDelivery(email, row);
 }`);
+edit(222,"(body.email)", "(body.email, body.purchase)");
+edit(9130,"(value)", "(value, purchase)");
+edit(9135,"const digest",`const target = parseReportTarget(purchase);
+    if (purchase !== undefined && !target) return;
+    const digest`);
+edit(9140,"and a.expires_at>now()",`and a.expires_at>now()
+      and (\${target?.id??null}::uuid is null or (a.id=\${target?.id??null}::uuid and a.product=\${target?.product??null}))`);
 
 execFileSync(process.execPath,[path.join(root,"scripts/build-customer-edge.cjs")],{cwd:root,stdio:"pipe"});
 const copied=new Set();
 function copy(rel){
   if(copied.has(rel))return;
-  assert.match(rel,/^app\/(persona\/_ipip\/[a-z.]+|_lib\/testAccounts\/consent)\.mjs$/);
+  assert.match(rel,/^app\/(persona\/_ipip\/[a-z.]+|_lib\/testAccounts\/(consent|reportDelivery\.server|reportLink))\.mjs$/);
   const source=fs.readFileSync(path.join(root,folder,"_generated",rel),"utf8");
   const dest=path.join(out,"_generated",rel);
   fs.mkdirSync(path.dirname(dest),{recursive:true});
@@ -62,6 +70,7 @@ function copy(rel){
   for(const [,name] of source.matchAll(/from "(\.[^"]+)"/g))copy(path.posix.join(path.posix.dirname(rel),name));
 }
 copy("app/persona/_ipip/commerce.server.mjs");
+copy("app/_lib/testAccounts/reportDelivery.server.mjs");
 fs.copyFileSync(path.join(root,"supabase/config.toml"),path.join(out,"../../config.toml"));
 fs.copyFileSync(path.join(original,"deno.json"),path.join(out,"deno.json"));
 fs.writeFileSync(path.join(out,"index.ts"),lines.join("\n"));

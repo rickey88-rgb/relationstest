@@ -13,7 +13,7 @@ const confirms=html=>html.includes('Bekräfta din inloggning');
   html=await h.click('Öppna svar och analys');assert(html.includes('data-paid-analysis')&&html.includes('Alla dina testsvar (30)'));
   h.event(null);await h.settle();assert(!h.render().includes('data-paid-analysis'));h.cleanup();
  }
- const saved=harness('adhd_test',{hash:''});saved.render();await saved.settle();assert(saved.render().includes('data-paid-analysis'));
+ const saved=harness('adhd_test',{hash:''});saved.render();await saved.settle();await saved.click('Öppna ADHD');assert(saved.render().includes('data-paid-analysis'));
  saved.returnHash(hash);await saved.settle();assert(!saved.render().includes('data-paid-analysis'),'confirmation must not be buried below an old guest report');
  await saved.click('Logga in');await saved.click('Öppna ADHD');saved.consent(true);await saved.click('Spara svar och analys på kontot');
  assert(saved.calls.some(x=>x.body.action==='save'&&x.body.consent==='test-account-storage-v1'));

@@ -5,7 +5,8 @@ import { BookLibrary } from "../_components/OverthinkingBookActions";
 import AudhdReport from "../audhd-test/test/ReportView";
 import type { Report as AudhdResult } from "../audhd-test/test/model";
 import type { AnswerDescription } from "../_lib/testAccounts/answerDescriptions";
-import { directAuthClient, directLoginRedirect, directRequest, forgetPending, pendingPurchase, pendingPurchases, readLoginFragment, readGuestRestore, readGuestRecovery, restoreGuestPurchase, type PendingPurchase } from "../_lib/testAccounts/directClient";
+import { directAuthClient, directLoginRedirect, directRequest, forgetPending, pendingPurchases, readLoginFragment, readGuestRestore, readGuestRecovery, restoreGuestPurchase, type PendingPurchase } from "../_lib/testAccounts/directClient";
+import { readReportLink } from "../_lib/testAccounts/reportLink";
 import ControlcenterLink from "./ControlcenterLink";
 
 type Purchase = { id: string; product: string; purchased_at: string; expires_at: string | null };
@@ -22,6 +23,8 @@ export default function DirectAccountPortal({ bookLibrary = false, bookReturn = 
   const [email, setEmail] = useState(""), [userEmail, setUserEmail] = useState<string | null>(null);
   const [codeEmail, setCodeEmail] = useState<string | null>(null), [loginCode, setLoginCode] = useState("");
   const [userId, setUserId] = useState<string | null>(null), authUser = useRef<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [reportTarget, setReportTarget] = useState<PendingPurchase | null>(null);
   const [purchases, setPurchases] = useState<Purchase[]>([]), [pending, setPending] = useState<PendingPurchase[]>([]);
   const [entry, setEntry] = useState<Entry | null>(null), [selected, setSelected] = useState<PendingPurchase | null>(null);
   const [tests, setTests] = useState<Test[]>([]), [consentVersion, setConsentVersion] = useState("");
@@ -52,22 +55,48 @@ export default function DirectAccountPortal({ bookLibrary = false, bookReturn = 
   }, [fail]);
   useEffect(() => {
     let mounted = true;
-    const captureLogin = () => {
-      const recovery=readGuestRecovery(window.location.hash);
+    const captureReturn = () => {
+      const hash = window.location.hash;
+      const recovery=readGuestRecovery(hash);
       if(recovery){
         ++viewRevision.current;loginReturn.current=null;setLoginToken(null);setRecoveryToken(recovery);
+        setReportTarget(null);
         setEntry(null);setSelected(null);setOwnedId(null);entryOwner.current=null;setOpening(false);setBusy(false);
         history.replaceState(null,"","/mina-sidor");return "recovery";
       }
-      const restored = readGuestRestore(window.location.hash);
+      const restored = readGuestRestore(hash);
       if (restored) {
+        setReportTarget(null);
         setRecoveryToken(null);
         loginReturn.current = null; setLoginToken(null); setCodeEmail(null); setLoginCode("");
         history.replaceState(null, "", "/mina-sidor");
         void guest({ id: restored.id, product: restored.product }, restored.secret);
         return "restore";
       }
-      const token = readLoginFragment(window.location.hash);
+      if (hash.startsWith("#attempt=")) {
+        const returned = new URLSearchParams(hash.slice(1)).get("attempt");
+        const candidate = pendingPurchases().find(item => item.id === returned);
+        history.replaceState(null, "", "/mina-sidor");
+        setReportTarget(null); setRecoveryToken(null);
+        loginReturn.current = null; setLoginToken(null);
+        if (candidate) void guest(candidate);
+        else {
+          ++viewRevision.current;
+          setEntry(null); setSelected(null); setOwnedId(null); entryOwner.current = null;
+          setBusy(false); setOpening(false); fail();
+        }
+        return "attempt";
+      }
+      if (hash.startsWith("#report?")) {
+        ++viewRevision.current;
+        const target = readReportLink(hash);
+        loginReturn.current = null; setLoginToken(null); setRecoveryToken(null);
+        setEntry(null); setSelected(null); setOwnedId(null); entryOwner.current = null;
+        setNotice(""); setBusy(false); setOpening(Boolean(target)); setReportTarget(target);
+        if (!target) { history.replaceState(null, "", "/mina-sidor"); fail(); }
+        return "report";
+      }
+      const token = readLoginFragment(hash);
       if (!token) return;
       loginReturn.current = token;
       setRecoveryToken(null);
@@ -80,27 +109,31 @@ export default function DirectAccountPortal({ bookLibrary = false, bookReturn = 
     };
     // Email apps/Safari may reuse this document and change only its fragment.
     // Keep the token in memory; merely opening/scanning the link never consumes it.
-    const handled = captureLogin();
-    window.addEventListener("hashchange", captureLogin);
-    window.addEventListener("pageshow", captureLogin);
-    const token = loginReturn.current;
-    const attempts = pendingPurchases(); setPending(attempts);
-    const returned = new URLSearchParams(window.location.hash.slice(1)).get("attempt");
-    const candidate = returned ? attempts.find(item => item.id === returned) : pendingPurchase();
-    // Strip credential fragments before any subsequent navigation/referrer.
-    if (window.location.hash) history.replaceState(null, "", "/mina-sidor");
+    const handled = captureReturn();
+    window.addEventListener("hashchange", captureReturn);
+    window.addEventListener("pageshow", captureReturn);
+    const revision = viewRevision.current;
+    queueMicrotask(() => {
+      if (!mounted) return;
+      setPending(pendingPurchases());
+      if (!handled && revision === viewRevision.current) setOpening(false);
+    });
+    // Report links carry only identifiers. The other handled returns clear their fragments.
+    if (!handled && window.location.hash) history.replaceState(null, "", "/mina-sidor");
     void directRequest({ action: "capabilities" }).then(value => { if (mounted) { setTests(value.tests); setConsentVersion(value.consentVersion); setRecoveryEnabled(value.guestRecovery===true); } }).catch(fail);
-    if (!handled && candidate && !token) void guest(candidate); else if (handled !== "restore") setOpening(false);
     const cleanupReturn = () => {
       mounted = false;
-      window.removeEventListener("hashchange", captureLogin);
-      window.removeEventListener("pageshow", captureLogin);
+      window.removeEventListener("hashchange", captureReturn);
+      window.removeEventListener("pageshow", captureReturn);
     };
     let auth;
     try { auth = directAuthClient(); }
     catch {
-      setOpening(false);
-      setNotice("Inloggningen kunde inte startas i webbläsaren. Öppna länken i din vanliga webbläsare och kontrollera att webbplatsdata tillåts.");
+      queueMicrotask(() => {
+        if (!mounted) return;
+        setAuthReady(true);
+        setNotice("Inloggningen kunde inte startas i webbläsaren. Öppna länken i din vanliga webbläsare och kontrollera att webbplatsdata tillåts.");
+      });
       return cleanupReturn;
     }
     const { data: subscription } = auth.auth.onAuthStateChange((_event, session) => {
@@ -116,9 +149,45 @@ export default function DirectAccountPortal({ bookLibrary = false, bookReturn = 
         if (entryOwner.current) { setEntry(null); setOwnedId(null); entryOwner.current = null; }
         authUser.current = next;
       }
+      setAuthReady(true);
     });
     return () => { cleanupReturn(); subscription.subscription.unsubscribe(); };
   }, [guest, fail]);
+  useEffect(() => {
+    if (!reportTarget || !authReady || loginToken) return;
+    const target = reportTarget;
+    const revision = ++viewRevision.current;
+    let active = true;
+    const current = () => active && revision === viewRevision.current && userId === authUser.current;
+    async function readReport() {
+      if (!current()) return;
+      setBusy(true); setOpening(true); setNotice(""); setConsent(false);
+      setEntry(null); setSelected(null); setOwnedId(null); entryOwner.current = null;
+      try {
+        if (userId) {
+          let owned: Entry | undefined;
+          try { owned = await directRequest({ action: "open", ...target }, { authenticated: true }); }
+          catch { /* The same purchase may still be a guest purchase. */ }
+          if (!current()) return;
+          if (owned?.product === target.product) {
+            entryOwner.current = userId;
+            setOwnedId(target.id); setEntry(owned);
+            return;
+          }
+        }
+        const value = await directRequest({ action: "guest", ...target }, { possession: true });
+        if (!current()) return;
+        if (value.product !== target.product) throw new Error("Report unavailable");
+        setSelected(target); setEntry(value);
+      } catch {
+        if (current()) setNotice("Rapporten kunde inte öppnas. Logga in på kontot där du sparade den eller begär en ny engångslänk med mejladressen från köpet.");
+      } finally {
+        if (current()) { setBusy(false); setOpening(false); }
+      }
+    }
+    queueMicrotask(() => void readReport());
+    return () => { active = false; };
+  }, [reportTarget, authReady, userId, loginToken]);
   useEffect(() => {
     if (!entry) return;
     analysis.current?.focus({ preventScroll: true });
@@ -126,14 +195,20 @@ export default function DirectAccountPortal({ bookLibrary = false, bookReturn = 
   }, [entry]);
   async function requestRecovery(){
     setBusy(true);setNotice("");
-    try{await directRequest({action:"recovery-request",email:recoveryEmail.trim()});setNotice("Om mejladressen hör till ett giltigt, osparat köp skickas en personlig återställningslänk. Kontrollera även skräpposten. Vänta minst en minut innan du försöker igen.");}
+    try{await directRequest({action:"recovery-request",email:recoveryEmail.trim(),...(reportTarget ? {purchase:reportTarget} : {})});setNotice("Om mejladressen hör till ett giltigt, osparat köp skickas en personlig återställningslänk. Kontrollera även skräpposten. Vänta minst en minut innan du försöker igen.");}
     catch{fail();}finally{setBusy(false);}
   }
   async function confirmRecovery(){
     if(!recoveryToken||busy)return;setBusy(true);setNotice("");
-    try{const grant=await directRequest({action:"recovery-redeem",token:recoveryToken});setRecoveryToken(null);await guest({id:grant.id,product:grant.product},grant.secret);}
-    catch{setNotice("Länken har gått ut, har redan använts eller köpet kunde inte verifieras. Begär en ny länk. Analysens ursprungliga giltighetstid förlängs inte.");}
-    finally{setBusy(false);}
+    const revision = ++viewRevision.current;
+    try {
+      const grant=await directRequest({action:"recovery-redeem",token:recoveryToken});
+      if (revision !== viewRevision.current) return;
+      setRecoveryToken(null);
+      await guest({id:grant.id,product:grant.product},grant.secret);
+    }
+    catch{if (revision === viewRevision.current) setNotice("Länken har gått ut, har redan använts eller köpet kunde inte verifieras. Begär en ny länk. Analysens ursprungliga giltighetstid förlängs inte.");}
+    finally{if (revision === viewRevision.current) setBusy(false);}
   }
   useEffect(() => { if (userId) void refresh().catch(fail); }, [userId, refresh, fail]);
   useEffect(() => {
@@ -212,7 +287,12 @@ export default function DirectAccountPortal({ bookLibrary = false, bookReturn = 
       await refresh(); setNotice("Analysen och alla dina testsvar är sparade på ditt konto. Du kan logga ut och öppna dem igen senare.");
     } catch { fail(); } finally { setBusy(false); }
   }
+  function clearReportTarget() {
+    setReportTarget(null);
+    if (window.location.hash.startsWith("#report?")) history.replaceState(null, "", "/mina-sidor");
+  }
   async function open(purchase: Purchase) {
+    clearReportTarget();
     const revision = ++viewRevision.current;
     setBusy(true); setOpening(true); setNotice(""); setSelected(null); setEntry(null); setOwnedId(null); entryOwner.current = null;
     const owner = authUser.current;
@@ -252,7 +332,7 @@ export default function DirectAccountPortal({ bookLibrary = false, bookReturn = 
     </div></section>
       : !loginToken && (codeEmail ? <form className={card} onSubmit={event => { event.preventDefault(); void confirmLogin("code"); }}><h2 className="text-xl font-semibold">Skriv in koden från mejlet</h2><p className="mt-3">Stanna i den här fliken för att behålla åtkomsten till ditt köp.</p><label className="my-4 block">Engångskod<input type="text" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6,10}" maxLength={14} value={loginCode} onChange={event => setLoginCode(event.target.value.replace(/\D/g, "").slice(0, 10))} className="mt-2 block min-h-12 w-full rounded-xl border p-3 text-xl tracking-widest" /></label><button className={button} disabled={busy || !/^[0-9]{6,10}$/.test(loginCode)}>Logga in med koden</button><button type="button" className="mt-4 block min-h-11 underline" disabled={busy} onClick={() => { setCodeEmail(null); setLoginCode(""); setNotice(""); }}>Ändra mejladress eller begär ny kod</button></form>
         : <form className={card} onSubmit={event => { event.preventDefault(); void login(); }}><h2 className="text-xl font-semibold">Logga in med mejl</h2><p className="mt-3">{bookIntent ? "Ange mejladressen du använde vid köpet och bekräfta den med engångskoden." : "Få en engångskod och skriv in den här. Du behöver inget lösenord."}</p><label className="my-4 block">Mejladress<input type="email" required autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} className="mt-2 block min-h-12 w-full rounded-xl border p-3" /></label><button className={button} disabled={busy}>Skicka inloggningskod</button></form>)}
-    {pending.length > 0 && <section className={card}><h2 className="text-xl font-semibold">Köp i den här webbläsaren</h2><p className="my-3">Öppna ditt betalda resultat. Välj sedan om du vill spara det på kontot. Gäståtkomsten gäller i högst sju dagar.</p><ul className="space-y-3">{pending.map(item => <li key={item.id}><button className="min-h-11 underline" disabled={busy} onClick={() => void guest(item)}>Öppna {title(item.product)}</button></li>)}</ul></section>}
+    {pending.length > 0 && <section className={card}><h2 className="text-xl font-semibold">Köp i den här webbläsaren</h2><p className="my-3">Öppna ditt betalda resultat. Välj sedan om du vill spara det på kontot. Gäståtkomsten gäller i högst sju dagar.</p><ul className="space-y-3">{pending.map(item => <li key={item.id}><button className="min-h-11 underline" disabled={busy} onClick={() => { clearReportTarget(); void guest(item); }}>Öppna {title(item.product)}</button></li>)}</ul></section>}
     {bookLibrary && userId && <section id="bibliotek" aria-label="Mitt bibliotek" className={card}>
       <h2 className="mb-4 text-xl font-semibold">Mitt bibliotek</h2>
       <BookLibrary key={userId} direct returning={bookReturn} />

@@ -1,4 +1,6 @@
-import { isIpip, sendDelivery } from "../../persona/_ipip/commerce.server";
+import { isIpip } from "../../persona/_ipip/commerce.server";
+import { sendReportDelivery } from "./reportDelivery.server";
+import { parseReportTarget } from "./reportLink";
 import { createHmac, randomBytes } from "node:crypto";
 import { db, attempt, type Attempt } from "./store.server";
 import { secretHash } from "./crypto.server";
@@ -39,18 +41,21 @@ export async function indexGuestRecovery(sessionId: string) {
       and not exists(select 1 from public.test_account_purchases p where p.id=a.id)
       and not exists(select 1 from public.test_account_erasure_receipts e where e.generation_id=a.analysis_id)
     on conflict(attempt_id) do nothing`;
-  if(isIpip(row.product,row.report_version)) await sendDelivery(email,row.id);
+  if(isIpip(row.product,row.report_version)) await sendReportDelivery(email,row);
 }
 
 type Grant={attempt_id:string;email_hash:string;token_expires_at:Date;browser_hash_at_issue:string};
 /** Only the verified Stripe address receives a bearer link; the request returns no IDs or tokens. */
-export async function requestGuestRecovery(value: unknown) {
+export async function requestGuestRecovery(value: unknown, purchase?: unknown) {
   enabled();const email=normalizedPurchaseEmail(value);if(!email)return;
+  const target=parseReportTarget(purchase);
+  if(purchase!==undefined&&!target)return;
   const digest=recoveryEmailHash(email),key=process.env.RESEND_API_KEY?.trim(),from=process.env.AUDHD_RECOVERY_EMAIL_FROM?.trim();
   if(!key||!from)throw Error("Recovery mail unavailable");
   const rows=await db()<Array<{attempt_id:string}>>`select r.attempt_id from public.test_guest_recovery r
     join public.test_account_attempts a on a.id=r.attempt_id
     where r.email_hash=${digest} and r.expires_at>now() and a.expires_at>now()
+      and (${target?.id??null}::uuid is null or (a.id=${target?.id??null}::uuid and a.product=${target?.product??null}))
       and (r.send_count<3 or r.window_started_at<now()-interval '1 hour')
       and (r.token_expires_at is null or r.token_expires_at<=now())
       and (r.last_sent_at is null or r.last_sent_at<now()-interval '1 minute')
