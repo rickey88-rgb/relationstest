@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { instruction, options, questions } from "./bank";
-import { complete, type Answer } from "./score";
+import Analysis from "./Analysis";
+import { complete, type Answer, type Profile } from "./score";
 import { advance,blank,readDraft,removeDraft,saveDraft,type Draft } from "./draft";
 import { explanation,overview } from "./overview";
 import { Chart } from "./Chart";
@@ -23,6 +24,9 @@ function Session({sample,contents}:Parts){
   const [restored]=useState(readDraft);
   const [draft,setDraft]=useState<Draft>(restored??blank()),[saving,setSaving]=useState(!!restored);
   const [error,setError]=useState(""),[picked,setPicked]=useState<number|null>(null);
+  const [analysing,setAnalysing]=useState(false);
+  const reveal=useCallback(()=>setAnalysing(false),[]);
+  const profile=useMemo(()=>draft.result?complete(draft.answers):null,[draft]);
   const timer=useRef<number|null>(null);
   const heading=useRef<HTMLHeadingElement>(null);
   const history=useRef<number[]>([]);
@@ -32,7 +36,7 @@ function Session({sample,contents}:Parts){
   useEffect(()=>{
     heading.current?.focus({preventScroll:true});
     if(draft.result || window.scrollY>80)window.scrollTo(0,0);
-  },[draft]);
+  },[draft,analysing]);
   function persist(d:Draft){
     try{saveDraft(d);}
     catch{setSaving(false);setError("Webbläsaren kunde inte spara dina svar. Fortsätt med den här fliken öppen.");}
@@ -48,7 +52,7 @@ function Session({sample,contents}:Parts){
   function back(){
     cancel();
     const index=history.current.pop()??(draft.result?draft.index:Math.max(0,draft.index-1));
-    change({...draft,index,result:false,review:false});
+    change({...draft,index,result:false,review:draft.answers.every(a=>a!==null)});
   }
   function choose(answer:Answer){
     if(draft.result||timer.current!==null)return;
@@ -63,6 +67,8 @@ function Session({sample,contents}:Parts){
       if(answer!==null && draft.answers[draft.index]===null){
         recordProductProgress("persona_test",d.answers.filter(a=>a!==null).length,questions.length);
       }
+      // Only a newly completed set of answers gets the introduction, never a restored or revised result.
+      if(d.result&&draft.answers[draft.index]===null)setAnalysing(true);
       timer.current=null;setPicked(null);change(d);
     };
     if(answer===null){finish();return;}
@@ -96,10 +102,11 @@ function Session({sample,contents}:Parts){
     <p>{saving?"Svaren kan läsas av andra som använder samma webbläsare. Utkastet upphör efter sju dagars inaktivitet.":"Utan sparning försvinner svaren när du lämnar sidan."}</p>
     {count>0&&<details><summary>Radera svar och börja om</summary><button onClick={reset}>Radera alla mina lokala svar</button></details>}
   </div>;
-  if(draft.result)return <>
+  if(profile&&analysing)return <Analysis profile={profile} onDone={reveal}/>;
+  if(profile)return <>
     <div className={s.results}>
       <h1 ref={heading} tabIndex={-1}>Din personlighetsprofil</h1>
-      <Result answers={answers as number[]} contents={contents} sample={sample} saving={saving}/>
+      <Result profile={profile} answers={answers as number[]} contents={contents} sample={sample} saving={saving}/>
       <button className={s.textLink} onClick={back}>← Gå tillbaka och ändra svar</button>
       {storage}{error&&<p role="alert">{error}</p>}
     </div>
@@ -108,7 +115,7 @@ function Session({sample,contents}:Parts){
   return <section className={s.test}>
     <div className={s.progress}><span>Påstående {index+1} av 120</span><span>{count} besvarade</span></div>
     <progress max={120} value={count} aria-label="Besvarade påståenden"/>
-    <p className={s.instruction}>{draft.review?"Du har "+(120-count)+" obesvarade påståenden kvar.":instruction}</p>
+    <p className={s.instruction}>{draft.review&&count<120?"Du har "+(120-count)+" obesvarade påståenden kvar.":instruction}</p>
     <h1 key={index} id="fraga" ref={heading} tabIndex={-1}><span className={s.sr}>{index+1} av 120. </span>{questions[index].text}</h1>
     <div role="group" aria-labelledby="fraga" className={s.answers}>
       {options.map((label,i)=><button key={i} aria-pressed={selected===i+1} aria-keyshortcuts={String(i+1)} onClick={()=>choose(i+1)}>
@@ -124,8 +131,8 @@ function Session({sample,contents}:Parts){
     {storage}
   </section>;
 }
-function Result({answers,sample,contents,saving}:Parts&{answers:number[];saving:boolean}){
-  const [result]=useState(()=>overview(complete(answers)));
+function Result({profile,answers,sample,contents,saving}:Parts&{profile:Profile;answers:number[];saving:boolean}){
+  const [result]=useState(()=>overview(profile));
   const seen=useRef(false);
   const paywall=usePaywallMeasurement("persona_test");
   useEffect(()=>{if(!seen.current){metric("free_result_view");seen.current=true;}},[]);
