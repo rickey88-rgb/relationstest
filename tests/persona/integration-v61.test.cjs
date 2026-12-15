@@ -131,16 +131,28 @@ test("corrected public analysis offers complete profiles without exposing the re
   await assert.rejects(()=>action.analyzePersonaV61({...input("F01"),reportVersion:"persona-report-v61-release2"}));
 });
 
-test("the unlinked entry defaults to 404 and does not load a report without its release flag",()=>{
- const Page=createLoader({"next/navigation":{notFound:()=>{throw Error("404");}},"./PersonaV61Flow":{default:()=>null}})(path.join(root,"app/persona-v61/page.tsx")).default;
- delete process.env.TEST_ACCOUNTS_PERSONA_V61_ENABLED;assert.throws(()=>Page(),/404/);
- process.env.TEST_ACCOUNTS_PERSONA_V61_ENABLED="true";assert.doesNotThrow(()=>Page());
- delete process.env.TEST_ACCOUNTS_PERSONA_V61_ENABLED;
+test("the old Persona sales route redirects to the approved entry without mounting the V6.1 flow",()=>{
+ const Page=createLoader({"next/navigation":{redirect:target=>{throw Error("redirect "+target);}}})(path.join(root,"app/persona-v61/page.tsx")).default;
+ assert.throws(()=>Page(),/^Error: redirect \/persona$/);
 });
 
-test("V6.1-only production publication leaves the ordinary entry closed without removing its report reader",()=>{
- const Layout=createLoader({"next/navigation":{notFound:()=>{throw Error("404");}},"./_components/PersonaShell":{default:()=>null}})(path.join(root,"app/persona/layout.tsx")).default;
- const node=process.env.NODE_ENV,only=process.env.TEST_ACCOUNTS_PERSONA_V61_ONLY;
- try {process.env.NODE_ENV="production";process.env.TEST_ACCOUNTS_PERSONA_V61_ONLY="true";assert.throws(()=>Layout({children:null}),/404/);process.env.TEST_ACCOUNTS_PERSONA_V61_ONLY="false";assert.doesNotThrow(()=>Layout({children:null}));}
- finally {if(node===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=node;if(only===undefined)delete process.env.TEST_ACCOUNTS_PERSONA_V61_ONLY;else process.env.TEST_ACCOUNTS_PERSONA_V61_ONLY=only;}
+test("the historical V6.1 reader flag does not block the new landing page or remove the emergency pause",()=>{
+ const load=createLoader();
+ const Layout=load(path.join(root,"app/persona/layout.tsx")).default;
+ const {personaPublicPaused}=load(path.join(root,"app/_lib/personaAvailability.server.ts"));
+ const names=["NODE_ENV","TEST_ACCOUNTS_PERSONA_V61_ONLY","TEST_ACCOUNTS_PERSONA_CHECKOUT_ENABLED"];
+ const before=Object.fromEntries(names.map(name=>[name,process.env[name]]));
+ try {
+   process.env.NODE_ENV="production";
+   process.env.TEST_ACCOUNTS_PERSONA_V61_ONLY="true";
+   process.env.TEST_ACCOUNTS_PERSONA_CHECKOUT_ENABLED="true";
+   assert.equal(personaPublicPaused(),false);
+   assert.equal(Layout({children:"IPIP"}),"IPIP");
+   process.env.TEST_ACCOUNTS_PERSONA_CHECKOUT_ENABLED="false";
+   assert.equal(personaPublicPaused(),true);
+ } finally {
+   for(const name of names){
+     if(before[name]===undefined)delete process.env[name];else process.env[name]=before[name];
+   }
+ }
 });
