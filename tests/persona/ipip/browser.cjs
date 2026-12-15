@@ -90,7 +90,28 @@ fs.mkdirSync(folder,{recursive:true});
     assert.equal(fs.readFileSync(folder+"/kort.png").readUInt32BE(20),1440);
     await check();
     assert.equal(await page.getByRole("button",{name:/Köp min rapport/}).isDisabled(),true);
-    assert.deepEqual(await checkOffer(page.locator("#premium")),offer);
+    await page.getByRole("link",{name:/Upptäck Persona Premium/}).click();
+    await page.waitForURL(base+"/test#premium");
+    const premium=page.locator("#premium");
+    const chapters=premium.getByText("Se alla tio kapitel",{exact:true});
+    const excerpt=premium.getByText("Se ett utdrag ur rapporten",{exact:true});
+    await shot("premium");
+    const cover=premium.getByRole("link",{name:/Öppna en fiktiv exempelrapport/});
+    for(const width of [320,375,768,1280]){
+      await page.setViewportSize({width,height:844});
+      await check();
+      assert.ok(await cover.evaluate(node=>{
+        const link=node.getBoundingClientRect();
+        const radar=node.querySelector("svg[role=img]").getBoundingClientRect();
+        const label=node.lastElementChild.getBoundingClientRect();
+        return radar.width>0 && radar.right<link.right && radar.bottom<label.top;
+      }));
+    }
+    await page.setViewportSize({width:375,height:812});
+    await chapters.click();await excerpt.click();
+    assert.deepEqual(await checkOffer(premium),offer);
+    await check();
+    await chapters.click();await excerpt.click();
     await page.getByRole("link",{name:/Gå till köp/}).click();
     await page.waitForURL(base+"/test#kop-rapport");
     await page.getByRole("heading",{name:/Din rapport för/}).scrollIntoViewIfNeeded();

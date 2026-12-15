@@ -1,26 +1,19 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { instruction, options, questions } from "./bank";
 import Analysis from "./Analysis";
-import { complete, type Answer, type Profile } from "./score";
+import { complete, type Answer } from "./score";
 import { advance,blank,readDraft,removeDraft,saveDraft,type Draft } from "./draft";
-import { explanation,overview } from "./overview";
-import { Chart } from "./Chart";
+import Results, { type Parts } from "./Results";
 import { recordProductProgress, restartProductMetrics } from "../../_analytics/testEvents";
-import { usePaywallMeasurement } from "../../_analytics/useTestAnalytics";
-import { offer } from "./settings";
-import { metric } from "./metrics";
-import Checkout from "./Checkout";
-import Card from "./Card";
 import s from "./persona.module.css";
 
-type Parts={sample:ReactNode;contents:ReactNode};
 const subscribe=()=>()=>{};
 export default function Flow(props:Parts){
   const mounted=useSyncExternalStore(subscribe,()=>true,()=>false);
   return mounted?<Session {...props}/>:<div className={s.test} role="status">Öppnar testet…</div>;
 }
-function Session({sample,contents}:Parts){
+function Session(parts:Parts){
   const [restored]=useState(readDraft);
   const [draft,setDraft]=useState<Draft>(restored??blank()),[saving,setSaving]=useState(!!restored);
   const [error,setError]=useState(""),[picked,setPicked]=useState<number|null>(null);
@@ -105,8 +98,7 @@ function Session({sample,contents}:Parts){
   if(profile&&analysing)return <Analysis profile={profile} onDone={reveal}/>;
   if(profile)return <>
     <div className={s.results}>
-      <h1 ref={heading} tabIndex={-1}>Din personlighetsprofil</h1>
-      <Result profile={profile} answers={answers as number[]} contents={contents} sample={sample} saving={saving}/>
+      <Results {...parts} heading={heading} profile={profile} answers={answers as number[]} saving={saving}/>
       <button className={s.textLink} onClick={back}>← Gå tillbaka och ändra svar</button>
       {storage}{error&&<p role="alert">{error}</p>}
     </div>
@@ -130,36 +122,4 @@ function Session({sample,contents}:Parts){
     <p className={s.keys}>Svara med tangenterna 1–5. Gå tillbaka med vänsterpil.</p>
     {storage}
   </section>;
-}
-function Result({profile,answers,sample,contents,saving}:Parts&{profile:Profile;answers:number[];saving:boolean}){
-  const [result]=useState(()=>overview(profile));
-  const seen=useRef(false);
-  const paywall=usePaywallMeasurement("persona_test");
-  useEffect(()=>{if(!seen.current){metric("free_result_view");seen.current=true;}},[]);
-  return <>
-    <p className={s.lead}>{result.summary}</p>
-    <div className={s.sample}>
-      <div className={s.page}><p className={s.kicker}>Dina fem dimensioner</p><Chart bars={result.bars} labels/><p className={s.fine}>{explanation}</p></div>
-      <div className={s.page}><p className={s.kicker}>En insikt att ta med dig</p><h2>{result.insight.title}</h2><p>{result.insight.text}</p>
-        <a href="#premium" className={s.textLink}>Upptäck Persona Premium ↓</a></div>
-    </div>
-    <Card result={result}/>
-    <section ref={paywall} id="premium" className={s.offer}>
-      <p className={s.kicker}>Persona Premium · {offer.sek} kr</p>
-      <h2>Din personlighet i <em>tio kapitel.</em></h2>
-      <p className={s.lead}>Ditt grundresultat visar fem dimensioner. I Persona Premium ser du dem tillsammans i din personlighetsradar och får en personlig tolkning av alla 30 delområden.</p>
-      <p className={s.lead}>I den fördjupade helhetsanalysen ser du hur dina styrkor, behov och blinda fläckar hänger ihop. Ta med dig konkreta råd till nästa svåra beslut eller viktiga samtal.</p>
-      <a className={s.textLink+" "+s.toCheckout} href="#kop-rapport">Gå till köp · {offer.sek} kr ↓</a>
-      <div className={s.columns}>{contents}</div>
-      <h3>Så kan två drag samspela</h3>
-      {sample}
-      <a href="/persona/dev-ipip" target="_blank" rel="noreferrer" className={s.textLink}>Öppna hela exempelrapporten i en ny flik ↗</a>
-      <div className={s.checkout} id="kop-rapport">
-        <h3>Din rapport för {offer.sek} kr</h3><p>En betalning ger dig alla tio kapitel. Läs på webben eller ladda ned hela rapporten som PDF.</p>
-        <p>Ladda också ned sammanfattningen <b>Din profil i korthet</b> som en separat PDF. Där har du din radar, dina styrkor och dina nästa steg på en sida.</p>
-        <p className={s.fine}>Inget abonnemang. Du får ett mejl med instruktioner när rapporten är klar.</p>
-        <Checkout answers={answers} saving={saving}/>
-      </div>
-    </section>
-  </>;
 }

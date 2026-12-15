@@ -2,7 +2,9 @@ import { cache } from "react";
 import { example } from "./example";
 import { Chart } from "./Chart";
 import { Radar } from "./Radar";
-import { letters, title } from "./visuals";
+import Fingerprint from "./Fingerprint";
+import r from "./results.module.css";
+import { letters, title, hue } from "./visuals";
 import s from "./persona.module.css";
 
 // Share the fictional report across the two server-rendered sales components.
@@ -29,4 +31,24 @@ export default function Sample(){
 export function Contents(){
   const chapters=[...preview().sections.map(section=>section.title),title];
   return <ol className={s.contents} aria-label="Premiumrapportens tio kapitel">{chapters.map((c,i)=><li key={c}><b>{letters[i]}</b>{c}</li>)}</ol>;
+}
+
+
+// A miniature of the two downloads, built from the same fictional profile as the excerpt.
+export function ReportPreview(){
+  const {bars}=preview().overview;
+  return <a className={r.preview} href="/persona/dev-ipip" target="_blank" rel="noreferrer">
+    <div className={r.sheets} aria-hidden="true">
+      <div className={r.back}>
+        <b>Din profil i korthet</b>
+        {bars.map(bar=><div key={bar.code}>{bar.name}<i><span style={{background:hue(bar)[0],width:bar.scale+"%"}}/></i></div>)}
+      </div>
+      <div className={r.front}>
+        <div><Fingerprint size={24}/>Persona</div>
+        <b>Din personliga<br/><em>rapport</em></b>
+        <Radar bars={bars} preview/>
+      </div>
+    </div>
+    <span>Öppna en fiktiv exempelrapport ↗</span>
+  </a>;
 }

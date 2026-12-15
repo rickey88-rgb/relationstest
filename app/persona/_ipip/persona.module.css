@@ -52,7 +52,7 @@
 .facts dt{color:#415e5b;font-size:15px}
 .section,.split,.faq{padding-block:clamp(68px,8vw,118px)}
 .section>.lead{margin-top:22px}
-.section h2 em,.offer h2 em{color:var(--accent);display:inline-block}
+.section h2 em{color:var(--accent);display:inline-block}
 .band h2 em{color:#f0d2a3}
 .band .split{align-items:center}
 .band .split>div>p{max-width:510px}
@@ -60,8 +60,6 @@
 .band .price{display:flex;align-items:center;gap:18px;margin-top:24px}
 .price span{border-left:1px solid #799390;padding-left:18px;font-size:14px;line-height:1.45}
 .price strong{white-space:nowrap}
-.offer .toCheckout{margin-top:20px}
-.offer .checkout{scroll-margin-top:24px}
 .sample{gap:24px;margin-block:36px;align-items:stretch}
 .page,.checkout,.reading{background:#fff;border:1px solid var(--line);border-radius:24px;padding:clamp(24px,3.3vw,48px)}
 .page+.page{background:#f3eee1;border-color:#ebe2cd}
@@ -127,24 +125,26 @@
 .storage button{margin:10px;color:#96391f}
 .root input[type=checkbox]{accent-color:var(--accent);width:19px;height:19px;flex:none;margin-top:3px}
 .root [role=alert]{color:#96391f;margin-top:12px}
-.results{max-width:1020px;padding-block:60px}
-.results h1,.report h1{font-size:clamp(44px,5vw,68px);margin-bottom:20px}
+.results{padding-bottom:60px}
+.report h1{font-size:clamp(44px,5vw,68px);margin-bottom:20px}
 .chart{margin:25px 0 18px;display:grid;gap:15px}
 .scaleName{gap:12px;color:var(--ink);font-size:15px;line-height:1.35}
 .scaleName b{font-variant-numeric:tabular-nums}
-.track{background:#dee6e0;position:relative;height:7px;border-radius:8px;margin-top:8px}
+.track{background:var(--tint,#dee6e0);position:relative;height:7px;border-radius:8px;margin-top:8px}
 .track:before{content:"";position:absolute;left:50%;top:-2px;height:11px;border-left:1px solid #8da59b;z-index:1}
-.track div{position:relative;background:var(--accent);height:100%;border-radius:8px}
-.track div:after{content:"";position:absolute;right:-6px;top:-3px;background:#c08a4d;width:13px;height:13px;border:2px solid white;border-radius:50%;z-index:2}
+.track div{position:relative;background:var(--color,var(--accent));height:100%;border-radius:8px}
+.track div:after{content:"";position:absolute;right:-6px;top:-3px;background:var(--color,#c08a4d);width:13px;height:13px;border:2px solid white;border-radius:50%;z-index:2}
 .scaleFoot{color:var(--muted);font-size:13px}
 .card{margin:28px auto}
 .card canvas{width:100%;max-width:380px;height:auto;border-radius:18px;margin:auto}
 .card fieldset{margin-top:18px}
 .card legend{font-weight:bold}
 .card label{margin:10px 0}
-.offer{margin:45px 0;padding-top:55px;border-top:1px solid var(--line)}
-.columns{columns:2;column-gap:40px;margin:32px 0 50px}
-.checkout{max-width:670px;margin:42px auto 0;background:#e8efe7}
+.checkout{scroll-margin-top:22px;background:#fff;padding:clamp(23px,3vw,38px);font-size:16px;box-shadow:0 12px 40px #173a3909}
+.checkout h3{font-size:clamp(29px,3vw,39px)}
+.checkout p+p{margin-top:12px}
+.checkout form{border-top:1px solid var(--line);padding-top:20px}
+.checkout form .fine a{color:var(--ink)}
 .checkout form{margin-top:24px}
 .checkout label{font-size:15px}
 .checkout .primary{margin:18px auto 10px;width:100%}
@@ -203,8 +203,7 @@
   .answers button span{width:26px;height:26px}
   .storage{margin-top:10px}
   .keys{display:none}
-  .results{padding-block:32px}
-  .columns{columns:1}
+  .results{padding-bottom:32px}
   .sample{margin:25px 0}
   .report{font-size:16px;border-radius:15px}
   .reportBody{padding:24px 14px}
