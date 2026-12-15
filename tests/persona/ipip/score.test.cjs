@@ -12,7 +12,8 @@ test("Johnson item identity, presentation, wording, direction and individual wei
   for (const [i,q] of questions.entries()) {
     const item = bank.items[i];
     assert.equal(q.id,"J120-"+String(i+1).padStart(3,"0"));
-    assert.deepEqual(q,{id:item.id,text:item.draft_sv,facet:item.facet,reverse:item.reverse_scored});
+    const text = item.id === "J120-051" ? "Jag går sällan till överdrift med sådant jag tycker om." : item.draft_sv;
+    assert.deepEqual(q,{id:item.id,text,facet:item.facet,reverse:item.reverse_scored});
     for(const answer of [1,2,3,4,5]){
       const a=Array(120).fill(3); a[i]=answer;
       const p=complete(a);

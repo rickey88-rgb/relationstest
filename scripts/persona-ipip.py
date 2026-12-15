@@ -11,7 +11,9 @@ args.add_argument("--xlsx", type=Path)
 args.add_argument("--write", action="store_true")
 options = args.parse_args()
 data = json.loads(ref.read_text(encoding="utf-8-sig"))
+approved = json.loads(ref.with_name("approved-sv.json").read_text(encoding="utf-8"))
 items = {i["id"]: i for i in data["items"]}
+assert approved.keys() <= items.keys()
 domains = {d["code"]: d for d in data["domains"]}
 facets = {f["code"]: f for f in data["facets"]}
 ordered = [items[k] for k in data["recommended_order"]]
@@ -74,7 +76,8 @@ for code, facet in facets.items():
 out += "} as const;\nexport type Facet = keyof typeof facetNames;\n"
 out += "export const questions: readonly {id: string; text: string; facet: Facet; reverse: boolean}[] = [\n"
 for i in ordered:
-    out += '  { id: %s, text: %s, facet: %s, reverse: %s },\n' % tuple(map(js, (i["id"], i["draft_sv"], i["facet"], i["reverse_scored"])))
+    text = approved.get(i["id"], i["draft_sv"])
+    out += '  { id: %s, text: %s, facet: %s, reverse: %s },\n' % tuple(map(js, (i["id"], text, i["facet"], i["reverse_scored"])))
 out += "];\n"
 if options.write:
     dest.parent.mkdir(parents=True, exist_ok=True)

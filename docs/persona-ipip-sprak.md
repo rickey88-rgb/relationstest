@@ -1,6 +1,6 @@
 # Språkbeslut inför svensk pilot
 
-Originalversionen används oförändrad. Alla nedanstående alternativ är provtexter. Inget har godkänts. Plus och minus anger befintlig nyckel. Behåll utkastet när ett förslag tappar innebörd. Dokumentera beslut, motivering, nyckel och ny version före byte. Läs även risknoterna i JSON.
+Endast J120-051 har fått en godkänd språkändring i utvecklingsversionen. Övriga alternativ är provtexter. Plus och minus anger befintlig nyckel. Behåll utkastet när ett förslag tappar innebörd. Dokumentera beslut, motivering, nyckel och ny version före byte. Läs även risknoterna i JSON.
 
 ## 15 spärrade frågor för produktägaren
 
@@ -45,7 +45,7 @@ J120-041 N3 + | Dislike myself. | Jag tycker illa om mig själv. | Jag ogillar m
 J120-043 O3 + | Feel others' emotions. | Jag känner vad andra känner. | Jag känner andras känslor.|Be deltagaren skilja mellan att dela och uppfatta en känsla.
 J120-046 N4 + | Am afraid to draw attention to myself. | Jag är rädd för att dra uppmärksamheten till mig. | Jag är rädd för att få uppmärksamhet.|Pröva om det egna agerandet behöver framgå.
 J120-047 E4 + | Am always on the go. | Jag är alltid på språng. | Jag är alltid i farten.|Kontrollera om det förstås som aktivitet.
-J120-051 N5 − | Rarely overindulge. | Jag tar sällan i för mycket när jag unnar mig något. | Jag går sällan till överdrift när jag unnar mig något.|Pröva om uttrycket begränsar svaret till njutning.
+J120-051 N5 − | Rarely overindulge. | Jag tar sällan i för mycket när jag unnar mig något. | Jag går sällan till överdrift med sådant jag tycker om. | Godkänd för att undvika att ”unnar” upprepas från fråga 21. Oförändrad omvänd poängsättning (N5).
 J120-052 E5 + | Seek adventure. | Jag söker äventyr. | Jag söker mig till äventyr.|Be om flera sorters exempel.
 J120-054 A5 − | Think highly of myself. | Jag har höga tankar om mig själv. | Jag har en hög uppfattning om mig själv.|Jämför med 84 utan att införa en jämförelse med andra.
 J120-057 E6 + | Have a lot of fun. | Jag har mycket roligt. | Jag har väldigt roligt.|Pröva om intensitet ersätter mängd.

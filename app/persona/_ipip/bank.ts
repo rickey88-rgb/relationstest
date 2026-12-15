@@ -86,7 +86,7 @@ export const questions: readonly {id: string; text: string; facet: Facet; revers
   { id: "J120-048", text: "Jag föredrar att hålla mig till det jag känner till.", facet: "O4", reverse: true },
   { id: "J120-049", text: "Jag skriker åt andra.", facet: "A4", reverse: true },
   { id: "J120-050", text: "Jag gör mer än vad som förväntas av mig.", facet: "C4", reverse: false },
-  { id: "J120-051", text: "Jag tar sällan i för mycket när jag unnar mig något.", facet: "N5", reverse: true },
+  { id: "J120-051", text: "Jag går sällan till överdrift med sådant jag tycker om.", facet: "N5", reverse: true },
   { id: "J120-052", text: "Jag söker äventyr.", facet: "E5", reverse: false },
   { id: "J120-053", text: "Jag undviker filosofiska diskussioner.", facet: "O5", reverse: true },
   { id: "J120-054", text: "Jag har höga tankar om mig själv.", facet: "A5", reverse: true },

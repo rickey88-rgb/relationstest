@@ -2,6 +2,7 @@
 // Requires an isolated Next dev server on loopback with no external service configuration.
 const {chromium,webkit}=require("playwright"),assert=require("node:assert/strict"),fs=require("node:fs");
 const input=require("./reference.json");
+const approved=require("./approved-sv.json");
 const base="http://127.0.0.1:3182/persona";
 const mode=process.argv.includes("--webkit"),edge=process.argv.includes("--edge");
 const folder=".private/browser-"+(mode?"webkit":edge?"edge":"chrome");
@@ -44,7 +45,7 @@ fs.mkdirSync(folder,{recursive:true});
     await check();
     await page.getByRole("link",{name:/Starta testet/}).first().click();
     await page.waitForSelector("#fraga");
-    const q=async i=>page.waitForFunction(t=>document.querySelector("#fraga")?.innerText.includes(t),input.items[i-1].draft_sv,{timeout:5000});
+    const q=async i=>page.waitForFunction(t=>document.querySelector("#fraga")?.innerText.includes(t),approved[input.items[i-1].id] ?? input.items[i-1].draft_sv,{timeout:5000});
     await q(1);
     assert.deepEqual(await page.getByRole("group").getByRole("button").allTextContents(),input.response_scale.options.map(o=>o.value+o.label));
     await page.getByLabel("Spara mina svar i den här webbläsaren").check();
