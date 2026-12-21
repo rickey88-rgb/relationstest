@@ -91,7 +91,7 @@ let withdrawn = false;
 let previousPath = "";
 let initialReferrer = "";
 let renderedPath = "";
-type IqStage = "test_start" | "test_complete" | "paywall_view" | "begin_checkout" | "test_progress_25" | "test_progress_50" | "test_progress_75";
+type IqStage = "test_start" | "test_complete" | "paywall_view" | "begin_checkout";
 const iqStages = new Set<IqStage>();
 
 export const ga4WebChoiceKeys = [choiceKey, previousWebChoiceKey] as const;

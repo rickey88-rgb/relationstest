@@ -42,7 +42,7 @@ export function recordIq2Metric(attemptId:string,event:ProductMetric){
       if(event!=="iq2_qualified")void sendProductMetric("iq_test",event);
       void sendProductMetric("iq2_test",event);
     }
-    if(!ga4.includes(event)&&["test_start","test_progress_25","test_progress_50","test_progress_75","test_complete","paywall_view","test_checkout"].includes(event)&&recordGa4IqStage(event==="test_checkout"?"begin_checkout":event as Parameters<typeof recordGa4IqStage>[0],"iq2-presentation-3")){
+    if(!ga4.includes(event)&&["test_start","test_complete","paywall_view","test_checkout"].includes(event)&&recordGa4IqStage(event==="test_checkout"?"begin_checkout":event as Parameters<typeof recordGa4IqStage>[0],"iq2-presentation-3")){
       ga4.push(event);localStorage.setItem(iq2MetricKey,JSON.stringify({attemptId,events,ga4}));
     }
   }catch{/* A statistics failure cannot affect the test or purchase. */}
