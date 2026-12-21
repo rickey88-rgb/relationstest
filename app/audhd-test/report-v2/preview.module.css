@@ -1,0 +1,7 @@
+.preview { background: #E8EFF8; padding: 18px 0 42px; }
+.tools { max-width: 1260px; margin: 0 auto 12px; padding: 0 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 5px 16px; flex-wrap: wrap; }
+.tools nav { display: flex; flex-wrap: wrap; gap: 3px; }
+.tools a { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 8px; border-radius: 6px; color: #12243D; font-size: .82rem; }
+.tools a[aria-current="page"] { color: #0B192C; background: #DCE8F9; font-weight: 700; }
+.tools a:is(:hover, :focus-visible) { text-decoration: underline; }
+@media print { .tools { display: none; } }

@@ -56,6 +56,11 @@ for (const [market, known, uncertain, recent, combinedProfile, boundary, limited
   ["sv", "Profilen är konsekvent", "Uppgifter om utvecklingsmönstret är osäkra", "Profilen är svår att tolka", "Mycket framträdande kombinationsmönster", "Gränsnära/ojämn profil", "Begränsad påverkan", "Stor påverkan", /Huvudfrågorna.*I följdfrågorna/, /energin det tar att hantera svårigheterna/, /följdfrågorna/i],
   ["no", "Et gjennomgående mønster", "Opplysninger om utviklingsmønsteret er usikre", "Et mønster som er vanskelig å tolke", "Svært fremtredende kombinasjon av trekk", "Sammensatt profil nær en grense", "Begrenset påvirkning", "Stor påvirkning", /Hovedspørsmålene.*I oppfølgingsspørsmålene/, /energien det krever å håndtere vanskene/, /oppfølgingsspørsmålene/i],
 ]) {
+  const none = m.calculateReport(m.questions.map(q => q.dimension === "G" ? 0 : 4), context, market);
+  assert.deepEqual(none.friction.top, []);
+  const one = m.calculateReport(m.questions.map(q => q.id === "G3" ? 1 : 0), context, market);
+  assert.equal(one.friction.top.length, 1);
+  assert.equal(one.friction.top[0].value, 1);
   const knownContext = [3, 3, 4, 4, 4, 0];
   assert.equal(m.calculateReport(highAnswers, knownContext, market).development.title, known);
   assert.equal(m.calculateReport(highAnswers, [0, 3, 4, 4, 4, 2], market).development.title, recent);

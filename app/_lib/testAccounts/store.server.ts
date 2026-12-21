@@ -1,3 +1,4 @@
+import { isIpip, ipipEnabled, prepareIpip, openIpip, ipipAmount } from "../../persona/_ipip/commerce.server";
 import postgres from "postgres";
 import { accountDatabaseTls } from "../accountDatabaseTls.server";
 import { assertAccountDatabaseAccess } from "../accountCleanupScope.server";
@@ -29,9 +30,11 @@ export async function createAttempt(product: string, input: unknown, browserSecr
   if (process.env.TEST_ACCOUNTS_STORAGE_MODE !== "active") throw new Error("Test accounts unavailable");
   const model = adapter(product);
   const isV61 = product === "persona_test" && ["persona-report-v61-release1","persona-report-v61-release2"].includes(String((input as { reportVersion?: unknown } | null)?.reportVersion));
-  if (product === "persona_test" && process.env.TEST_ACCOUNTS_PERSONA_V61_ONLY === "true" && !isV61) throw new Error("Report checkout unavailable");
+  const ipip = isIpip(product, (input as {reportVersion?:unknown} | null)?.reportVersion);
+  if (product === "persona_test" && ipipEnabled() !== ipip) throw Error("Report checkout unavailable");
+  if (product === "persona_test" && process.env.TEST_ACCOUNTS_PERSONA_V61_ONLY === "true" && !isV61 && !ipip) throw new Error("Report checkout unavailable");
   const v61 = isV61 ? await import("./personaV61Commerce.server") : null;
-  const prepared = v61 ? v61.prepareV61Checkout(input) : null;
+  const prepared = ipip ? prepareIpip(input) : v61 ? v61.prepareV61Checkout(input) : null;
   const answers = prepared ? null : model.parse(input);
   await assertErasureJournalAvailable();
   const id = randomUUID(), generation = randomUUID();
@@ -39,6 +42,7 @@ export async function createAttempt(product: string, input: unknown, browserSecr
   if (guestConsent !== undefined && guestConsent !== guestProcessingConsentVersion) throw new Error("Explicit processing consent required");
   const ciphertext = seal({ ...(prepared?.envelope ?? { answers, questionVersion: model.questionVersion, reportVersion: model.reportVersion }),
     ...(guestConsent ? { guestConsent: { version: guestConsent, acceptedAt: new Date().toISOString() } } : {}) }, context(row, id));
+  if (ipip) openIpip(unseal(ciphertext, context(row, id)),row.question_version);
   if (v61) v61.openV61Purchase(unseal(ciphertext, context(row, id))); // Verify deliverability before creating Checkout.
   await db().begin(async tx => {
     // Anonymous endpoint: bound storage/Stripe resource use without storing IPs or answers in a rate-limit log.
@@ -82,7 +86,7 @@ export async function claim(row: Attempt, owner: string, intent: string, purchas
     const current = await tx<Attempt[]>`select * from public.test_account_attempts where id = ${row.id} and expires_at > now() for update`;
     if (current[0]?.ciphertext !== row.ciphertext || current[0]?.session_id !== row.session_id || current[0]?.browser_hash !== row.browser_hash) throw new Error("Attempt changed");
     await tx`insert into public.test_account_purchases(id, owner_id, product, session_id, price_id, payment_intent_id, purchased_at, amount, currency)
-      values (${row.id}, ${owner}, ${row.product}, ${row.session_id}, ${row.price_id}, ${intent}, ${purchasedAt}, ${adapter(row.product).amount}, 'sek')
+      values (${row.id}, ${owner}, ${row.product}, ${row.session_id}, ${row.price_id}, ${intent}, ${purchasedAt}, ${isIpip(row.product,row.report_version) ? ipipAmount : adapter(row.product).amount}, 'sek')
       on conflict (id) do nothing`;
     const owners = await tx`select owner_id from public.test_account_purchases where id = ${row.id} for update`;
     if (owners[0]?.owner_id !== owner) throw new Error("Purchase already claimed");

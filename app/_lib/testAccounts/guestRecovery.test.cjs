@@ -4,8 +4,9 @@ const createLoader=require('../../autism-test/test/test-loader.cjs');
 const id='11111111-1111-4111-8111-111111111111',generation='22222222-2222-4222-8222-222222222222';
 const oldSecret='a'.repeat(43),messages=[];let refunded=false,erased=false,wrongEmail=false,mailMode='ok';
 Object.assign(process.env,{ACCOUNT_PORTAL_ENABLED:'true',TEST_ACCOUNTS_STORAGE_MODE:'active',ACCOUNT_STORAGE_MODE:'active',TEST_ACCOUNTS_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64url'),RESEND_API_KEY:'synthetic-not-real',AUDHD_RECOVERY_EMAIL_FROM:'support@example.invalid'});
-const stripe={checkout:{sessions:{retrieve:async()=>({id:'cs_live_synthetic',metadata:{rv_flow:'direct_customer_v1'},client_reference_id:'ta:'+id,customer_details:{email:wrongEmail?'other@example.invalid':'buyer@example.invalid'}})}}};
-const load=createLoader({'./payment.server':{stripeClient:()=>stripe,verifyPayment:async row=>{assert.equal(row.product,'autism_test');assert.equal(row.session_id,'cs_live_synthetic');if(refunded)throw Error('Payment revoked');}},'./service.server':{active:()=>{},notErased:async()=>{if(erased)throw Error('Erased');}}});
+const payments=new Map([['cs_live_synthetic',{id,product:'autism_test'}]]);
+const stripe={checkout:{sessions:{retrieve:async session=>({id:session,metadata:{rv_flow:'direct_customer_v1'},client_reference_id:'ta:'+payments.get(session).id,customer_details:{email:wrongEmail?'other@example.invalid':'buyer@example.invalid'}})}}};
+const load=createLoader({'./payment.server':{stripeClient:()=>stripe,verifyPayment:async row=>{assert.deepEqual(payments.get(row.session_id),{id:row.id,product:row.product});if(refunded)throw Error('Payment revoked');}},'./service.server':{active:()=>{},notErased:async()=>{if(erased)throw Error('Erased');}}});
 const recovery=load(path.join(__dirname,'guestRecovery.server.ts')),crypto=load(path.join(__dirname,'crypto.server.ts'));
 global.fetch=async(url,options)=>{assert.equal(url,'https://api.resend.com/emails');const body=JSON.parse(options.body);messages.push(body);assert.equal(body.to[0],'buyer@example.invalid');assert(!body.text.includes('autism'));if(mailMode==='timeout')throw Error('Synthetic timeout');return {ok:mailMode!=='reject'};};
 function sql(connection,db){const tag=async(strings,...values)=>(await connection.query(strings.reduce((s,p,i)=>s+(i?'$'+i:'')+p,''),values)).rows;tag.begin=fn=>db.transaction(tx=>fn(sql(tx,db)));return tag;}
@@ -56,5 +57,30 @@ function sql(connection,db){const tag=async(strings,...values)=>(await connectio
  await db.query('delete from test_account_attempts where id=$1',[id]);assert.equal((await db.query('select count(*)::int as n from test_guest_recovery')).rows[0].n,0,'existing guest cleanup cascades recovery metadata');
  const client=createLoader({'@supabase/supabase-js':{}})(path.join(__dirname,'directClient.ts'));
  assert.equal(client.readGuestRecovery('#recover?token='+token),token);assert.equal(client.readGuestRecovery('#recover?token='+token+'&paid=true'),null);
+ const related=[
+  {id,product:'autism_test',session:'cs_live_synthetic'},
+  {id:'44444444-4444-4444-8444-444444444444',product:'autism_test',session:'cs_second_autism'},
+  {id:'55555555-5555-4555-8555-555555555555',product:'psychological_abuse_test',session:'cs_abuse'},
+ ];
+ for(const [index,{id,product,session}] of related.entries()){
+  payments.set(session,{id,product});
+  await db.query(`insert into test_account_attempts values($1,$2,$3,'questions-fixture','report-fixture',$4,
+    'synthetic-journal','v1.unchanged',$5,'price_synthetic',true,now(),now()+interval '1 hour')`,
+    [id,'66666666-6666-4666-8666-66666666666'+index,product,crypto.secretHash(oldSecret),session]);
+  await recovery.indexGuestRecovery(session);
+ }
+ const {id:secondId,product:secondProduct}=related[1],second={id:secondId,product:secondProduct};
+ const sentBefore=messages.length;
+ await recovery.requestGuestRecovery('other@example.invalid',second);
+ await recovery.requestGuestRecovery('buyer@example.invalid',{...second,product:related[2].product});
+ await recovery.requestGuestRecovery('buyer@example.invalid',{id:'invalid'});
+ assert.equal(messages.length,sentBefore,'wrong email, wrong product and malformed targets must not fall back to another purchase');
+ await recovery.requestGuestRecovery('buyer@example.invalid',second);
+ assert.equal(messages.length,sentBefore+1,'only the requested purchase sends a recovery message');
+ const exactToken=messages.at(-1).text.match(/#recover\?token=([A-Za-z0-9_-]{43})/)[1];
+ const exactGrant=await recovery.redeemGuestRecovery(exactToken);
+ assert.deepEqual({id:exactGrant.id,product:exactGrant.product},second);
+ const hashes=(await db.query('select id,browser_hash from test_account_attempts')).rows;
+ for(const row of hashes)assert.equal(row.browser_hash,crypto.secretHash(row.id===second.id?exactGrant.secret:oldSecret));
  console.log('PASS: verified purchase email only, no account/original browser, hashed private one-use links, durable throttling, concurrent replay/refund/deletion/email-change/expiry denial, unchanged encrypted answers and retention, RLS and cleanup cascade. Synthetic data only.');
  }finally{delete global.testAccountsSql;await db.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

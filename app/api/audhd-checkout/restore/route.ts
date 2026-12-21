@@ -1,3 +1,4 @@
+import { audhdPremiumResponse } from "../../../_lib/audhdPremiumResponse.server";
 import { checkoutMarket, marketCookie } from "../../../_content/market";
 import { NextRequest, NextResponse } from "next/server";
 import { AUDHD_CHECKOUT_ACCESS_COOKIE, AUDHD_CHECKOUT_ATTEMPT_COOKIE, decryptAudhdCheckoutAnswers, hashAudhdCheckoutBrowserSecret, verifyAudhdCheckoutAccessToken } from "../../../_lib/audhdCheckoutAttempt.server";
@@ -15,7 +16,7 @@ function temporarilyUnavailable() {
   return NextResponse.json({ restored: false, retryable: true }, { status: 503, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Retry-After": "2", "X-Content-Type-Options": "nosniff", Vary: "Cookie" } });
 }
 
-/** Returns only answer values, never payment identifiers, when both cookies and DB entitlement match. */
+/** Returns the report when both cookies and the database entitlement match. */
 export async function GET(request: NextRequest) {
   const market = checkoutMarket(request);
   const access = verifyAudhdCheckoutAccessToken(request.cookies.get(marketCookie(AUDHD_CHECKOUT_ACCESS_COOKIE, market))?.value ?? null);
@@ -42,6 +43,6 @@ export async function GET(request: NextRequest) {
     const current = await loadAudhdCheckoutRestoreRecord(access.attemptId, browserSecretHash);
     const answers = current && decryptAudhdCheckoutAnswers(current);
     if (!answers) return unavailable();
-    return NextResponse.json({ restored: true, answers }, { headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", Vary: "Cookie" } });
+    return audhdPremiumResponse(answers, market);
   } catch { return temporarilyUnavailable(); }
 }

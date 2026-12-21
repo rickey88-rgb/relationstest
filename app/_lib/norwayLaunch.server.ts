@@ -28,13 +28,30 @@ export function norwayCheckoutOrigin() {
   catch { return productionOrigin; }
 }
 
+function norwegianReportProductId() {
+  const productId = process.env.NORWAY_REPORT_PRODUCT_ID?.trim() ?? "";
+  if (!/^prod_[A-Za-z0-9]+$/.test(productId)) throw new Error("Norwegian report product is unavailable");
+  return productId;
+}
+
 export function norwegianReportStripe() {
   const configured = norwayStripeEnvironment();
-  const priceId = process.env.NORWAY_REPORT_PRICE_ID?.trim() ?? "";
-  const productId = process.env.NORWAY_REPORT_PRODUCT_ID?.trim() ?? "";
-  if (!/^price_[A-Za-z0-9]+$/.test(priceId)) throw new Error("Norwegian report price is unavailable");
-  if (!/^prod_[A-Za-z0-9]+$/.test(productId)) throw new Error("Norwegian report product is unavailable");
+  const priceId = process.env.NORWAY_REPORT_PRICE_79_ID?.trim() ?? "";
+  const productId = norwegianReportProductId();
+  if (!/^price_[A-Za-z0-9]+$/.test(priceId) || priceId === process.env.NORWAY_REPORT_PRICE_ID?.trim()) {
+    throw new Error("Norwegian 79 NOK report price is unavailable");
+  }
   return { ...configured, productId, priceId, currency: "nok", amount: norwegian.reportPrice * 100 } as const;
+}
+
+export function norwegianReportVerification() {
+  const prices = new Map<string, number>();
+  const legacy = process.env.NORWAY_REPORT_PRICE_ID?.trim() ?? "";
+  const current = process.env.NORWAY_REPORT_PRICE_79_ID?.trim() ?? "";
+  if (/^price_[A-Za-z0-9]+$/.test(legacy)) prices.set(legacy, 19900);
+  if (current !== legacy && /^price_[A-Za-z0-9]+$/.test(current)) prices.set(current, norwegian.reportPrice * 100);
+  if (prices.size === 0) throw new Error("Norwegian report prices are unavailable");
+  return { ...norwayStripeEnvironment(), productId: norwegianReportProductId(), prices };
 }
 
 export function norwegianReportForSale() {

@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
 
+const npfTestRoutes = ["/adhd-test/test", "/autism-test/test", "/audhd-test/test", "/no/audhd-test/test"];
+const npfExampleRoutes = ["/adhd-test/exempel", "/autism-test/exempel", "/audhd-test/exempel", "/no/audhd-test/eksempel"];
+const npfDevelopmentRoutes = ["/adhd-test/dev-kassa", "/autism-test/dev-kassa", "/audhd-test/dev-kassa", "/no/audhd-test/dev-kassa", "/audhd-test/dev-rapport", "/no/audhd-test/dev-rapport"];
+const privateNpfHeaders = [{ key: "Cache-Control", value: "private, no-store" }, { key: "Referrer-Policy", value: "same-origin" }];
+
 const nextConfig: NextConfig = {
   // The development-only PGlite lab uses native Node/WASM package loading.
   serverExternalPackages: ["@electric-sql/pglite"],
@@ -43,14 +48,15 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
+    const noindex = { key: "X-Robots-Tag", value: "noindex, follow" };
+    const doNotIndexOrFollow = { key: "X-Robots-Tag", value: "noindex, nofollow" };
     return [
+      ...npfTestRoutes.map(source => ({ source, headers: [noindex, ...privateNpfHeaders] })),
+      ...npfExampleRoutes.map(source => ({ source, headers: [noindex] })),
+      ...npfDevelopmentRoutes.map(source => ({ source, headers: [doNotIndexOrFollow, ...privateNpfHeaders] })),
       {
         source: "/no/hjernen-i-kryssild/leseprove.pdf",
         headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }],
-      },
-      {
-        source: "/no/audhd-test/test",
-        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
       {
         source: "/no/hjernen-i-kryssild/takk",

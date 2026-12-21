@@ -13,8 +13,8 @@ const originalError = console.error;
 console.error = value => logs.push(String(value));
 const answers = { reportVersion: "audhd-v1", answers: Array(48).fill(2), contextAnswers: Array(6).fill(2) };
 const route = createLoader({
-  "../../../_lib/audhdCheckoutAttempt.server": { decryptAudhdCheckoutAnswers: value => decrypts && value === record ? answers : null },
-  "../../../_lib/audhdRecovery.server": { AUDHD_RECOVERY_COOKIE: "rv_audhd_recovery_v2", verifyAudhdBrowserUnlockToken: value => value === "signed" ? { grantId } : null },
+  "../../../_lib/audhdCheckoutAttempt.server": { decryptAudhdCheckoutAnswers: value => decrypts && value === record ? answers : null, parseAudhdCheckoutAnswers: value => value?.reportVersion === "audhd-v1" ? value : null },
+  "../../../_lib/audhdRecovery.server": { AUDHD_RECOVERY_COOKIE: "rv_audhd_recovery_v2", AUDHD_LEGACY_RECOVERY_COOKIE: "rv_audhd_recovery", verifyAudhdLegacyBrowserUnlockToken: value => value === "signed-legacy", verifyAudhdBrowserUnlockToken: value => value === "signed" ? { grantId } : null },
   "../../../_lib/audhdRecoveryDb.server": { loadAudhdRecoveryRestoreRecord: async id => id === grantId ? record : null, revokeAudhdRecoveryGrantsForPaymentIntent: async () => { revoked += 1; return true; } },
   "../../../_lib/audhdRecoveryPayment.server": { inspectAudhdCheckoutSession: async () => verification },
 })(path.join(__dirname, "route.ts"));
@@ -23,7 +23,10 @@ function request(cookie = "signed") { return new NextRequest("https://www.relati
 (async () => {
   let response = await route.GET(request());
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { restored: true, answers });
+  const { presentation, ...payload } = await response.json();
+  assert.deepEqual(payload, { restored: true, answers });
+  assert.equal(presentation.version, "audhd-presentation-v2");
+  assert.equal(presentation.axes.length, 8);
 
   record = null;
   response = await route.GET(request());

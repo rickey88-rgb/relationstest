@@ -13,6 +13,7 @@ module.exports = {
     if (path === '/du-tanker-sonder-dig-sjalv' && process.env.OVERTHINKING_BOOK_CHECKOUT_ENABLED !== 'true') return null;
     if (path === '/nar-du-borjar-tvivla-pa-dig-sjalv' && process.env.STEINLER_BOOK_CHECKOUT_ENABLED !== 'true') return null;
     if (path === '/lite-autism-har-val-ingen-dott-av' && process.env.LITE_AUTISM_BOOK_CHECKOUT_ENABLED !== 'true') return null;
+    if (path === '/persona' && process.env.TEST_ACCOUNTS_PERSONA_CHECKOUT_ENABLED !== 'false') return { loc: path };
     if (/^\/persona(?:-v[\d.]+)?(?:\/|$)/i.test(path) || path === '/icon.png') return null;
     return { loc: path };
   },
@@ -28,7 +29,6 @@ module.exports = {
     '/kontrollcenter',
     '/no', '/no/*',
     "/persona-v61", "/persona-v61/*",
-    "/persona",
     "/persona/*",
     '/juridisk-information',
     '/verktyg/opengraph-image',
@@ -44,6 +44,9 @@ module.exports = {
     '/adhd-test/test',
     '/autism-test/test',
     '/audhd-test/test',
+    '/adhd-test/exempel', '/autism-test/exempel', '/audhd-test/exempel',
+    '/adhd-test/dev-kassa', '/autism-test/dev-kassa', '/audhd-test/dev-kassa', '/audhd-test/dev-rapport',
+    '/mina-sidor', '/mina-sidor/*',
     '/iq-test/test',
     '/hsp-test/test',
     '/ptsd-test/test',

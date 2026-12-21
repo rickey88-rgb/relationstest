@@ -111,3 +111,17 @@
 @media (prefers-reduced-motion: reduce) {
   .surface :where(a, button, summary) { transition: none; }
 }
+
+.surface [data-npf-theme] {
+  --rv-text: #0B192C;
+  --rv-muted: #405671;
+  --rv-rose: #4263EB;
+  --rv-rose-hover: #304D9F;
+  --rv-rose-soft: #E8EFF8;
+  --rv-sage-soft: #DCE8F9;
+  --rv-beige: #E8EFF8;
+  --rv-border: #CFD9E7;
+  --rv-focus: #4263EB;
+}
+.surface [data-npf-theme] [data-rv="panel"] { border-color: var(--rv-border) !important; }
+.surface [data-npf-theme] a:is([data-rv="card"], [class~="rv-card"]):hover { border-color: #8CA5C7 !important; background: #E8EFF8 !important; }

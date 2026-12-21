@@ -116,5 +116,6 @@ export async function existingAudhdStripeCheckout(checkoutSessionId: string, che
   if (session.livemode !== live || session.client_reference_id !== checkoutReferenceId) return { kind: "unavailable" };
   if (session.status === "expired") return { kind: "expired" };
   if (session.status !== "open" || !session.url) return { kind: "unavailable" };
+  if (market === "no" && (session.currency !== "nok" || session.amount_total !== norwegian.reportPrice * 100)) return { kind: "expired" };
   return { kind: "open", checkoutSessionId: session.id, checkoutUrl: session.url };
 }

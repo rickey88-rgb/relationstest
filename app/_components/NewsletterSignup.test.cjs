@@ -34,7 +34,8 @@ for (pathname of ["/adhd-test/test", "/test", "/mina-sidor", "/audhd-bok/tack", 
 }
 const files = ["adhd-test/test", "autism-test/test", "audhd-test/test", "hsp-test/test", "ptsd-test/test", "test", "anknytningstest/test", "medberoendetest/test", "gaslightingtest/test", "narcissist-i-en-relation/test", "traumabindningtest/test", "psykisk-misshandel-relation/test", "iq-test/test", "angest-test/test", "narcissism-sjalvtest/test"];
 for (const file of files) {
-  const code = fs.readFileSync(path.join(__dirname, "..", file, "page.tsx"), "utf8");
+  const entry = fs.readFileSync(path.join(__dirname, "..", file, "page.tsx"), "utf8");
+  const code = entry.includes("<NpfTest ") ? fs.readFileSync(path.join(__dirname, "../npf-profil/NpfTest.tsx"), "utf8") : entry;
   assert.equal((code.match(/<NewsletterAfterResult>/g) || []).length, 1, `exactly one result placement: ${file}`);
 }
 console.log("PASS: four placements, explicit unchecked consent, exact approved copy, disabled UI, sensitive-flow footer exclusion and no PII in newsletter analytics.");

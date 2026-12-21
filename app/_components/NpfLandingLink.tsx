@@ -11,7 +11,7 @@ export default function NpfLandingLink({ href, source, action, className, childr
   className: string;
   children: ReactNode;
 }) {
-  return <Link href={href} className={className} onClick={() => {
+  return <Link href={href} prefetch={action === "why_relationsvarning" || action === "report_example" ? false : undefined} className={className} onClick={() => {
     trackEvent("npf_landing_click", { source_page: source, destination_page: href.split("?")[0], cta_label: action });
   }}>{children}</Link>;
 }

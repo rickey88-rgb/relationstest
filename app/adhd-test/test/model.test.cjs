@@ -10,7 +10,7 @@ function load(file) {
   return module.exports;
 }
 const m = load(path.join(__dirname, 'model.ts'));
-const { describeArea, impactText } = load(path.join(__dirname, 'interpretation.ts'));
+const { describeArea, impactText, personalFinding } = load(path.join(__dirname, 'interpretation.ts'));
 const values = totals => totals.flatMap(total => Array.from({ length: 5 }, (_, i) => Math.max(0, Math.min(4, total - i * 4))));
 const score = totals => m.calculate(values(totals));
 assert.equal(m.questions.length, 30);
@@ -30,6 +30,10 @@ assert.equal(score([20,20,20,20,20,5]).impactModifier, 'standard');
 assert.equal(score([10,10,10,10,10,20]).symptomIndex, 50);
 assert.equal(score([10,10,10,10,10,20]).impactModifier, 'standard');
 assert.equal(score([20,17,0,0,0,20]).leadingGap, 15);
+assert.equal(score([14,11,0,0,0,0]).leadingGap, 15);
+assert.equal(personalFinding(score([14,11,5,5,0,0])).kind, 'dominant');
+assert.equal(score([11,14,0,0,14,0]).profileType, 'Exekutiv profil');
+assert.equal(score([12,14,0,0,14,0]).profileType, 'Ouppmärksam profil');
 assert.equal(score([20,18,0,0,0,20]).leadingGap, 10);
 assert.equal(score([20,20,0,0,0,20]).leadingGap, 0);
 assert.equal(score([0,0,0,0,0,0]).supporting.length, 0);

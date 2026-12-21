@@ -21,9 +21,13 @@ function request(cookie = `rv_audhd_checkout_access=signed; rv_audhd_checkout_at
   global.localStorage = undefined;
   let response = await route.GET(request());
   assert.equal(response.status, 200, "server restore works with empty local storage");
-  assert.deepEqual(await response.json(), { restored: true, answers: restoredAnswers });
+  const { presentation, ...payload } = await response.json();
+  assert.deepEqual(payload, { restored: true, answers: restoredAnswers });
+  assert.equal(presentation.version, "audhd-presentation-v2");
+  assert.equal(presentation.market, "sv");
+  assert.equal(presentation.axes.length, 8);
   assert.equal(loads, 2, "the entitlement is re-read after direct Stripe verification");
-  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.match(response.headers.get("cache-control"), /(?:^|, )no-store/);
 
   verification = { verified: false, reason: "payment_refunded" };
   response = await route.GET(request());

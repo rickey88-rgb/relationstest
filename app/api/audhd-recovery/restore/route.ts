@@ -1,7 +1,8 @@
+import { audhdPremiumResponse } from "../../../_lib/audhdPremiumResponse.server";
 import { checkoutMarket, marketCookie } from "../../../_content/market";
 import { NextRequest, NextResponse } from "next/server";
-import { decryptAudhdCheckoutAnswers } from "../../../_lib/audhdCheckoutAttempt.server";
-import { AUDHD_RECOVERY_COOKIE, verifyAudhdBrowserUnlockToken } from "../../../_lib/audhdRecovery.server";
+import { decryptAudhdCheckoutAnswers, parseAudhdCheckoutAnswers } from "../../../_lib/audhdCheckoutAttempt.server";
+import { AUDHD_LEGACY_RECOVERY_COOKIE, AUDHD_RECOVERY_COOKIE, verifyAudhdBrowserUnlockToken, verifyAudhdLegacyBrowserUnlockToken } from "../../../_lib/audhdRecovery.server";
 import { loadAudhdRecoveryRestoreRecord, revokeAudhdRecoveryGrantsForPaymentIntent } from "../../../_lib/audhdRecoveryDb.server";
 import { inspectAudhdCheckoutSession } from "../../../_lib/audhdRecoveryPayment.server";
 
@@ -34,10 +35,10 @@ export async function GET(request: NextRequest) {
     }
     const payment = await inspectAudhdCheckoutSession(record.checkoutSessionId, market);
     if (!payment.verified || payment.paymentIntentId !== record.paymentIntentId || payment.priceId !== record.priceId) {
-    if (!payment.verified && payment.reason === "stripe_request_failed") {
-      logRestoreFailure("stripe_temporarily_unavailable");
-      return temporarilyUnavailable();
-    }
+      if (!payment.verified && payment.reason === "stripe_request_failed") {
+        logRestoreFailure("stripe_temporarily_unavailable");
+        return temporarilyUnavailable();
+      }
       if (!payment.verified && (payment.reason === "payment_refunded" || payment.reason === "payment_disputed")) {
         await revokeAudhdRecoveryGrantsForPaymentIntent(record.paymentIntentId);
       }
@@ -49,9 +50,18 @@ export async function GET(request: NextRequest) {
       logRestoreFailure("decrypt_failed");
       return unavailable();
     }
-    return NextResponse.json({ restored: true, answers }, { headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", Vary: "Cookie" } });
+    return audhdPremiumResponse(answers, market);
   } catch {
     logRestoreFailure("restore_query_failed");
     return temporarilyUnavailable();
   }
+}
+
+/** Pre-database Swedish purchases have a signed browser grant and local answers. */
+export async function POST(request: NextRequest) {
+  const market = checkoutMarket(request);
+  const token = request.cookies.get(AUDHD_LEGACY_RECOVERY_COOKIE)?.value ?? null;
+  if (market !== "sv" || request.headers.get("origin") !== request.nextUrl.origin || !verifyAudhdLegacyBrowserUnlockToken(token)) return unavailable();
+  const answers = parseAudhdCheckoutAnswers(await request.json().catch(() => null));
+  return answers ? audhdPremiumResponse(answers, market) : unavailable();
 }

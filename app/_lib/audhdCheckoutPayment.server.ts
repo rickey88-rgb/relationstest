@@ -1,5 +1,5 @@
 import type { Market } from "../_content/market";
-import { norwegianReportStripe } from "./norwayLaunch.server";
+import { norwegianReportVerification } from "./norwayLaunch.server";
 import Stripe from "stripe";
 import { configuredAudhdCheckoutPriceId } from "./paymentProductCatalog.server";
 
@@ -17,26 +17,27 @@ export type AudhdCheckoutPaymentVerification =
 /** Direct Stripe verification used only by the return route, never by browser state. */
 export async function verifyAudhdCheckoutPayment(sessionId: string, market: Market = "sv"): Promise<AudhdCheckoutPaymentVerification> {
   if (!(market === "sv" ? liveSessionId(sessionId) : /^cs_(?:live|test)_[A-Za-z0-9]+$/.test(sessionId))) return { verified: false, reason: "invalid_session_id" };
-  let config: { key: string; live: boolean; priceId: string; amount: number; currency: string; productId?: string };
+  let config: { key: string; live: boolean; prices: Map<string, number>; currency: string; productId?: string };
   try {
     config = market === "sv"
-      ? { key: required("STRIPE_SECRET_KEY"), live: true, priceId: configuredAudhdCheckoutPriceId(), amount: AUDHD_PRICE_ORE, currency: "sek" }
-      : norwegianReportStripe();
+      ? { key: required("STRIPE_SECRET_KEY"), live: true, prices: new Map([[configuredAudhdCheckoutPriceId(), AUDHD_PRICE_ORE]]), currency: "sek" }
+      : { ...norwegianReportVerification(), currency: "nok" };
   } catch {
     return { verified: false, reason: "price_not_configured" };
   }
-  const { key, live, priceId: expectedPriceId, amount, currency } = config;
+  const { key, live, prices, currency } = config;
   if (live !== liveSessionId(sessionId)) return { verified: false, reason: "invalid_session_id" };
   try {
     const stripe = new Stripe(key);
     const session = await stripe.checkout.sessions.retrieve(sessionId);
     if (session.livemode !== live || session.mode !== "payment" || session.status !== "complete" || session.payment_status !== "paid") return { verified: false, reason: "session_not_paid" };
     if (!session.client_reference_id || !/^audhd_[A-Za-z0-9_-]{32}$/.test(session.client_reference_id)) return { verified: false, reason: "wrong_reference" };
-    if (session.amount_total !== amount || session.currency?.toLowerCase() !== currency || (market === "no" && session.metadata?.rv_product !== "audhd_test_no")) return { verified: false, reason: "wrong_price_or_amount" };
+    if (typeof session.amount_total !== "number" || !Array.from(prices.values()).includes(session.amount_total) || session.currency?.toLowerCase() !== currency || (market === "no" && session.metadata?.rv_product !== "audhd_test_no")) return { verified: false, reason: "wrong_price_or_amount" };
 
     const lineItems = await stripe.checkout.sessions.listLineItems(sessionId, { limit: 100, expand: ["data.price"] });
-    const prices = lineItems.data.map(lineItem => idOf(lineItem.price)).filter((id): id is string => id !== null);
-    if ((market === "no" && (lineItems.has_more || lineItems.data.length !== 1)) || prices.length !== 1 || prices[0] !== expectedPriceId || lineItems.data[0]?.quantity !== 1) return { verified: false, reason: "wrong_price_or_amount" };
+    const priceId = idOf(lineItems.data[0]?.price);
+    const amount = priceId ? prices.get(priceId) : undefined;
+    if (!priceId || amount === undefined || session.amount_total !== amount || lineItems.has_more || lineItems.data.length !== 1 || lineItems.data[0]?.quantity !== 1) return { verified: false, reason: "wrong_price_or_amount" };
     if (market === "no" && (idOf(lineItems.data[0].price?.product) !== config.productId || lineItems.data[0].amount_total !== amount || lineItems.data[0].currency !== currency)) {
       return { verified: false, reason: "wrong_price_or_amount" };
     }
@@ -53,6 +54,6 @@ export async function verifyAudhdCheckoutPayment(sessionId: string, market: Mark
     if (charge.disputed) return { verified: false, reason: "payment_disputed" };
     // Customer email is used transiently for a transactional recovery link;
     // it is neither persisted in our database nor added to diagnostics.
-    return { verified: true, checkoutSessionId: session.id, checkoutReferenceId: session.client_reference_id, paymentIntentId, priceId: expectedPriceId, customerEmail: customerEmail(session.customer_details?.email ?? session.customer_email) };
+    return { verified: true, checkoutSessionId: session.id, checkoutReferenceId: session.client_reference_id, paymentIntentId, priceId, customerEmail: customerEmail(session.customer_details?.email ?? session.customer_email) };
   } catch { return { verified: false, reason: "stripe_request_failed" }; }
 }

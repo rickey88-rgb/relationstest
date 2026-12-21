@@ -1,5 +1,10 @@
 import dynamic from "next/dynamic";
+import type { Report as IpipReport } from "../../persona/_ipip/report";
+import { reportVersion as ipipVersion } from "../../persona/_ipip/score";
+const PersonaIpip = dynamic(() => import("../../persona/_ipip/ReportView"));
 import type { PersonaReport } from "../../persona/_domain/types";
+import type { NpfPresentation } from "../../npf-profil/presentation";
+const Npf = dynamic(() => import("../../npf-profil/NpfReport"));
 const Persona = dynamic(() => import("../../persona/report/PersonaReportView"));
 import type { PersonaV61Purchase } from "../../persona/report/PersonaV61PaidReport";
 const PersonaV61 = dynamic(() => import("../../persona/report/PersonaV61PaidReport"));
@@ -32,9 +37,12 @@ import type { Result as PtsdResult } from "../../ptsd-test/test/model";
 import type { Result as AdhdResult } from "../../adhd-test/test/model";
 import type { calculate } from "../../angest-test/test/model";
 /** Input comes only from the verified server reader, never request JSON or localStorage. */
-export default function ReportView({ product, result }: { product: string; result: unknown }) {
+export default function ReportView({ product, result, presentation }: { product: string; result: unknown; presentation?: NpfPresentation }) {
+  if (presentation && product === presentation.product + "_test") return <div className="lg:relative lg:left-1/2 lg:w-[min(1120px,calc(100vw-4rem))] lg:-translate-x-1/2"><Npf report={presentation} embedded /></div>;
   switch (product) {
-    case "persona_test": return ["persona-report-v61-release1","persona-report-v61-release2"].includes((result as { reportVersion: string }).reportVersion) ? <PersonaV61 report={result as PersonaV61Purchase} /> : <Persona report={result as PersonaReport} />;
+    case "persona_test":
+      if ((result as IpipReport).reportVersion === ipipVersion) return <PersonaIpip report={result as IpipReport} />;
+      return ["persona-report-v61-release1","persona-report-v61-release2"].includes((result as { reportVersion: string }).reportVersion) ? <PersonaV61 report={result as PersonaV61Purchase} /> : <Persona report={result as PersonaReport} />;
     case "iq_test": return <Iq result={result as IqResult} />;
     case "narcissist_partner": return <Partner result={result as partnerResult} />;
     case "trauma_bond_test": return <TraumaBond result={result as traumaBondResult} />;

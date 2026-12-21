@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import AdhdReport from "../../../../adhd-test/test/AdhdReport";
+import ReportView from "../../../tester/ReportView";
+import { verifiedNpfPresentation } from "../../../../npf-profil/verified.server";
 import { guest } from "../../../../_lib/testAccounts/service.server";
 import { browserCookie } from "../../../../_lib/testAccounts/http.server";
 import { consentVersion, flags } from "../../../../_lib/testAccounts/adapter";
@@ -27,6 +28,6 @@ export default async function GuestAdhd({ params }: { params: Promise<{ id: stri
         <button className="rounded-xl bg-[#27666A] px-5 py-3 font-semibold text-white">Spara analysen på mitt konto</button>
       </form> : <p><Link className="underline" href="/logga-in">Logga in</Link> och återvänd till denna sida i samma webbläsare, eller välj ditt köp under Mina sidor → Mina tester. Att läsa analysen här kräver inget konto.</p>}
     </section>}
-    <AdhdReport result={checked.result} />
+    <ReportView product="adhd_test" result={checked.result} presentation={verifiedNpfPresentation("adhd_test", checked.data)} />
   </main>;
 }

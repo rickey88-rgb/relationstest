@@ -121,8 +121,9 @@
   }
 }
 @media (max-width: 700px) {
+  .flow { --flow-mobile-gutter: 20px; }
   .brand { padding: 20px 20px 0; }
-  .flow main, .flow article { padding: 12px 20px 28px !important; }
+  .flow main, .flow article { padding: 12px var(--flow-mobile-gutter) 28px !important; }
   .flow main > header p, .flow article > header p { font-size: .9rem !important; line-height: 1.65 !important; margin-top: 10px !important; }
   .flow main > header nav { gap: 0 16px !important; font-size: .8rem !important; }
   .flow main > header h1 { margin-top: 12px !important; }
@@ -142,6 +143,10 @@
     border-color: var(--rv-border) !important;
     color: var(--rv-text) !important;
   }
+}
+@media screen and (max-width: 700px) {
+  .flow [data-flow="full-width-report"] { margin-inline: calc(-1 * var(--flow-mobile-gutter)); }
+  .flow [data-flow="full-width-report"] > article { padding-inline: 0 !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   .flow *, .flow *::before { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

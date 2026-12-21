@@ -25,7 +25,7 @@ export function overallLevel(score: number): keyof typeof levelTexts {
 export function calculate(answers: number[]) {
   if (answers.length !== 30 || !answers.every(a => Number.isInteger(a) && a >= 0 && a <= 4)) throw new Error("Expected 30 answers, each 0–4");
   const raw = Object.fromEntries(areas.map((area, i) => [area, answers.slice(i * 5, i * 5 + 5).reduce((sum, n) => sum + n, 0)])) as Record<Area, number>;
-  const scores = Object.fromEntries(areas.map(area => [area, raw[area] / 20 * 100])) as Record<Area, number>;
+  const scores = Object.fromEntries(areas.map(area => [area, raw[area] * 5])) as Record<Area, number>;
   const symptomIndex = symptomAreas.reduce((sum, a) => sum + scores[a], 0) / 5;
   const ranked = [...symptomAreas].sort((a,b) => scores[b] - scores[a]);
   const high = symptomAreas.filter(a => scores[a] >= 65);

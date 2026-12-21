@@ -17,6 +17,11 @@ export function useTestAccountCheckout(slug: "audhd" | "iq" | "adhd" | "hsp" | "
   const [directModel, setDirectModel] = useState<{ product: string; questionVersion: string; reportVersion: string; checkout: boolean; amount?: number } | null>(null);
   const expectedAmount = npfCurrentPrice(slug + "_test")?.amount;
   useEffect(() => {
+    const allowRetry = (event: PageTransitionEvent) => { if (event.persisted) busy.current = false; };
+    window.addEventListener("pageshow", allowRetry);
+    return () => window.removeEventListener("pageshow", allowRetry);
+  }, []);
+  useEffect(() => {
     if (!useAccountCheckout || npfLocalPreview) return;
     let mounted = true;
     if (directCustomerEnabled()) {

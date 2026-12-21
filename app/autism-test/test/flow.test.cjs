@@ -1,89 +1,165 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Executable Node CommonJS test harness. */
-// Run: node app/autism-test/test/flow.test.cjs
-// Integration harness for the actual client page and unchanged payment hook.
-// Browser/clock boundaries are controlled; no Stripe charge or GA request is made.
-const assert = require('node:assert/strict');
-const path = require('node:path');
-const key='relationsvarning_autism_state_v1';
-function mount({data=new Map(),paid=false,blocked=false,recovery=null,recoveryUnlocked=false}={}) {
-  const slots=[],pending=[],timers=new Map(),listeners=new Map(),events=[],checkoutNavigations=[];
-  let cursor=0,dirty=true,tree,clock=0,sequence=0;
-  const env={data,blocked,events,calculations:[]};
-  global.localStorage={getItem:k=>{if(env.blocked)throw Error('blocked');return data.get(k)??null;},setItem:(k,v)=>{if(env.blocked)throw Error('blocked');data.set(k,v);},removeItem:k=>{if(env.blocked)throw Error('blocked');data.delete(k);}};
-  const query=recovery?`?recovery=${recovery}`:(paid?'?paid=true':'');
-  global.window={location:{href:'https://relationsvarning.se/autism-test/test'+query,pathname:'/autism-test/test',search:query},scrollTo:()=>{},history:{replaceState:(...args)=>{const url=args[2];window.location.href='https://relationsvarning.se'+url;window.location.search=new URL(window.location.href).search;}},addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
-  window.location.assign=url=>{window.location.href=url;};
-  global.fetch=async url=>{if(url==='/api/test-accounts/autism/capabilities')return{ok:true,json:async()=>({checkout:false})};assert.equal(url,'/api/autism-recovery/status');return{ok:true,json:async()=>({unlocked:recoveryUnlocked})};};
-  global.setTimeout=(fn,delay)=>{const id=++sequence;timers.set(id,{at:clock+delay,fn});return id;};
-  global.clearTimeout=id=>timers.delete(id);
-  const react={
-    useState:initial=>{const index=cursor++;if(!slots[index])slots[index]={value:typeof initial==='function'?initial():initial};return [slots[index].value,value=>{const next=typeof value==='function'?value(slots[index].value):value;if(next!==slots[index].value){slots[index].value=next;dirty=true;}}];},
-    useRef:value=>{const index=cursor++;if(!slots[index])slots[index]={current:value};return slots[index];},
-    useMemo:fn=>fn(),
-    useEffect:(fn,deps)=>{const index=cursor++;const old=slots[index];if(!old||!deps||deps.some((d,i)=>!Object.is(d,old.deps[i]))){slots[index]={deps,cleanup:old?.cleanup};pending.push(()=>{slots[index].cleanup?.();slots[index].cleanup=fn();});}},
-  };
-  const tracking={answer:(...args)=>events.push(['answer',...args]),purchase:()=>events.push(['purchase']),checkout:navigate=>{events.push(['checkout']);checkoutNavigations.push(navigate);},restart:()=>events.push(['restart']),paywallRef:()=>{}};
-  function PaywallCheckoutCTA({onClick,label,trustText}){return{type:'div',props:{children:[{type:'button',props:{onClick,children:label}},{type:'p',props:{children:`🔒 ${trustText}`}}]}};}
-  const model=require('./test-loader.cjs')()(path.join(__dirname,'model.ts'));
-  const load=require('./test-loader.cjs')({react,'./model':{...model,calculate:answers=>{env.calculations.push([...answers]);return model.calculate(answers);}},'../../_analytics/useTestAnalytics':{useTestAnalytics:(id,total)=>{assert.equal(id,'autism_test');assert.equal(total,30);return tracking;},useNpfResultMeasurement:()=>({ resultRef:()=>{},offerRef:()=>{} })},'./PaywallCheckoutCTA':{default:PaywallCheckoutCTA}});
-  const Page=load(path.join(__dirname,'page.tsx')).default;
-  function render(){let count=0;while(dirty||pending.length){if(++count>20)throw Error('render loop');if(dirty){dirty=false;cursor=0;tree=Page();}pending.splice(0).forEach(fn=>fn());}return tree;}
-  function advance(ms){const target=clock+ms;for(;;){const next=[...timers].filter(([,t])=>t.at<=target).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;clock=next[1].at;timers.delete(next[0]);next[1].fn();render();}clock=target;render();}
-  function nodes(node=tree){if(!node||typeof node!=='object')return [];if(Array.isArray(node))return node.flatMap(n=>nodes(n ?? null));if(['PaywallCheckoutCTA','ReportView','NpfResult','NpfScores','NpfPremiumOffer','NpfEverydayStrategies'].includes(node.type?.name))return nodes(node.type(node.props));return[node,...nodes(node.props?.children ?? null)];}
-  function text(node=tree){if(node==null||typeof node==='boolean')return '';if(typeof node!=='object')return String(node);if(Array.isArray(node))return node.map(n=>text(n ?? null)).join('');if(['PaywallCheckoutCTA','ReportView','NpfResult','NpfScores','NpfPremiumOffer','NpfEverydayStrategies'].includes(node.type?.name))return text(node.type(node.props));return text(node.props?.children ?? null);}
-  function button(label){const found=nodes().find(n=>n.type==='button'&&text(n).trim()===label);assert(found,'Button: '+label);return found;}
-  function click(label,detail=1){const b=button(label);assert(!b.props.disabled);b.props.onClick({detail});render();}
-  async function settleRecovery(){await Promise.resolve();await Promise.resolve();render();}
-  function completeCheckout(){const navigate=checkoutNavigations.shift();assert(navigate,'checkout navigation callback');navigate();}
-  render();return {...env,env,render,advance,nodes,text,button,click,completeCheckout,listeners,settleRecovery};
+/* eslint-disable @typescript-eslint/no-require-imports -- executable authorization regression. */
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const test = require("node:test");
+const { NextRequest } = require("next/server");
+const load = require("./test-loader.cjs");
+const from = name => path.resolve(__dirname, "../../", name);
+const { buildNpfPresentation, npfExamples, parseNpfAnswers } = load()(from("npf-profil/presentation.ts"));
+const { createNpfPdf } = load()(from("npf-profil/pdf.ts"));
+const origin = "http://127.0.0.1:3275";
+const answers = [...Array(5).fill(4), ...Array(25).fill(0)];
+
+function request(url, method = "GET", data, cookie, requestOrigin = origin) {
+  const headers = { host: "127.0.0.1:3275", origin: requestOrigin };
+  if (cookie) headers.cookie = cookie;
+  return new NextRequest(origin + url, { method, headers, body: data === undefined ? undefined : JSON.stringify(data) });
 }
-const labels=['Aldrig','Sällan','Ibland','Ofta','Mycket ofta'];
-function complete(app,answers){for(let n=0;n<30;n++){
-  app.click(labels[answers[n]]);
-  const selected=app.button(labels[answers[n]]);assert.equal(selected.props['aria-pressed'],true);assert.equal(selected.props.disabled,true);
-  app.advance(219);assert.equal(app.button(labels[answers[n]]).props['aria-pressed'],true);
-  app.advance(1);
-}assert.equal(app.events.filter(e=>e[0]==='answer').length,30);}
-let a=mount();complete(a,Array(30).fill(2));
-assert(a.text().includes('Analyserar dina svar…'));assert(!a.text().includes('79 kr'));
-a.advance(1000);assert(a.text().includes('Jämför mönster mellan sex områden…'));
-a.advance(1000);assert(a.text().includes('Sammanställer din profil…'));
-a.advance(999);assert(!a.text().includes('79 kr'));a.advance(1);
-const rendered = a.nodes();
-const freeResult = rendered.find(node => node.props?.['data-flow'] === 'free-result');
-const premiumOffer = rendered.find(node => node.props?.['data-flow'] === 'premium-offer');
-assert(freeResult && premiumOffer && rendered.indexOf(freeResult) < rendered.indexOf(premiumOffer));
-assert(a.text(freeResult).includes('Måttligt autismrelaterat mönster'));
-assert(a.text(freeResult).includes('50 / 100'));
-assert(a.text(freeResult).includes('Socialt samspel'));
-assert(a.text(premiumOffer).includes('79 kr inkl. moms'));
-assert(a.text().includes('Självtestet är inte diagnostiskt.'));
-assert(a.text().includes('🔒 Engångsbetalning · Ingen prenumeration'));
-for(const forbidden of ['Bred kombinerad profil','Din övergripande profil','Vardagsstrategier att prova'])assert(!a.text().includes(forbidden),forbidden+' leaked before payment');
-const checkout=a.button('Köp premiumrapporten');checkout.props.onClick();checkout.props.onClick();a.render();
-assert.equal(a.events.filter(e=>e[0]==='checkout').length,1);
-assert.equal(window.location.href,'https://relationsvarning.se/autism-test/test');
-a.completeCheckout();
-assert.equal(window.location.href,"https://buy.stripe.com/bJe6oGfpn2o1egT1ws0gw0A");
-assert.deepEqual(JSON.parse(a.data.get(key)).answers,Array(30).fill(2));
-a=mount({data:a.data,paid:true});assert(a.text().includes('Ditt test är upplåst'));assert(a.text().includes('Din övergripande profil'));assert(a.text().includes('50 / 100'));
-assert(!a.text().includes('Köp premiumrapporten'));assert.equal(a.data.get(key+':paid'),'true');
-a=mount({data:a.data});assert(a.text().includes('Din övergripande profil'));a.click('Börja om');assert(a.text().includes('Ditt test är upplåst'));
-a=mount();complete(a,[...Array(5).fill(4),...Array(25).fill(0)]);a.advance(3000);
-assert(a.text().includes('20 / 100'));
-assert(a.text().includes('Helheten ligger lågt. Dina svar om hur sociala situationer fungerar för dig ligger däremot högt.'));
-assert(a.text().includes('Svagt autismrelaterat mönster'));assert(a.text().includes('Socialt samspel'));assert(a.text().includes('100 / 100'));
-a.env.blocked=true;a.click('Köp premiumrapporten');assert(!a.events.some(e=>e[0]==='checkout'));assert(a.text().includes('kunde sparas säkert'));
-a=mount({blocked:true,paid:true});assert(a.text().includes('Ditt test är upplåst'));assert(window.location.search.includes('paid=true'));a.click('Aldrig');a.advance(220);assert(a.text().includes('Fråga 2'));
-a=mount();complete(a,Array(30).fill(4));a.advance(3000);assert(a.text().includes('Mycket tydligt autismrelaterat mönster'));
-a=mount();for(let n=0;n<30;n++){a.click('Ibland',n===0?1:2);a.button('Ibland').props.onClick({detail:3});a.render();assert.equal(a.events.filter(e=>e[0]==='answer').length,n+1);a.advance(220);}assert(a.text().includes('Analyserar dina svar…'));assert.equal(a.calculations.at(-1).length,30);assert(a.calculations.at(-1).every(answer=>answer===2));assert.equal(a.events.filter(e=>e[0]==='answer').length,30);a.advance(3000);assert.equal(a.text().split('Köp premiumrapporten').length-1,1);assert.equal(a.events.filter(e=>e[0]==='answer').length,30);
-void (async()=>{
-  const recovered=mount({recovery:'success',recoveryUnlocked:true});await recovered.settleRecovery();
-  assert(recovered.text().includes('Ditt test är upplåst – du behöver inte betala igen.'));
-  complete(recovered,Array(30).fill(2));
-  assert(recovered.text().includes('Din övergripande profil'));assert(!recovered.text().includes('Köp premiumrapporten'));
-  const invalid=mount({recovery:'success',recoveryUnlocked:false});await invalid.settleRecovery();
-  assert(invalid.text().includes('Recovery-länken är ogiltig eller har gått ut.'));
-  assert.equal(JSON.parse(invalid.data.get(key)).unlocked,false);
-  console.log('PASS: actual page flow, 30 answers, 220 ms pressed state, 3-second transition, free result before the offer, isolated high scoring area, premium report gated, checkout guard, saved answers, paid return, reload, restart entitlement, blocked storage, signed recovery unlock and invalid-link rejection.');
-})().catch(error=>{console.error(error);process.exitCode=1;});
+
+test("all six examples are distinct, traceable to the original 30 answers, and have complete PDFs", () => {
+  for (const product of ["adhd", "autism"]) {
+    const source = load()(from(product + "-test/test/model.ts"));
+    const examples = npfExamples(product);
+    assert.equal(new Set(examples.map(({ report }) => report.profile)).size, 3);
+    for (const { report } of examples) {
+      const actual = source.calculate(report.items.map(item => item.value));
+      assert.equal(report.index, actual.symptomIndex);
+      assert.deepEqual(report.axes.map(axis => axis.value), Object.values(actual.scores));
+      for (const entry of [...report.findings, ...report.strategies]) assert(entry.evidence.every(item => item.value >= 3 && report.items.includes(item)));
+      const document = createNpfPdf(report);
+      assert(document.getNumberOfPages() >= 14);
+      assert(document.output().startsWith("%PDF-"));
+      assert(document.internal.pages.some(page => page?.some(line => line.includes("(Prova)"))), "the strategy instructions are painted in the PDF");
+    }
+    const zero = buildNpfPresentation(product, Array(30).fill(0));
+    assert.deepEqual(zero.findings, []);
+    assert.deepEqual(zero.strategies, []);
+    const high = buildNpfPresentation(product, Array(30).fill(4));
+    assert.equal(high.index, 100);
+    assert(high.axes.every(axis => axis.value === 100));
+    assert.equal(high.strategies.length, 3);
+    const contextOnly = buildNpfPresentation(product, [...Array(25).fill(0), ...Array(5).fill(4)]);
+    assert.equal(contextOnly.index, 0);
+    assert.equal(contextOnly.axes[5].value, 100);
+  }
+  assert.equal(parseNpfAnswers(Array(30)), null);
+  const mask = npfExamples("autism")[1].report.lenses[0];
+  assert.deepEqual(mask.ids, [1, 4, 6, 8, 28]);
+  assert.equal(mask.evidence.filter(item => item.label === "Kompensationsstrategier").length, 1);
+});
+
+test("loopback checkout requires consent and produces the full report only after confirmation for that product", async () => {
+  const route = load() (from("api/npf-local-checkout/[test]/route.ts"));
+  const dev = load({ "../../../npf-profil/config": { ...load()(from("npf-profil/config.ts")), npfLocalReview: true } })(from("api/npf-local-checkout/[test]/route.ts"));
+  const context = test => ({ params: Promise.resolve({ test }) });
+  const a = "/api/npf-local-checkout/autism";
+  assert.equal((await route.POST(request(a, "POST", { answers, consent: true }), context("autism"))).status, 404);
+  assert.equal((await dev.POST(request(a, "POST", { answers, consent: true }, null, "https://example.invalid"), context("autism"))).status, 404);
+  assert.equal((await dev.POST(request(a, "POST", { answers }, null), context("autism"))).status, 400);
+  const started = await dev.POST(request(a, "POST", { answers, consent: true }), context("autism"));
+  assert.equal(started.status, 200);
+  assert.deepEqual(await started.json(), { prepared: true });
+  const setCookie = started.headers.get("set-cookie");
+  assert.match(setCookie, /HttpOnly/i);
+  const cookie = setCookie.split(";")[0];
+  assert.equal((await dev.GET(request(a, "GET", undefined, cookie), context("autism"))).status, 404);
+  assert.equal((await dev.POST(request(a + "?confirm=1", "POST", undefined, cookie), context("autism"))).status, 303);
+  const receipt = await dev.GET(request(a, "GET", undefined, cookie), context("autism"));
+  assert.equal(receipt.status, 200);
+  const { presentation } = await receipt.json();
+  assert.equal(presentation.index, 20);
+  assert.equal(presentation.axes[0].value, 100);
+  assert.equal(presentation.product, "autism");
+  assert.equal((await dev.GET(request("/api/npf-local-checkout/adhd", "GET", undefined, cookie), context("adhd"))).status, 404);
+});
+
+test("legacy local state and URL flags never authorize a report, while verified grants remain restorable", async () => {
+  const route = load({
+    "../../../_lib/autismRecovery.server": { AUTISM_RECOVERY_COOKIE: "rv_old_autism", verifyAutismBrowserUnlockToken: value => value === "verified" },
+    "../../../_lib/npfLegacyPurchase.server": {
+      readNpfLegacyGrant: (product, token) => product === "adhd" && token === "verified" ? { session: "confirmed", remaining: 100 } : null,
+      verifyNpfLegacyPurchase: async (product, session) => product === "adhd" && session === "confirmed",
+    },
+  })(from("api/npf-legacy/[test]/route.ts"));
+  const ctx = test => ({ params: Promise.resolve({ test }) });
+  const url = "/api/npf-legacy/autism";
+  const restoredFromSite = (route, input, cookie) => new NextRequest("https://www.relationsvarning.se" + route, { method: "POST", headers: { origin: "https://www.relationsvarning.se", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(input) });
+  assert.equal((await route.POST(restoredFromSite(url + "?paid=true", { answers, unlocked: true }), ctx("autism"))).status, 404);
+  const legacy = await route.POST(restoredFromSite(url, { answers }, "rv_old_autism=verified"), ctx("autism"));
+  assert.equal((await legacy.json()).presentation.product, "autism");
+  const adhd = await route.POST(restoredFromSite("/api/npf-legacy/adhd", { answers, token: "verified" }), ctx("adhd"));
+  assert.equal((await adhd.json()).presentation.product, "adhd");
+  assert.match(adhd.headers.get("set-cookie"), /HttpOnly/i);
+});
+
+test("support issues and redeems bound historical Stripe purchases for both products", async () => {
+  const { npfPrices } = load()(from("_content/npfPricing.ts"));
+  let price = npfPrices.adhd_test.previous;
+  let paymentLink = price.paymentLinkId, refund = false, dispute = false;
+  const stripe = {
+    checkout: { sessions: { retrieve: async id => ({ id, payment_link: paymentLink, payment_intent: "pi_test", livemode: true, mode: "payment", status: "complete", payment_status: "paid", currency: "sek", amount_total: price.amount }),
+      listLineItems: async () => ({ has_more: false, data: [{ quantity: 1, price: { id: price.priceId, currency: "sek" }, amount_total: price.amount }] }) } },
+    paymentIntents: { retrieve: async id => ({ id, livemode: true, status: "succeeded", currency: "sek", amount: price.amount, amount_received: price.amount,
+      latest_charge: { livemode: true, paid: true, captured: true, amount: price.amount, currency: "sek", payment_intent: id, refunded: refund, amount_refunded: refund ? price.amount : 0 } }) },
+    disputes: { list: async () => ({ data: dispute ? [{}] : [] }) },
+  };
+  const legacy = load({ "./testAccounts/payment.server": { stripeClient: () => stripe } })(from("_lib/npfLegacyPurchase.server.ts"));
+  const route = load({ "../../../_lib/npfLegacyPurchase.server": legacy })(from("api/npf-legacy/[test]/route.ts"));
+  const { verifyNpfLegacyPurchase, issueNpfLegacyGrant, readNpfLegacyGrant } = legacy;
+  const priorKey = process.env.NPF_LEGACY_RECOVERY_SECRET;
+  const priorAdmin = process.env.NPF_LEGACY_RECOVERY_ADMIN_SECRET;
+  process.env.NPF_LEGACY_RECOVERY_SECRET = "npf-test-key-fixture-01234567890123456789";
+  process.env.NPF_LEGACY_RECOVERY_ADMIN_SECRET = "npf-test-admin-fixture-01234567890123456789";
+  const productionOrigin = "https://www.relationsvarning.se";
+  const fromSite = (pathname, data, cookie) => new NextRequest(productionOrigin + pathname, {
+    method: "POST",
+    headers: { origin: productionOrigin, ...(cookie ? { cookie } : {}) },
+    body: JSON.stringify(data),
+  });
+  try {
+    for (const product of ["adhd", "autism"]) {
+      const other = product === "adhd" ? "autism" : "adhd";
+      const endpoint = "/api/npf-legacy/" + product;
+      const context = test => ({ params: Promise.resolve({ test }) });
+      const session = "cs_live_Fixture" + product;
+      for (const edition of ["previous", "current"]) {
+        price = npfPrices[product + "_test"][edition];
+        paymentLink = price.paymentLinkId;
+        const issue = fromSite(endpoint + "?issue=1", { session });
+        assert.equal((await route.POST(issue, context(product))).status, 404);
+        issue.headers.set("authorization", "Bearer " + process.env.NPF_LEGACY_RECOVERY_ADMIN_SECRET);
+        const link = await route.POST(issue, context(product));
+        assert.equal(link.status, 200);
+        const [destination, token] = (await link.json()).path.split("#aterstall=");
+        assert.equal(destination, `/${product}-test/test`);
+        assert.equal((await route.POST(fromSite(`/api/npf-legacy/${other}`, { token, answers }), context(other))).status, 404);
+        const redeemed = await route.POST(fromSite(endpoint, { token, answers }), context(product));
+        assert.equal(redeemed.status, 200);
+        assert.equal((await redeemed.json()).presentation.product, product);
+        const cookie = redeemed.headers.get("set-cookie").split(";")[0];
+        assert.equal((await route.POST(fromSite(endpoint, { answers }, cookie), context(product))).status, 200);
+        refund = true;
+        assert.equal((await route.POST(fromSite(endpoint, { answers }, cookie), context(product))).status, 404);
+        refund = false;
+      }
+    }
+    price = npfPrices.adhd_test.previous; paymentLink = price.paymentLinkId;
+    assert.equal(await verifyNpfLegacyPurchase("adhd", "cs_live_Example"), true);
+    assert.equal(await verifyNpfLegacyPurchase("autism", "cs_live_Example"), false);
+    refund = true;
+    assert.equal(await verifyNpfLegacyPurchase("adhd", "cs_live_Example"), false);
+    refund = false; dispute = true;
+    assert.equal(await verifyNpfLegacyPurchase("adhd", "cs_live_Example"), false);
+    dispute = false; price = npfPrices.autism_test.current; paymentLink = price.paymentLinkId;
+    assert.equal(await verifyNpfLegacyPurchase("autism", "cs_live_Example"), true);
+    const token = issueNpfLegacyGrant("autism", "cs_live_Example");
+    assert.equal(readNpfLegacyGrant("autism", token)?.session, "cs_live_Example");
+    assert.equal(readNpfLegacyGrant("adhd", token), null);
+    assert.equal(readNpfLegacyGrant("autism", token + "a"), null);
+  } finally {
+    if (priorKey === undefined) delete process.env.NPF_LEGACY_RECOVERY_SECRET;
+    else process.env.NPF_LEGACY_RECOVERY_SECRET = priorKey;
+    if (priorAdmin === undefined) delete process.env.NPF_LEGACY_RECOVERY_ADMIN_SECRET;
+    else process.env.NPF_LEGACY_RECOVERY_ADMIN_SECRET = priorAdmin;
+  }
+});

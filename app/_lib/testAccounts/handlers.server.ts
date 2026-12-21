@@ -39,7 +39,7 @@ async function POST(request: NextRequest, { params }: Context) {
       const id = await createAttempt(model.product, input, secret, config.price);
       const session = await stripe.checkout.sessions.create({ mode: "payment", client_reference_id: `ta:${id}`,
         line_items: [{ price: config.price, quantity: 1 }], allow_promotion_codes: false,
-        success_url: `${origin}/mina-sidor/gast/${slug}/${id}`, cancel_url: `${origin}${model.testPath ?? `/${slug}-test/test`}`,
+        success_url: `${origin}/mina-sidor/gast/${slug}/${id}`, cancel_url: `${origin}${model.testPath ?? `/${slug}-test/test`}` + (product === "adhd_test" || product === "autism_test" ? "?checkout=cancelled" : ""),
         expires_at: Math.floor(Date.now() / 1000) + 1800,
       }, { idempotencyKey: `test-account:${id}` });
       if (!session.livemode || !session.url || new URL(session.url).origin !== "https://checkout.stripe.com") throw new Error("Checkout unavailable");

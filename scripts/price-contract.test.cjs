@@ -7,7 +7,7 @@ const createLoader = require(path.join(root, 'app/autism-test/test/test-loader.c
 const load = createLoader();
 const previous = require('../deploy/pricing39.json');
 const current = require('../deploy/pricing79.json');
-const expected = { iq_test:79, audhd_test:79, audhd_test_no:199, hsp_test:49, ptsd_test:39, autism_test:79, adhd_test:79, angest_test:39, screening_test:39, psychological_abuse_test:39, attachment_test:39, codependency_test:39, gaslighting_test:39, trauma_bond_test:39, narcissist_partner:39, narcissism_selftest:39 };
+const expected = { iq_test:79, audhd_test:79, audhd_test_no:79, hsp_test:49, ptsd_test:39, autism_test:79, adhd_test:79, angest_test:39, screening_test:39, psychological_abuse_test:39, attachment_test:39, codependency_test:39, gaslighting_test:39, trauma_bond_test:39, narcissist_partner:39, narcissism_selftest:39 };
 assert.deepEqual(Object.fromEntries(Object.entries(load(path.join(root,'app/_analytics/config.ts')).testConfig).map(([key,value]) => [key,value.price])), expected);
 const { npfPrices, npfReportAmount } = load(path.join(root, 'app/_content/npfPricing.ts'));
 for (const slug of ['adhd','autism']) {
@@ -23,7 +23,7 @@ for (const slug of ['adhd','autism']) {
     const restored=model.parseState(JSON.stringify(saved));
     assert.equal(restored.unlocked,true); assert.deepEqual(restored.answers,saved.answers);
   }
-  assert(fs.readFileSync(path.join(root,`app/${slug}-test/test/page.tsx`),'utf8').includes('price={`${PRICE_SEK} kr inkl. moms`}'));
+  assert(fs.readFileSync(path.join(root,'app/npf-profil/customer.tsx'),'utf8').includes('npfCurrentPrice(products[product].id)'));
   const envName=`NEXT_PUBLIC_${upper}_PAYMENT_LINK_79`, prior=process.env[envName];
   try {
     for (const stale of [undefined, '', previous.products[key].url, 'https://example.invalid/wrong']) {

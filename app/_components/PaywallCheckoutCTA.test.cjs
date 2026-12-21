@@ -5,7 +5,7 @@ const createLoader=require('../autism-test/test/test-loader.cjs');
 let purchases=0,prevented=0,validations=0;
 const checkbox={checked:false,reportValidity:()=>{validations++;return false;}};
 const load=createLoader({react:{...React,useRef:()=>({current:checkbox})},
- 'next/image':{__esModule:true,default:({src,alt})=>React.createElement('img',{src,alt})}});
+ './MarketProvider':{useMarket:()=>"sv"}, 'next/image':{__esModule:true,default:({src,alt})=>React.createElement('img',{src,alt})}});
 const CTA=load(path.join(__dirname,'PaywallCheckoutCTA.tsx')).default;
 const tree=CTA({onClick:()=>{purchases++;}}),html=renderToStaticMarkup(tree);
 assert.equal(tree.type,'form');
@@ -26,7 +26,9 @@ const privacy=fs.readFileSync(path.join(root,'integritet/page.tsx'),'utf8');
 assert(privacy.includes('Gäståtkomsten gäller högst sju dagar.')&&privacy.includes('Efter köpet kan du separat och frivilligt samtycka'));
 const routes=['adhd-test/test','autism-test/test','audhd-test/test','hsp-test/test','angest-test/test','ptsd-test/test','iq-test/test',
  'narcissism-sjalvtest/test','test','anknytningstest/test','medberoendetest/test','gaslightingtest/test','narcissist-i-en-relation/test','traumabindningtest/test','psykisk-misshandel-relation/test'];
-for(const route of routes){const page=fs.readFileSync(path.join(root,route,'page.tsx'),'utf8');
+for(const route of routes){const entry=fs.readFileSync(path.join(root,route,'page.tsx'),'utf8');
+ const component=entry.includes('<NpfTest ') ? 'npf-profil/customer.tsx' : entry.includes('<AudhdPremiumOffer ') ? 'audhd-test/customer/AudhdResult.tsx' : null;
+ const page=component ? fs.readFileSync(path.join(root,component),'utf8') : entry;
  assert.equal((page.match(/<PaywallCheckoutCTA\b/g)||[]).length,1,route+' uses the shared consent-protected CTA');
  assert(!/<form\b/.test(page),route+' must not nest the checkout form');}
 function scan(dir){for(const item of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,item.name);if(item.isDirectory())scan(file);

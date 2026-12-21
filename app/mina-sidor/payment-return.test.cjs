@@ -8,9 +8,9 @@ const session=user=>({user:{id:user,email:user+'@example.invalid'},access_token:
 function fixture(product){const model=models.find(m=>m.product===product);let answers;
  for(let n=1;n<=100;n++){try{const value=Array(n).fill(0);model.parse({answers:value,questionVersion:model.questionVersion,reportVersion:model.reportVersion});answers=value;break;}catch{}}
  assert(answers);return {product,title:model.title,result:model.calculate(answers),answers:describeAnswers(product,answers),expiresAt:'2026-11-06T12:00:00Z'};}
-function harness(product,{failGuest=false,hash='#attempt='+id,pending=true,loginError=false,noSession=false,blockedStorage=false,deferGuest=false,recoveryEnabled=false,controlcenterAccess=()=>403}={}){
+function harness(product,{failGuest=false,hash='#attempt='+id,pending=true,loginError=false,noSession=false,blockedStorage=false,deferGuest=false,recoveryEnabled=false,controlcenterAccess=()=>403,initialSession=null,previousPurchases=[],purchaseEntries=null}={}){
  const slots=[],calls=[],cleanups=[];let cursor=0,effects=[],listener,tree,focused=0,scrolled=0,closed=false;
- let currentSession=null;
+ let currentSession=initialSession;
  const emit=(event,value)=>{currentSession=value;listener(event,value);};
  const originalFetch=global.fetch;
  global.fetch=async(url,options)=>{
@@ -18,25 +18,25 @@ function harness(product,{failGuest=false,hash='#attempt='+id,pending=true,login
   assert.equal(options.cache,'no-store');
   return {status:await controlcenterAccess(options.headers.Authorization)};
  };
- const item={id,product},entry=fixture(product),list=[{id,product,purchased_at:'2026-10-31',expires_at:entry.expiresAt}],events=new Map();
+ const item={id,product},entry=fixture(product),list=[{id,product,purchased_at:'2026-10-31',expires_at:entry.expiresAt},...previousPurchases.map(p=>({...p,purchased_at:'2026-10-30',expires_at:entry.expiresAt}))],events=new Map();
  let completeGuest;const guestReady=deferGuest?new Promise(resolve=>{completeGuest=resolve;}):Promise.resolve();
  const changed=(a,b)=>!a||!b||a.length!==b.length||a.some((v,i)=>v!==b[i]);
  const memo=(fn,deps)=>{const i=cursor++;if(!slots[i]||changed(slots[i].deps,deps))slots[i]={value:fn,deps};return slots[i].value;};
  global.window={location:{hash,origin:'https://synthetic.example.invalid'},addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:(name,fn)=>{if(events.get(name)===fn)events.delete(name);}};
- global.history={replaceState:()=>{window.location.hash='';}};
+ global.history={replaceState:(_state,_title,url)=>{window.location.hash=new URL(url,window.location.origin).hash;}};
  const parseClient=createLoader({'@supabase/supabase-js':{}})(path.join(__dirname,'../_lib/testAccounts/directClient.ts'));
  const parseLogin=parseClient.readLoginFragment;
- const client={directAuthClient:()=>{if(blockedStorage)throw Error('Synthetic Safari storage denial');return {auth:{getSession:async()=>({data:{session:currentSession}}),onAuthStateChange:fn=>{listener=fn;return {data:{subscription:{unsubscribe:()=>{closed=true;}}}}},signOut:async()=>{emit('SIGNED_OUT',null);return {};},
+ const client={directAuthClient:()=>{if(blockedStorage)throw Error('Synthetic Safari storage denial');return {auth:{getSession:async()=>({data:{session:currentSession}}),onAuthStateChange:fn=>{listener=fn;fn('INITIAL_SESSION',currentSession);return {data:{subscription:{unsubscribe:()=>{closed=true;}}}}},signOut:async()=>{emit('SIGNED_OUT',null);return {};},
   signInWithOtp:async body=>{calls.push({body:{action:'sendOtp',...body}});return {error:null};},
   verifyOtp:async body=>{calls.push({body:{action:'verifyOtp',...body}});assert.equal(body.type,'email');if(body.token){assert.equal(body.email,'synthetic@example.invalid');assert.equal(body.token,'123456');}if(loginError)return {error:{code:'otp_expired'},data:{session:null,user:null}};
    if(noSession)return {error:null,data:{session:null,user:null}};const value=session('account-a');emit('SIGNED_IN',value);return {error:null,data:{session:value,user:value.user}};}}};},
-  pendingPurchase:()=>pending?item:null,pendingPurchases:()=>pending?[item]:[],forgetPending:()=>{},readLoginFragment:parseLogin,directLoginRedirect:()=>'/mina-sidor#login',
+  pendingPurchase:()=>previousPurchases[0]??(pending?item:null),pendingPurchases:()=>[...previousPurchases,...(pending?[item]:[])],forgetPending:()=>{},readLoginFragment:parseLogin,directLoginRedirect:()=>'/mina-sidor#login',
   readGuestRecovery:parseClient.readGuestRecovery,readGuestRestore:parseClient.readGuestRestore,restoreGuestPurchase:async restored=>{const value=await client.directRequest({action:'guest',id:restored.id,product:restored.product},{possession:true});pending=true;return value;},
   directRequest:async(body,options)=>{calls.push({body,options});if(body.action==='capabilities')return {tests:models,consentVersion:'test-account-storage-v1',guestRecovery:recoveryEnabled};
    if(body.action==='recovery-redeem')return {...item,secret:'r'.repeat(43)};
    if(body.action==='recovery-request')return {requested:true};
-   if(body.action==='guest'){assert.deepEqual(options,{possession:true});await guestReady;if(failGuest)throw Error('Synthetic unpaid, refunded or unavailable');return entry;}
-   if(body.action==='open'){assert.deepEqual(options,{authenticated:true});return entry;}
+   if(body.action==='guest'){assert.deepEqual(options,{possession:true});await guestReady;if(failGuest)throw Error('Synthetic unpaid, refunded or unavailable');return purchaseEntries?purchaseEntries(body,null):entry;}
+   if(body.action==='open'){assert.deepEqual(options,{authenticated:true});return purchaseEntries?purchaseEntries(body,currentSession?.user.id):entry;}
    if(body.action==='list')return {purchases:list};if(body.action==='save'){assert.equal(body.consent,'test-account-storage-v1');assert.deepEqual(options,{authenticated:true,possession:true});return {saved:true};}
    throw Error('Unexpected synthetic request');}};
  const Component=createLoader({react:{...React,

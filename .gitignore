@@ -81,6 +81,7 @@ web_modules/
 
 # Next.js build output
 .next
+.next-iq2/
 out
 
 # Local visual QA captures

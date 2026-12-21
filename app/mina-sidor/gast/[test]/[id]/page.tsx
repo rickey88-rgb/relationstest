@@ -1,3 +1,4 @@
+import { verifiedNpfPresentation } from "../../../../npf-profil/verified.server";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
@@ -28,6 +29,6 @@ export default async function GuestTest({ params }: { params: Promise<{ test: st
         <button className="rounded-xl bg-[#27666A] px-5 py-3 font-semibold text-white">Spara analysen på mitt konto</button>
       </form> : <p><Link className="underline" href="/logga-in">Logga in</Link> och återvänd till denna sida i samma webbläsare, eller välj ditt köp under Mina sidor → Mina tester. Att läsa analysen här kräver inget konto.</p>}
     </section>}
-    <ReportView product={model.product} result={checked.result} />
+    <ReportView product={model.product} result={checked.result} presentation={verifiedNpfPresentation(model.product, checked.data)} />
   </main>;
 }

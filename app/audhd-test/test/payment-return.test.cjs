@@ -6,7 +6,9 @@ const createLoader = require("../../autism-test/test/test-loader.cjs");
 const key = "relationsvarning_audhd_state_v1";
 const answers = Array(48).fill(2), contextAnswers = Array(6).fill(2);
 const completeState = unlocked => ({ reportVersion: "audhd-v1", answers, contextAnswers, questionIndex: 47, contextIndex: 5, unlocked, report: undefined });
-const restored = { restored: true, answers: { reportVersion: "audhd-v1", answers, contextAnswers } };
+const { buildAudhdPresentation } = createLoader()(path.join(__dirname, "../report-v2/presentation.ts"));
+const restoredPayload = (answers, market = "sv") => ({ restored: true, answers, presentation: buildAudhdPresentation(answers.answers, answers.contextAnswers, market) });
+const restored = restoredPayload({ reportVersion: "audhd-v1", answers, contextAnswers });
 
 function environment({ query = "", recoveryUnlocked = false, secureRestore = null, stored = null, checkoutFailure = false, runEffects = true, market = "sv" } = {}) {
   const storageKey = market === "no" ? key + "_no" : key;
@@ -16,7 +18,7 @@ function environment({ query = "", recoveryUnlocked = false, secureRestore = nul
   const checkoutNavigations = [];
   const standardTracking = { paywallRef: () => {}, answer: () => {}, checkout: navigate => checkoutNavigations.push(navigate), restart: () => {}, analysisView: () => {}, resultView: () => {}, purchase: () => {} };
   global.localStorage = { getItem: item => data.get(item) ?? null, setItem: (item, value) => data.set(item, value), removeItem: item => data.delete(item) };
-  global.window = { location: { href: `https://relationsvarning.se${pathname}${query}`, pathname, search: query, assign: url => { window.location.href = url; } }, history: { replaceState: (_state, _title, url) => { const next = new URL(url, "https://relationsvarning.se"); window.location.href = next.href; window.location.pathname = next.pathname; window.location.search = next.search; } } };
+  global.window = Object.assign(new EventTarget(), { location: { href: `https://relationsvarning.se${pathname}${query}`, pathname, search: query, assign: url => { window.location.href = url; } }, history: { replaceState: (_state, _title, url) => { const next = new URL(url, "https://relationsvarning.se"); window.location.href = next.href; window.location.pathname = next.pathname; window.location.search = next.search; } } });
   global.fetch = async (url, options = {}) => {
     requests.push({ url, options });
     if (market === "no") {
@@ -36,7 +38,7 @@ function environment({ query = "", recoveryUnlocked = false, secureRestore = nul
     useMemo: callback => { cursor += 1; return callback(); },
     useEffect: (callback, deps) => { const index = cursor++; const previous = slots[index]; if (!previous || !deps || deps.some((value, i) => !Object.is(value, previous.deps[i]))) { slots[index] = { deps, cleanup: previous?.cleanup }; pending.push(() => { slots[index].cleanup?.(); slots[index].cleanup = callback(); }); } },
   };
-  const load = createLoader({ react, "../../_components/MarketProvider": { useMarket: () => market }, "./PaywallCheckoutCTA": { default: () => null }, "../../_analytics/useTestAnalytics": { useTestAnalytics: () => standardTracking, useNpfResultMeasurement: () => ({ resultRef: () => {}, offerRef: () => {} }) } });
+  const load = createLoader({ react, "../../_components/MarketProvider": { useMarket: () => market }, "next/dynamic": { default: () => function CustomerReport() { return null; } }, "../../_components/PaywallCheckoutCTA": { default: () => null }, "./customer.module.css": { default: {} }, "../../_analytics/useTestAnalytics": { useTestAnalytics: () => standardTracking, useNpfResultMeasurement: () => ({ resultRef: () => {}, offerRef: () => {} }) } });
   const Page = load(path.join(__dirname, "page.tsx")).default;
   function renderOnce() { dirty = false; cursor = 0; tree = Page(); }
   async function flush() { for (let loops = 0; loops < 80; loops += 1) { if (dirty) renderOnce(); pending.splice(0).forEach(callback => callback()); for (let tick = 0; tick < 12; tick += 1) await Promise.resolve(); if (!dirty && !pending.length && loops > 1) return; } throw new Error("render loop"); }
@@ -47,7 +49,7 @@ function environment({ query = "", recoveryUnlocked = false, secureRestore = nul
 }
 
 const complete = JSON.stringify(completeState(false));
-const isReportView = test => test.nodes().some(node => node.type?.name === "ReportView");
+const isReportView = test => test.nodes().some(node => node.type?.name === "CustomerReport");
 
 (async () => {
   async function ready(options) { const test = environment(options); if (test.runEffects) await test.flush(); return test; }
@@ -95,18 +97,27 @@ const isReportView = test => test.nodes().some(node => node.type?.name === "Repo
     const saved = JSON.parse(flow.data.get(key));
     assert.deepEqual(saved.answers, answers);
     assert.deepEqual(saved.contextAnswers, expectedContext);
-    assert.deepEqual(saved.report, model.calculateReport(answers, expectedContext));
-    flow.nodes().find(node => node.type?.name === "NpfPremiumOffer").props.checkout();
+    assert.equal(Object.hasOwn(saved, "report"), false, "local storage never contains a premium report");
+    const publicSummary = flow.nodes().find(node => node.type?.name === "AudhdFreeResult").props.report;
+    assert.deepEqual(Object.keys(publicSummary).sort(), ["indicator", "summary"]);
+    flow.nodes().find(node => node.type?.name === "AudhdPremiumOffer").props.checkout();
     await flow.completeCheckout();
     const payload = JSON.parse(flow.requests.find(request => request.url === "/api/audhd-checkout/prepare").options.body);
     assert.deepEqual(payload, { reportVersion: "audhd-v1", answers, contextAnswers: expectedContext });
+    const restoredFromHistory = Object.assign(new Event("pageshow"), { persisted: true });
+    window.dispatchEvent(restoredFromHistory);
+    await flow.flush();
+    assert.equal(flow.nodes().find(node => node.type?.name === "AudhdPremiumOffer").props.pending, false);
+    flow.nodes().find(node => node.type?.name === "AudhdPremiumOffer").props.checkout();
+    await flow.completeCheckout();
+    assert.equal(flow.requests.filter(request => request.url === "/api/audhd-checkout/prepare").length, 2);
   } finally {
     global.setTimeout = originalSetTimeout; global.clearTimeout = originalClearTimeout;
   }
 
   let test = await ready({ secureRestore: restored });
   assert(isReportView(test));
-  assert.equal(test.nodes().some(node => node.type?.name === "NpfPremiumOffer"), false);
+  assert.equal(test.nodes().some(node => node.type?.name === "AudhdPremiumOffer"), false);
   assert.equal(JSON.parse(test.data.get(key)).unlocked, false, "local cache is never an entitlement");
 
   const previousAnswers = { reportVersion: "audhd-v1", answers: Array(48).fill(4), contextAnswers: [4,4,4,4,4,0] };
@@ -114,27 +125,27 @@ const isReportView = test => test.nodes().some(node => node.type?.name === "Repo
     ["sv", key, "Uppgifter om utvecklingsmönstret är osäkra", "Mycket framträdande kombinationsmönster"],
     ["no", key + "_no", "Opplysninger om utviklingsmønsteret er usikre", "Svært fremtredende kombinasjon av trekk"],
   ]) {
-    test = await ready({ market, secureRestore: { restored: true, answers: previousAnswers } });
-    const restoredReport = test.nodes().find(node => node.type?.name === "ReportView")?.props.report;
+    test = await ready({ market, secureRestore: restoredPayload(previousAnswers, market) });
+    const restoredReport = test.nodes().find(node => node.type?.name === "CustomerReport")?.props.report;
     assert.equal(restoredReport.development.title, development);
-    assert.equal(restoredReport.profileType, profile);
+    assert.equal(restoredReport.profile, profile);
     assert.deepEqual(JSON.parse(test.data.get(storageKey)).contextAnswers, previousAnswers.contextAnswers);
   }
 
   test = await ready({ query: "?paid=true", stored: JSON.stringify(completeState(true)) });
   assert(test.text(test.tree).includes("Betala inte igen"));
   assert(test.nodes().some(node => node.type?.name === "AudhdFreeResult"));
-  assert(!test.nodes().some(node => node.type?.name === "NpfPremiumOffer"));
+  assert(!test.nodes().some(node => node.type?.name === "AudhdPremiumOffer"));
   assert.equal(window.location.search, "");
   assert.equal(isReportView(test), false);
 
   test = await ready({ query: "?checkout=cancelled", stored: complete });
   assert(test.text(test.tree).includes("Betalningen avbröts"));
-  assert(test.nodes().some(node => node.type?.name === "NpfPremiumOffer"));
+  assert(test.nodes().some(node => node.type?.name === "AudhdPremiumOffer"));
   assert.equal(window.location.search, "");
 
   test = await ready({ stored: complete });
-  const cta = test.nodes().find(node => node.type?.name === "NpfPremiumOffer");
+  const cta = test.nodes().find(node => node.type?.name === "AudhdPremiumOffer");
   assert(cta);
   cta.props.checkout(); cta.props.checkout();
   await test.completeCheckout();
@@ -148,13 +159,13 @@ const isReportView = test => test.nodes().some(node => node.type?.name === "Repo
   assert.equal(test.requests.filter(request => request.url === "/api/audhd-checkout/prepare").length, 1, "double click makes one checkout attempt");
 
   test = await ready({ stored: complete, checkoutFailure: true });
-  test.nodes().find(node => node.type?.name === "NpfPremiumOffer").props.checkout();
+  test.nodes().find(node => node.type?.name === "AudhdPremiumOffer").props.checkout();
   await test.flush();
-  assert(test.nodes().find(node => node.type?.name === "NpfPremiumOffer").props.unavailable);
+  assert(test.nodes().find(node => node.type?.name === "AudhdPremiumOffer").props.unavailable);
 
   test = await ready({ recoveryUnlocked: true });
   assert(test.text(test.tree).includes("Ditt betalda resultat har inte ersatts"), "cleared local storage in another browser context does not become a new blank paid test");
-  assert.equal(test.nodes().some(node => node.type?.name === "NpfPremiumOffer"), false);
+  assert.equal(test.nodes().some(node => node.type?.name === "AudhdPremiumOffer"), false);
 
   console.log("PASS: AuDHD client checkout uses prepare/start, restores only server-verified answers, and ignores local or query-string payment bypasses.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -4,7 +4,7 @@ export const norwegian = {
   test: "/no/audhd-test",
   questionnaire: "/no/audhd-test/test",
   book: "/no/hjernen-i-kryssild",
-  reportPrice: 199,
+  reportPrice: 79,
   bookPrice: 249,
   bookOffer: 149,
   withdrawalForm: "https://www.regjeringen.no/no/dokument/dep/bld/skjema/skjema-2/skjema-om-angrerett/id614564/",

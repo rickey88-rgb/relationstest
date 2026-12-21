@@ -11,7 +11,7 @@ const slots = [];
 const pending = [];
 let cursor = 0, dirty = true, tree, clock = 0, sequence = 0;
 global.localStorage = { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k) };
-global.window = { location: { search: '', pathname: '/psykisk-misshandel-relation/test' }, scrollTo: () => {}, history: { replaceState: () => {} } };
+global.window = Object.assign(new EventTarget(), { location: { search: '', pathname: '/psykisk-misshandel-relation/test' }, scrollTo: () => {}, history: { replaceState: () => {} } });
 global.setTimeout = (fn, delay) => { const id = ++sequence; timers.set(id, { at: clock + delay, fn }); return id; };
 global.clearTimeout = id => timers.delete(id);
 const react = {

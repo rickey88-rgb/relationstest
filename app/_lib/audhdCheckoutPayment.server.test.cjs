@@ -47,5 +47,20 @@ function paid() {
   paid(); StripeMock.paymentIntent.latest_charge = { paid: true, refunded: false, amount_refunded: 0, disputed: true };
   assert.equal((await payment.verifyAudhdCheckoutPayment("cs_live_audhd123")).reason, "payment_disputed");
   assert.equal((await payment.verifyAudhdCheckoutPayment("cs_test_audhd123")).reason, "invalid_session_id");
+  process.env.NORWAY_CHECKOUT_MODE = "test";
+  process.env.NORWAY_STRIPE_TEST_KEY = "sk_test_placeholder";
+  process.env.NORWAY_TEST_ORIGIN = "http://localhost:3000";
+  process.env.NORWAY_REPORT_PRODUCT_ID = "prod_Norsk";
+  process.env.NORWAY_REPORT_PRICE_ID = "price_Norsk199";
+  process.env.NORWAY_REPORT_PRICE_79_ID = "price_Norsk79";
+  for (const [price, amount] of [["price_Norsk79", 7900], ["price_Norsk199", 19900]]) {
+    paid();
+    StripeMock.session = { ...StripeMock.session, id: "cs_test_Norsk", livemode: false, amount_total: amount, currency: "nok", metadata: { rv_product: "audhd_test_no" } };
+    StripeMock.lineItems = [{ price: { id: price, product: "prod_Norsk" }, quantity: 1, currency: "nok", amount_total: amount }];
+    StripeMock.paymentIntent = { ...StripeMock.paymentIntent, livemode: false, amount_received: amount, currency: "nok" };
+    assert.equal((await payment.verifyAudhdCheckoutPayment("cs_test_Norsk", "no")).priceId, price);
+    StripeMock.lineItems[0].price.id = price === "price_Norsk79" ? "price_Norsk199" : "price_Norsk79";
+    assert.equal((await payment.verifyAudhdCheckoutPayment("cs_test_Norsk", "no")).reason, "wrong_price_or_amount");
+  }
   console.log("PASS: AuDHD payment return requires one exact live paid 79 SEK Price, the reserved reference, captured funds, and no refund or dispute.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

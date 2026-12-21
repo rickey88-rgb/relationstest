@@ -50,7 +50,7 @@ export async function sendAudhdRecoveryEmail(input: { market?: Market; to: strin
   if (input.market === "no") return sendTransactionalRecoveryEmail({
     to: input.to, idempotencyKey: input.idempotencyKey, subject: "Din personlige AuDHD-rapport",
     text: [
-      "Hei!", "", `Takk for kjøpet av den fullstendige AuDHD-rapporten for ${norwegian.reportPrice} NOK.`,
+      "Hei!", "", "Takk for kjøpet av den fullstendige AuDHD-rapporten.",
       "Åpne rapporten med lenken nedenfor.", input.recoveryUrl, "",
       "Lenken er gyldig i 72 timer og kan brukes én gang. Velg «Åpne rapporten min» når du kommer til siden.",
       "Du kan lagre rapporten som PDF for å beholde den.", "",

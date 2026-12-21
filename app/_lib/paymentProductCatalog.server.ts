@@ -125,7 +125,8 @@ export function paymentProductCatalog(): Catalog {
 export function identifyPaymentProduct(input: { priceIds: string[]; paymentLinkId: string | null }): PaymentProductIdentification {
   const catalog = paymentProductCatalog();
   const matches = new Set<PaymentProductKey>();
-  if (input.priceIds.some(id => id === process.env.NORWAY_REPORT_PRICE_ID?.trim())) matches.add("audhd_test_no");
+  const norwegianPrices = [process.env.NORWAY_REPORT_PRICE_79_ID?.trim(), process.env.NORWAY_REPORT_PRICE_ID?.trim()];
+  if (input.priceIds.some(id => norwegianPrices.includes(id))) matches.add("audhd_test_no");
   if (input.priceIds.some(id => id === process.env.NORWAY_BOOK_PRICE_ID?.trim() || id === process.env.NORWAY_BOOK_OFFER_PRICE_ID?.trim())) matches.add("hjernen_i_kryssild");
 
   for (const product of PAYMENT_PRODUCT_KEYS) {

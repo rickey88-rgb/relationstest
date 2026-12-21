@@ -1,5 +1,6 @@
-import { NpfLandingHero, NpfQualityCards, premiumShell, premiumEditorial } from "../_components/NpfPremium";
+import { premiumShell, premiumEditorial } from "../_components/NpfPremium";
 import EditorialSurface from "../_components/EditorialSurface";
+import { NpfProductLanding } from "../npf-profil/customer";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
@@ -64,17 +65,17 @@ const faq = [
 ];
 const cta = "inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-neutral-900 px-5 py-3 text-center font-semibold text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neutral-900 sm:w-auto";
 export default function ADHDLanding() {
-  return <EditorialSurface><main className={premiumShell}>
+  return <EditorialSurface><main data-npf-theme className={premiumShell}>
     <EditorialArticleJsonLd data={articleJsonLd} />
     <nav aria-label="Brödsmulor" className="text-sm text-neutral-600"><Link href="/" className={textLink + " inline-flex min-h-11 items-center"}>Relationsvarning</Link><span aria-hidden="true"> / </span><span aria-current="page">ADHD-test</span></nav>
-    <article><NpfLandingHero test="adhd" /><NpfQualityCards />
+    <article><NpfProductLanding product="adhd" />
     <div className={premiumEditorial}>
     <GuideSection title="Så fungerar självskattningen">
       <p id="metodik">Med 30 frågor om vuxenlivet får du en profil som visar hur fokus, organisering, impulser, rastlöshet och igångsättning ser ut i dina egna svar. Du utgår från de senaste sex månaderna, med en avslutande fråga om tidigare i livet. Den fullständiga analysen jämför områdena och hjälper dig att sätta dem i ett vardagssammanhang.</p>
       <p><strong>Exempel på återkoppling</strong><br />Om uppmärksamhet sticker ut i dina svar kan återkopplingen handla om fokus och distraktion. Den beskriver dina svar och kan inte avgöra varför du har svårt att hålla fokus.</p>
       <p>I vår interna granskning gick vi igenom frågornas relevans, täckning och begriplighet med stöd av COSMIN:s metodik. Vi kontrollerade med automatiserade testfall att uppgifter om svårigheter i flera delar av livet följer ditt svar på just den frågan, även när andra svar om vardagen ligger högt.</p>
       <p>Frågorna och beräkningsreglerna är Relationsvarnings egna och saknar klinisk validering. Det här är inte ASRS. <a href="https://patientenkat.se/nationellpatientenkat/nationellformularsamling/sokformularbeskrivningar/asrs6manaderadhdvuxna.87063.html" className={textLink}>ASRS är en separat symtomchecklista för vuxna</a> med egna frågor och tolkningsregler. Resultaten kan inte jämföras direkt eller använda samma gränsvärden.</p>
-      <p>Självskattningen ger underlag för egen reflektion. Läs mer om <Link href="/metodik#kvalitetsarbete-npf" className={textLink}>hur vi granskar och testar våra självskattningar</Link>.</p>
+      <p>Självskattningen ger underlag för egen reflektion. Läs mer om <Link href="/metodik#kvalitetsarbete-npf" className={textLink}>hur vi granskar och testar våra självskattningar</Link> och <Link href="/varfor-relationsvarning?test=adhd" className={textLink}>hur Relationsvarning arbetar med testresultat</Link>.</p>
       <p>Fördjupa dig i <Link href="/uppdrag-granskning-adhd" className={textLink}>SVT:s ADHD-granskning och hur du bedömer ett ADHD-test</Link>.</p>
     </GuideSection>
 
@@ -104,8 +105,8 @@ export default function ADHDLanding() {
       <p>Funderar du på både ADHD och autism? Läs om <Link href="/adhd-autism" className={textLink}>skillnader och överlapp mellan ADHD och autism</Link> eller om <Link href="/audhd-test" className={textLink}>självtestet för kombinerade drag</Link>.</p>
       <p>Läs också om <Link href="/hogkanslig-eller-adhd" className={textLink}>högkänslighet och ADHD</Link> om du undrar vad starka intryck kan betyda i olika sammanhang.</p>
     </GuideSection>
-    <GuideSection title="Vanliga frågor om ADHD-testet">{faq.map(([question,answer]) => <div key={question} className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">{question}</h3><p>{answer}</p></div>)}<div className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">Vad kostar testet?</h3><p>Hela självtestet är kostnadsfritt. Du får ditt ADHD-relaterade index, sex delresultat och en förklaring baserad på dina svar.</p></div></GuideSection>
-    <GuideSection title="Nyfiken på vad dina egna svar visar?"><p>Svara på 30 frågor och se hur dina egna svar fördelar sig över sex områden.</p><Link data-rv="button" href="/adhd-test/test" className={cta}>Starta gratis test</Link></GuideSection>
+    <GuideSection title="Vanliga frågor om ADHD-testet">{faq.map(([question,answer]) => <div key={question} className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">{question}</h3><p>{answer}</p></div>)}<div className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">Vad kostar testet?</h3><p>Testet och grundresultatet är gratis. Den fullständiga rapporten kostar 79 SEK som engångsbetalning.</p></div></GuideSection>
+    <GuideSection title="Nyfiken på vad dina egna svar visar?"><p>Svara på 30 frågor och få en personlig sammanfattning direkt.</p><Link data-rv="button" href="/adhd-test/test" className={cta}>Starta gratis test</Link></GuideSection>
     <GuideSection title="Läs mer om ADHD"><p>Utforska symtom, olika uttryck och situationer i vuxenlivet.</p><GuideLinks links={adhdGuides.map((guide) => ({ href: `/${guide.slug}`, label: guide.label }))} /></GuideSection>
     </div></article>
   </main></EditorialSurface>;
