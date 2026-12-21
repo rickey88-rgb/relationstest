@@ -6,7 +6,7 @@ execFileSync(process.execPath, [path.join(__dirname, "build-customer-edge.cjs")]
 const directory = path.join(root, "supabase/functions/customer-tests"), manifest = JSON.parse(fs.readFileSync(path.join(directory, "source-manifest.json")));
 let dynamic = 0, imports = 0;
 for (const source of manifest.files) {
-  const file = path.join(directory, "_generated", source.path.replace(/\.(?:tsx?|cjs)$/, ".mjs"));
+  const file = path.join(directory, "_generated", source.path.replace(/\.(?:tsx?|cjs|json)$/, ".mjs"));
   const tree = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   function visit(node) {
     let specifier;

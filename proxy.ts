@@ -30,6 +30,11 @@ async function protectAccount(request: NextRequest) {
 }
 
 export function proxy(request: NextRequest) {
+  if(process.env.IQ2_LAUNCH_APPROVED==="true"&&request.method==="GET"){
+    const replacements:Record<string,string>={"/iq-test/ny":"/iq-test","/iq-test/ny/test":"/iq-test/test","/iq-test/ny/exempel":"/iq-test/exempel"};
+    const destination=replacements[request.nextUrl.pathname];
+    if(destination)return NextResponse.redirect(new URL(destination+request.nextUrl.search,"https://www.relationsvarning.se"),301);
+  }
   // Checkout cookies are deliberately host-only. Normalize the apex before any
   // page or API route can set one, so Stripe's fixed www return keeps the same
   // browser secret without sharing it with unrelated subdomains.

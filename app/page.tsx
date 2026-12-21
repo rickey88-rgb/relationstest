@@ -88,7 +88,7 @@ const wellbeingTests: Test[] = [
   { href: "/angest-test", title: "Ångesttest för vuxna", description: "Utforska ständig oro, kroppslig spänning, sömn, koncentration och vardagspåverkan med 30 frågor." },
   { href: "/ptsd-test", title: "PTSD-test", description: "30 frågor om återupplevande, undvikande, vaksamhet och andra reaktioner efter svåra upplevelser." },
   { href: "/hsp-test", title: "HSP-test", description: "Utforska överstimulering, sinnesintryck, känslor och återhämtning med 30 frågor om högkänslighet." },
-  { href: "/iq-test", title: "IQ-test", label: "Kognitivt självtest", description: "40 frågor inom fem kognitiva områden. Få ett orienterande IQ-estimat och se din kognitiva profil." },
+  { href: "/iq-test", title: "IQ-test", label: "Kognitivt självtest", description: "48 frågor inom sex kognitiva områden. Gratis att genomföra, med möjlighet att köpa IQ-estimat och personlig rapport." },
   { href: "/narcissism-sjalvtest", title: "Narcissism – självtest", label: "Självtest om egna drag", description: "Utforska egna narcissistiska drag och få en personlig profil inom sex områden." },
 ];
 

@@ -51,6 +51,7 @@ function productPeriod(report: Report, rows: ProductWeek[], product: string, per
     ? report.sales.reduce((sum, row) => sum + (row.product === product && inPeriod(row.day, period) ? row.orders : 0), 0)
     : null;
   return { counts, verified, complete: indicator(weeks, "test_complete", "test_start"),
+    weeks,
     unfinished: indicator(weeks, "test_complete", "test_start", true),
     test: indicator(weeks, "test_checkout", "test_start"),
     paywall: indicator(weeks, "test_checkout", "paywall_view"),
@@ -141,4 +142,17 @@ export function AggregateTests({ report }: { report: Report }) {
       }))}</tbody></table></div>
     <p className={styles.note}>Köpen är verifierade i betalningsjournalen för hela den valda perioden. De kan omfatta besök utan statistiksamtycke. En köpandel, intäkt per besök och individuell köpattribution kan därför inte räknas fram med detta underlag.</p>
   </section>;
+}
+
+export function Iq2VersionStatistics({report}:{report:Report}){
+  if(report.iq2VersionSales===undefined)return null;
+  const rows=report.productStatistics??[],sales=report.iq2VersionSales;
+  const metrics=[...headings.filter(([key])=>key!=="free_result_view"&&key!=="premium_offer_view"),["iq2_qualified","Kvalificerade resultat"] as const];
+  return <section className={styles.panel}><div className={styles.sectionHeading}><div><h2>IQ 2.0 – separat versionsstatistik</h2><p>IQ-testets sammanlagda historik behålls i huvudtabellerna. Här visas endast den nya produkten.</p></div></div><div className={styles.scrollTable}><table><thead><tr><th>Period</th>{metrics.map(([key,label])=><th key={key}>{label}</th>)}<th>Ej slutförda (indikator)</th><th>Verifierade köp</th><th>Bruttointäkt</th><th>Köp per start (indikator)</th><th>Intäkt per start (indikator)</th></tr></thead><tbody>{([ ["Vald period",report.period],["Jämförelse",report.comparison]] as const).map(([label,period])=>{
+    const stats=productPeriod(report,rows,"iq2_test",period),selected=sales?.filter(r=>inPeriod(r.day,period));
+    const orders=selected?.reduce((sum,r)=>sum+r.orders,0)??null,gross=selected?.reduce((sum,r)=>sum+r.gross,0)??null,starts=stats.counts.get("test_start")??null;
+    const covered=selected?.filter(r=>[...stats.weeks].some(([week,stages])=>stages.test_start!==undefined&&r.day>=week&&r.day<=dateShift(week,6)));
+    const matchedOrders=covered?.reduce((sum,r)=>sum+r.orders,0)??null,matchedGross=covered?.reduce((sum,r)=>sum+r.gross,0)??null;
+    return <tr key={label}><th>{label}</th>{metrics.map(([key])=><td key={key}>{display(stats.counts.get(key)??null)}</td>)}<td>{stats.unfinished}</td><td>{display(orders)}</td><td>{gross===null?"–":number.format(gross/100)+" kr"}</td><td>{matchedOrders!==null&&starts&&starts>=20&&matchedOrders<=starts?percent.format(matchedOrders/starts):"–"}</td><td>{matchedGross!==null&&starts&&starts>=20?number.format(matchedGross/100/starts)+" kr":"–"}</td></tr>;
+  })}</tbody></table></div><p className={styles.note}>Köp och bruttointäkt avser hela perioden. Indikatorerna jämför endast avslutade veckor med synliga startsiffror. Starter kräver statistiksamtycke, medan köpen räknas oberoende av samtycke. Underlaget ger ingen exakt kundkonvertering eller intäkt per faktisk teststart.</p></section>;
 }

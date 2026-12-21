@@ -6,7 +6,8 @@ import { directAuthClient } from "../_lib/testAccounts/directClient";
 import { dateShift, inPeriod, periodLength, presets, stockholmDay, testSalesComparison, totals, type Period, type Preset, type RealtimeVisits, type Report, type ReportStatistics, type TestPriceVersion } from "./report";
 import { conversionPeriod, conversionRateBasis, type ConversionRate, type ConversionWeek } from "./conversions";
 import { conversionStudies } from "../_analytics/conversionPilot";
-import { AggregateTests, AggregateTraffic } from "./AggregateStatistics";
+import { AggregateTests, AggregateTraffic, Iq2VersionStatistics } from "./AggregateStatistics";
+import IqCalibration from "./IqCalibration";
 import styles from "./controlcenter.module.css";
 
 const numberFormat = new Intl.NumberFormat("sv-SE");
@@ -329,6 +330,8 @@ export function ReportView({ report }: { report: Report }) {
       </tbody></table></div>
     </section>
     {report.productStatistics !== undefined && <AggregateTests report={report} />}
+    <Iq2VersionStatistics report={report}/>
+    {report.iq2VersionSales!==undefined&&<IqCalibration/>}
     <TestSales report={report} currency={currency} />
     <section className={styles.panel} aria-labelledby="price-heading">
       <div className={styles.sectionHeading}><div><h2 id="price-heading">Verifierade prisversioner</h2><p>Listpriser med minst ett verifierat köp på vardera prisversionen</p></div></div>

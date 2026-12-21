@@ -17,6 +17,11 @@ export async function notErased(generation: string, identity: string) {
 }
 async function payload(row: { product: string; question_version: string; report_version: string; ciphertext: string }, id: string, owner?: string, purchase?: string) {
   const model = adapter(row.product);
+  if (row.product === "iq_test" && row.question_version === "iq2-questions-1" && ["iq2-report-1","iq2-report-2"].includes(row.report_version)) {
+    const data = unseal(row.ciphertext, context(row, id, owner, purchase));
+    const {openIqPurchase}=await import("../../iq-test/iq2/commerce.server");
+    return {data,result:openIqPurchase(data)};
+  }
   if (isIpip(row.product, row.report_version)) {
     const data = unseal(row.ciphertext, context(row, id, owner, purchase));
     return { data, result: openIpip(data, row.question_version) };

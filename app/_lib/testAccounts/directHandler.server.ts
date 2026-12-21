@@ -50,6 +50,16 @@ export function directCustomerHandler(overrides: Partial<typeof defaults> = {}) 
       ...cors, "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
     } });
     if (process.env.SB_REGION && process.env.SB_REGION !== "eu-central-1") return respond(neutral, 503);
+    if(new URL(request.url).pathname.endsWith("/iq2-calibration")){
+      const key=process.env.IQ2_CONTROL_CENTER_KEY??"",actual=Buffer.from(request.headers.get("authorization")??""),expected=Buffer.from("Bearer "+key);
+      if(request.method!=="POST"||key.length!==43||actual.length!==expected.length||!timingSafeEqual(actual,expected)||process.env.IQ2_CALIBRATION_ENABLED!=="true")return respond(neutral,404);
+      try{
+        const body=await boundedJson(request);
+        const {calibrationSessions,calibrationSummary}=await import("../../iq-test/iq2/calibration.server");
+        const filter={questions:typeof body.questions==="string"?body.questions:undefined,model:typeof body.model==="string"?body.model:undefined,design:typeof body.design==="string"?body.design:undefined};
+        return respond(calibrationSummary(await calibrationSessions(),Array.isArray(body.items)?body.items:undefined,filter));
+      }catch{return respond(neutral,503);}
+    }
     if (new URL(request.url).pathname.endsWith("/stripe-webhook")) {
       try { return await directStripeWebhook(request, d.stripeClient()); } catch { return respond(neutral, 503); }
     }
@@ -74,6 +84,10 @@ export function directCustomerHandler(overrides: Partial<typeof defaults> = {}) 
       const body = await boundedJson(request);
       const action = body.action;
       if (revisionRead && action !== "list" && action !== "open") return respond(neutral, 403);
+      if (action === "iq2" && origin === allowed) {
+        const { iq2EdgeAttempt } = await import("../../iq-test/iq2/edge-attempt.server");
+        return iq2EdgeAttempt(body, allowed, respond);
+      }
       if (action === "capabilities") return respond({ tests: d.registeredAdapters().map(model => {
         const price = npfCurrentPrice(model.product);
         const enabled = d.flags(model.product);
@@ -161,7 +175,8 @@ export function directCustomerHandler(overrides: Partial<typeof defaults> = {}) 
         : await d.service.openEntryForProduct(id, identity!.userId, product);
       const data = entry.data as { answers: number[] };
       const presentation = verifiedNpfPresentation(product, data);
-      return respond({ product, title: model.title, result: entry.result, ...(presentation ? { presentation } : {}), answers: d.describeAnswers(product, data.answers, entry.row.question_version, entry.row.report_version), expiresAt: entry.row.expires_at });
+      const iq2 = product === "iq_test" && entry.row.question_version === "iq2-questions-1" && ["iq2-report-1","iq2-report-2"].includes(entry.row.report_version);
+      return respond({ product, title: model.title, result: entry.result, ...(presentation ? { presentation } : {}), answers: iq2 ? [] : d.describeAnswers(product, data.answers, entry.row.question_version, entry.row.report_version), expiresAt: entry.row.expires_at });
     } catch {
       // No provider messages, bodies, tokens, answers or identifiers in logs or error responses.
       return respond(neutral, 503);

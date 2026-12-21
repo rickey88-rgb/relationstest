@@ -7,7 +7,7 @@ const output = path.join(target, "_generated");
 const modules = new Map(), packages = new Map();
 function resolve(file, specifier) {
   const base = path.resolve(path.dirname(file), specifier);
-  const resolved = [base + ".ts", base + ".tsx", base].find(value => fs.existsSync(value) && fs.statSync(value).isFile());
+  const resolved = [base + ".ts", base + ".tsx", base + ".json", base].find(value => fs.existsSync(value) && fs.statSync(value).isFile());
   if (!resolved || !resolved.startsWith(root + path.sep)) throw new Error("Unresolved source import");
   return resolved;
 }
@@ -20,10 +20,13 @@ function packageSpecifier(name) {
   return "npm:" + packageName + "@" + info.version + name.slice(packageName.length);
 }
 function emit(file) {
-  const relative = path.relative(root, file).replaceAll("\\", "/"), dest = path.join(output, relative.replace(/\.(?:tsx?|cjs)$/, ".mjs"));
+  const relative = path.relative(root, file).replaceAll("\\", "/"), dest = path.join(output, relative.replace(/\.(?:tsx?|cjs|json)$/, ".mjs"));
   if (modules.has(relative)) return dest;
   const source = fs.readFileSync(file);
   modules.set(relative, { path: relative, sha256: createHash("sha256").update(source).digest("hex") });
+  if(file.endsWith(".json")){
+    fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,"export default "+JSON.stringify(JSON.parse(source.toString("utf8")))+";\n");return dest;
+  }
   if (file.endsWith("snapshot.cjs")) {
     // Frozen release is a self-contained CommonJS graph. Keep its bytes unchanged
     // inside a server-only ESM wrapper for Deno; no runtime require is external.

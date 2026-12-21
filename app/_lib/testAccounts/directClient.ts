@@ -102,6 +102,14 @@ export async function startDirectCheckout(product: string, payload: unknown, exp
   window.location.assign(value.url);
 }
 /** Existing Auth email template appends ?token_hash after RedirectTo. Keep it in the fragment. */
+/** Record an IQ 2.0 purchase created by the verified EU account service. */
+export function rememberIqPurchase(value:{id:string;secret:string}) {
+  if(!/^[a-f0-9-]{36}$/i.test(value.id)||!/^[A-Za-z0-9_-]{43}$/.test(value.secret))throw Error("Purchase unavailable");
+  const purchase={id:value.id,product:"iq_test"};
+  localStorage.setItem(restoredSecretsKey,JSON.stringify({...restoredSecrets(),[value.id]:value.secret}));
+  localStorage.setItem(pendingKey,JSON.stringify(purchase));
+  localStorage.setItem(pendingListKey,JSON.stringify([...pendingPurchases().filter(item=>item.id!==value.id),purchase]));
+}
 export function directLoginRedirect(origin: string) { return new URL("/mina-sidor#login", origin).href; }
 export function readLoginFragment(hash: string) {
   if (!hash.startsWith("#login?")) return null;

@@ -10,6 +10,8 @@ module.exports = {
   autoLastmod: false,
   changefreq: undefined,
   transform: async (_config, path) => {
+    if (path.startsWith('/iq-test/ny') || path === '/iq-test/og' || path === '/iq-test/exempel') return null;
+    if (path === '/iq-test/fordjupning' && process.env.IQ2_LAUNCH_APPROVED !== 'true') return null;
     if (path === '/du-tanker-sonder-dig-sjalv' && process.env.OVERTHINKING_BOOK_CHECKOUT_ENABLED !== 'true') return null;
     if (path === '/nar-du-borjar-tvivla-pa-dig-sjalv' && process.env.STEINLER_BOOK_CHECKOUT_ENABLED !== 'true') return null;
     if (path === '/lite-autism-har-val-ingen-dott-av' && process.env.LITE_AUTISM_BOOK_CHECKOUT_ENABLED !== 'true') return null;
@@ -24,6 +26,7 @@ module.exports = {
     { loc: '/autism-bok' },
     { loc: '/adhd-deluxe' },
     { loc: '/varfor-relationsvarning' },
+    ...(process.env.IQ2_LAUNCH_APPROVED === 'true' ? [{ loc: '/iq-test/fordjupning' }] : []),
   ],
   exclude: [
     '/kontrollcenter',

@@ -34,6 +34,7 @@ export type Report = {
   norwayAds?: AdsDay[] | null;
   siteStatistics?: { firstDay: string | null; days: SiteDay[]; traffic: SiteTrafficDay[] } | null;
   productStatistics?: ProductWeek[] | null;
+  iq2VersionSales?: {day:string;presentation_version:string;orders:number;gross:number}[] | null;
 };
 export type ReportStatistics = Pick<Report, "engagement" | "traffic" | "funnel" | "norwayAds"
   | "conversion" | "conversionStudy" | "siteStatistics" | "productStatistics">;

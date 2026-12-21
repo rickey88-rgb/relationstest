@@ -39,6 +39,15 @@ export async function directStripeWebhook(request: Request, stripe: Stripe, rela
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.payment_status === "paid") {
           if (guestRecoveryEnabled()) await indexGuestRecovery(session.id);
+          if (session.metadata?.rv_product === "iq_test" && ["iq2-report-1","iq2-report-2"].includes(session.metadata?.rv_report_version??"")) {
+            if (!guestRecoveryEnabled() || !session.client_reference_id?.startsWith("ta:") || !session.customer_details?.email) throw Error("IQ delivery unavailable");
+            const {sendIqReceipt}=await import("../../iq-test/iq2/receipt.server");
+            // Existing shared journal stays on Vercel. The signed Stripe body
+            // contains payment metadata only and is independently verified.
+            const journal=await relay("https://www.relationsvarning.se/api/stripe/webhook",{method:"POST",headers:{"Content-Type":"application/json","stripe-signature":signature},body:bytes,redirect:"error",signal:AbortSignal.timeout(45000)});
+            if(!journal.ok)throw Error("IQ journal unavailable");
+            await sendIqReceipt(session.client_reference_id.slice(3));
+          }
         }
       }
       return respond(true, 200); // guest/save/open independently verify Stripe and refunds

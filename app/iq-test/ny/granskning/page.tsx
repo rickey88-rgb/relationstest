@@ -1,0 +1,6 @@
+import { notFound } from "next/navigation";
+import { bank } from "../../iq2/bank.server";
+import Visual from "../../iq2/Visual";
+import { LABELS } from "../../iq2/types";
+import s from "../../iq2/iq2.module.css";
+export default function Page(){if(process.env.NODE_ENV==="production")notFound();return <div className={s.root}><main className={s.review}><h1>Frågegranskning</h1><form action="/api/iq2/local-reset" method="post"><button className={s.button}>Starta ett nytt lokalt prov</button></form><p>Endast lokal utveckling. Samtliga 48 uppgifter med facit och förklaring.</p>{bank.map(q=><section className={s.reviewItem} key={q.id} id={q.id}><p>{q.id} · {LABELS[q.area]} · nivå {q.difficulty}</p><h2>{q.prompt}</h2><div className={s.question}>{q.cells&&<div className={s.matrix} style={{gridTemplateColumns:`repeat(${q.columns},1fr)`}}>{q.cells.map((c,i)=><div className={s.matrixCell} key={i}>{c?<Visual data={c}/>:"?"}</div>)}</div>}{q.stimulus&&<div className={s.stimulus}><Visual data={q.stimulus}/></div>}<div className={s.options} data-visual={q.options.some(o=>o.kind!=="text")}>{q.options.map((o,i)=><div className={s.option} key={i}><span>{String.fromCharCode(65+i)}</span><Visual data={o}/></div>)}</div></div><p>Facit: {Array.isArray(q.correct)?q.correct.join(", "):String.fromCharCode(65+q.correct)}</p><p>{q.explanation}</p></section>)}</main></div>;}

@@ -91,7 +91,7 @@ let withdrawn = false;
 let previousPath = "";
 let initialReferrer = "";
 let renderedPath = "";
-type IqStage = "test_start" | "test_complete" | "paywall_view" | "begin_checkout";
+type IqStage = "test_start" | "test_complete" | "paywall_view" | "begin_checkout" | "test_progress_25" | "test_progress_50" | "test_progress_75";
 const iqStages = new Set<IqStage>();
 
 export const ga4WebChoiceKeys = [choiceKey, previousWebChoiceKey] as const;
@@ -220,24 +220,27 @@ export function syncGa4Web(path: string) {
   sync();
 }
 
-export function recordGa4IqStage(stage: IqStage) {
-  if (!started || withdrawn) return;
+export function recordGa4IqStage(stage: IqStage, version?: "iq2-presentation-3") {
+  if (!started || withdrawn) return false;
   const browser = ga();
   if (browser[disableKey] || renderedPath !== iqTestPath
     || previousPath !== iqTestPath || statisticsPreference() !== "granted" || ga4WebChoice() !== "granted"
-    || document.visibilityState !== "visible" || iqStages.has(stage)) return;
+    || document.visibilityState !== "visible" || iqStages.has(stage)) return false;
   const url = new URL(window.location.href);
-  if (url.pathname !== iqTestPath || !ga4WebPage(url)) return;
+  if (url.pathname !== iqTestPath || !ga4WebPage(url)) return false;
   try {
     browser.gtag?.("event", stage, {
       send_to: GA_MEASUREMENT_ID,
       page_location: origin + iqTestPath,
       page_title: publicPages[iqTestPath],
       test_id: "iq_test",
+      ...(version?{test_version:version}:{}),
       ...(stage === "begin_checkout" ? { items: [{ item_id: "iq_test", item_name: "IQ-test" }] } : {}),
     });
     iqStages.add(stage);
+    return true;
   } catch { /* Optional reporting must never interrupt a test or checkout. */ }
+  return false;
 }
 
 export function resetGa4IqStages() { iqStages.clear(); }

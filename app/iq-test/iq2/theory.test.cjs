@@ -1,0 +1,26 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- isolated model and aggregation verification. */
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
+const load=require('./load.cjs')(),get=n=>load(path.join(__dirname,n));
+const {bank}=get('bank.server.ts'),{score}=get('scoring.server.ts'),{MODEL,theoreticalEstimate,probability}=get('theory.server.ts'),{describe,correlation,calibrationSummary}=get('calibration.server.ts'),{createSession}=get('session.ts'),{view}=get('engine.server.ts');
+const right=bank.map(q=>({value:q.correct,ms:1000})),wrong=bank.map(q=>({value:typeof q.correct==='number'?(q.correct+1)%q.options.length:Array(q.memory.count).fill(0),ms:1000}));
+assert.equal(score(right).total,48);assert.equal(score(right).range,'above');assert.equal(score(right).iq,130);assert.equal(score(right).percentile,97.7);assert.equal(score(wrong).range,'below');assert.equal(score(wrong).iq,70);
+const counts=[6,5,3,4,7,6],profile=right.map((a,i)=>i%8<counts[Math.floor(i/8)]?a:wrong[i]),r=score(profile);assert.equal(r.total,31);assert.equal(r.iq,101);assert.equal(r.percentile,52.7);assert.equal(r.model,'iq2-theory-1');assert.equal(r.version.report,'iq2-report-2');
+assert.deepEqual(score(profile.map(a=>({...a,ms:999999}))),r,'time must not change scoring');
+const memoryBetter=profile.map((a,i)=>bank[i].area==='memory'?right[i]:a);assert(score(memoryBetter).iq>r.iq);
+for(let area=0;area<6;area++){const improved=profile.map((a,i)=>Math.floor(i/8)===area?right[i]:a);assert(score(improved).iq>=r.iq);}
+const partial=right.slice(0,36);assert.equal(score(partial).limited,false);assert.equal(score(right.slice(0,35)).limited,true);assert.equal(score(partial).total,36);assert.equal(score(partial).iq,score([...partial,...Array.from({length:12},()=>({value:null,ms:0}))]).iq);
+const interrupted=right.map((a,i)=>i===24?{value:null,ms:200,interrupted:true}:a);assert.equal(score(interrupted).iq,null);assert.equal(score(interrupted).interrupted,1);
+let seed=17;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+for(let run=0;run<100;run++){const values=bank.map(()=>Number(random()>.5)),before=theoreticalEstimate(values);for(let i=0;i<48;i++)if(!values[i]){const next=[...values];next[i]=1;assert(theoreticalEstimate(next).iq>=before.iq);}}
+assert.throws(()=>theoreticalEstimate(Array(48).fill(0),MODEL.items.map((x,i)=>i?x:{...x,c:NaN})));
+assert.throws(()=>theoreticalEstimate(Array(48).fill(0),MODEL.items.slice(1)));
+const sample={...createSession('synthetic',1),answers:profile,index:48,finished:true};const v=view(sample,1000);assert(!('result'in v));assert(!('report'in v));assert(!('iq'in v.teaser));const frozen=JSON.stringify(sample.result);sample.answers=right;view(sample,1001);assert.equal(JSON.stringify(sample.result),frozen);
+assert.equal(describe([1,2,3]).median,2);assert.equal(describe([1,2,3]).sd,1);assert.equal(describe([]).mean,null);assert.equal(describe([1,1]).skewness,null);assert.equal(correlation(Array(50).fill(1),Array(50).fill(2)),null);assert.equal(correlation(Array.from({length:50},(_,i)=>i),Array.from({length:50},(_,i)=>2*i)),1);
+const records=Array.from({length:100},(_,j)=>({...createSession('synthetic-'+j,1),finished:true,answers:bank.map((_,i)=>((i+j)%3)?right[i]:wrong[i]),index:48}));
+const snapshot=JSON.stringify(records),summary=calibrationSummary(records),simulation=calibrationSummary(records,MODEL.items.map(x=>({...x,b:x.b+.5})));assert.equal(summary.selected,100);assert.equal(summary.histogram.reduce((s,x)=>s+x.count,0),100);assert.equal(summary.items[0].distractors.reduce((s,x)=>s+x.count,0),100);assert(simulation.simulation.delta.mean>0);assert.equal(JSON.stringify(records),snapshot);
+assert.equal(calibrationSummary(records,undefined,{model:'missing'}).selected,0);
+const mixed=calibrationSummary([...records,{finished:true},{...records[0],answers:null},{...records[0],answers:[{value:0,ms:NaN}]}]);assert.equal(mixed.selected,100);assert.equal(mixed.incompatible,3);
+const {createIqPdf,shareSvg}=get('exports.ts'),old=get('scoring-v1.server.ts').exampleReport(0);assert.equal(createIqPdf(r).getNumberOfPages(),5);assert.equal(createIqPdf(old).getNumberOfPages(),5);assert(shareSvg(score(right),'iq',false).includes('≥'));assert(shareSvg(score(wrong),'iq',false).includes('≤'));
+const output=path.resolve('output/iq2-model-v2');fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,'modell-exempel.pdf'),Buffer.from(createIqPdf({...r,example:'Syntetisk kontrollprofil'}).output('arraybuffer')));
+const high=[0,1,2,3].map(theta=>({theta,reference:100+15*theta,expectedCorrect:MODEL.items.reduce((s,x)=>s+probability(x,theta),0)}));fs.writeFileSync(path.join(output,'sensitivity.json'),JSON.stringify({syntheticProfile:r.iq,parameterShifts:[-.5,0,.5].map(delta=>({delta,...theoreticalEstimate(profile.map((a,i)=>Number(get('scoring.server.ts').isCorrect(i,a))),MODEL.items.map(x=>({...x,b:x.b+delta})))})),high},null,2));
+console.log('PASS: all six areas, personal-count fixture, time invariance, monotonicity, timeout eligibility, technical interruptions, theoretical percentiles and bounds, frozen sessions, descriptive statistics, item-rest safeguards, non-mutating simulations, v1/v2 PDF and share compatibility.');

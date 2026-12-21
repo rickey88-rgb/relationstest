@@ -105,7 +105,11 @@ export async function readReport(params: URLSearchParams): Promise<Report> {
     }),
     products: Object.keys(npfPrices),
   };
-  return { ...dates, products: productNames, sales, adjustments, prices, testPriceSales };
+  const iq2VersionSales=process.env.IQ2_LAUNCH_APPROVED==="true"?await db<NonNullable<Report["iq2VersionSales"]>>`
+    select day::text,presentation_version,orders::float8 as orders,gross_minor::float8 as gross
+    from rv_controlcenter.iq2_version_sales_daily where (day between ${period.from}::date and ${period.to}::date or day between ${comparison.from}::date and ${comparison.to}::date)
+    order by day`.catch(()=>null):undefined;
+  return { ...dates, products: productNames, sales, adjustments, prices, testPriceSales,iq2VersionSales };
 }
 
 export async function readStatistics(params: URLSearchParams): Promise<ReportStatistics> {

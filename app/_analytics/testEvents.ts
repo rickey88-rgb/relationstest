@@ -24,7 +24,28 @@ function recordProductMetric(product: string, event: ProductMetric, after?: Prod
 export function recordProductLanding(product: string) {
   if (productStatisticsPreference() !== "granted" || !isProductMetricFor(product, "product_landing_view")) return false;
   void sendProductMetric(product, "product_landing_view");
+  if(product==="iq_test"&&process.env.NEXT_PUBLIC_IQ2_LAUNCH_APPROVED==="true")void sendProductMetric("iq2_test","product_landing_view");
   return true;
+}
+
+const iq2MetricKey="rv-iq2-metrics-v1";
+export function recordIq2Metric(attemptId:string,event:ProductMetric){
+  if(!isProductMetricFor("iq2_test",event))return;
+  try{
+    const saved=JSON.parse(localStorage.getItem(iq2MetricKey)??"null") as {attemptId?:string;events?:ProductMetric[];ga4?:string[]}|null;
+    const events=saved?.attemptId===attemptId&&Array.isArray(saved.events)?saved.events:[];
+    const ga4=saved?.attemptId===attemptId&&Array.isArray(saved.ga4)?saved.ga4:[];
+    if(productStatisticsPreference()==="granted"&&!events.includes(event)){
+      events.push(event);
+      localStorage.setItem(iq2MetricKey,JSON.stringify({attemptId,events,ga4}));
+      // The historical total and IQ2 subset are separate aggregate series.
+      if(event!=="iq2_qualified")void sendProductMetric("iq_test",event);
+      void sendProductMetric("iq2_test",event);
+    }
+    if(!ga4.includes(event)&&["test_start","test_progress_25","test_progress_50","test_progress_75","test_complete","paywall_view","test_checkout"].includes(event)&&recordGa4IqStage(event==="test_checkout"?"begin_checkout":event as Parameters<typeof recordGa4IqStage>[0],"iq2-presentation-3")){
+      ga4.push(event);localStorage.setItem(iq2MetricKey,JSON.stringify({attemptId,events,ga4}));
+    }
+  }catch{/* A statistics failure cannot affect the test or purchase. */}
 }
 
 export function recordProductProgress(product: string, answered: number, total: number) {

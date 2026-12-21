@@ -28,6 +28,8 @@ export async function cleanup() {
         await erase(row.purchase_id, null, "expired");
       }
     }
+    if(process.env.IQ2_CALIBRATION_ENABLED==="true")await db()`delete from public.iq2_calibration_samples where expires_at <= now()`;
+    if(process.env.IQ2_STORAGE_ENABLED==="true")await db()`delete from public.iq2_sessions where expires_at <= now()`;
     await db()`delete from public.test_account_attempts where expires_at <= now()`;
     const remaining = await db()`select 1 from public.test_account_analyses where expires_at <= now() limit 1`;
     if (remaining.length) throw new Error("Cleanup backlog");
