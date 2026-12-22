@@ -16,7 +16,7 @@ const testMethodGroups: { title: string; description: string; tests: MethodTest[
     tests: [
       { href: "/adhd-test/test", title: "ADHD-test", description: "Sex områden räknas om till jämförbara nivåer. Fasta regler jämför exekutiva, ouppmärksamma och rastlösa/impulsiva mönster, medan vardagspåverkan läses som kontext." },
       { href: "/autism-test/test", title: "Autismtest", description: "Sex områden räknas om till jämförbara nivåer. Fasta regler läser socialt samspel, kommunikation, flexibilitet, sensorik, intressen och vardag som en samlad profil." },
-      { href: "/audhd-test/test", title: "AuDHD-test", description: "Åtta områden analyseras i två sammansatta index för ADHD- och autismrelaterade drag, med viktning för de delar som ingår i respektive index." },
+      { href: "/audhd-test", title: "AuDHD-test", description: "Åtta områden analyseras i två sammansatta index för ADHD- och autismrelaterade drag, med viktning för de delar som ingår i respektive index." },
       { href: "/hsp-test/test", title: "HSP-test", description: "Sex lika stora områden jämförs för att visa om känslighet, återhämtning och bearbetning är jämna, tydliga eller kontrasterande." },
       { href: "/iq-test/fordjupning", title: "IQ-test – beräkning och begränsningar", description: "48 uppgifter i sex lika viktade områden. En teoretisk, ännu inte befolkningsnormerad modell ger ett IQ-estimat och en modellbaserad percentil." },
     ],
@@ -28,7 +28,7 @@ const testMethodGroups: { title: string; description: string; tests: MethodTest[
       { href: "/test", title: "Relationstest – varningssignaler", description: "Åtta områden jämförs, och svar om hot eller stark rädsla lyfts separat från den övriga områdesprofilen." },
       { href: "/psykisk-misshandel-relation/test", title: "Psykisk misshandel", description: "Åtta områden normaliseras och vägs samman, med större betydelse för bland annat upprepning, påverkan och hot." },
       { href: "/narcissist-i-en-relation/test", title: "Narcissistiska relationsmönster", description: "Åtta områden jämförs och viktas för att synliggöra exempelvis exploatering, empati, kritikreaktioner och påverkan." },
-      { href: "/anknytningstest/test", title: "Anknytningstest", description: "Två direktpoängsatta dimensioner – anknytningsångest och anknytningsundvikande – räknas om till sex delskalor och en förenklad profil." },
+      { href: "/anknytningstest", title: "Anknytningstest", description: "Två direktpoängsatta dimensioner – anknytningsångest och anknytningsundvikande – räknas om till sex delskalor och en förenklad profil." },
       { href: "/medberoendetest/test", title: "Medberoendetest", description: "Sex områden om bland annat överansvar, gränser och självuppoffring jämförs och sammanfattas i ett helhetsindex." },
       { href: "/gaslightingtest/test", title: "Gaslightingtest", description: "Helhet och sex områden räknas var för sig så att det går att se vilka mönster – som förnekande eller skuldvändning – som framträder mest." },
       { href: "/traumabindningtest/test", title: "Traumabindningstest", description: "Sex områden jämförs för att skilja stark anknytning från möjliga återkommande mönster av smärta, hopp och svårigheter att skapa avstånd." },

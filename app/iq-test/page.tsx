@@ -7,7 +7,7 @@ import LandingAnalytics from "./LandingAnalytics";
 import Iq2Landing from "./iq2/Landing";
 import { iq2PublicEnabled } from "./iq2/availability.server";
 
-const title = iq2PublicEnabled() ? "IQ-test gratis på svenska – 48 frågor, sex områden" : "IQ-test gratis på svenska – 40 frågor, resultat direkt";
+const title = iq2PublicEnabled() ? "IQ-test på svenska – 48 uppgifter, gratis att göra" : "IQ-test gratis på svenska – 40 frågor, resultat direkt";
 const description = iq2PublicEnabled() ? "Nästa generations IQ-test på svenska. 48 uppgifter, sex kognitiva områden, cirka 30 minuter. Gratis att genomföra. IQ-estimat och fullständig rapport kostar 79 kr." : "Gör ett IQ-test gratis på svenska med 40 frågor. Få ett orienterande IQ-estimat direkt utan registrering. Fördjupad analys av fem områden är valfri.";
 export const metadata: Metadata = { title, description, robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } }, ...getEditorialMetadata({ route: "/iq-test", title, description, datePublished: "2026-10-01T12:00:00+02:00", dateModified: "2026-11-22" }), ...(iq2PublicEnabled()?{openGraph:{type:"website",title,description,url:"https://www.relationsvarning.se/iq-test",images:[{url:"https://www.relationsvarning.se/iq-test/og",width:1200,height:630,alt:"IQ 2.0 – sex perspektiv på ditt tänkande"}]},twitter:{card:"summary_large_image",title,description,images:["https://www.relationsvarning.se/iq-test/og"]}}:{}) };
 const article = getEditorialArticleSchema({ route: "/iq-test", title, description, datePublished: "2026-10-01T12:00:00+02:00", dateModified: "2026-11-22" });

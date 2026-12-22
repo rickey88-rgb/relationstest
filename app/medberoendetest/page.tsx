@@ -175,7 +175,7 @@ export default function Page() {
           partnern.
         </p>
         <p style={paragraphStyle}>
-          Om du också vill förstå hur du reagerar på närhet och osäkerhet kan du läsa vår <Link href="/anknytning" className="underline underline-offset-4">guide om anknytning i vuxna relationer</Link>. Anknytningsmönster och medberoende beskriver olika frågor; oro för kontakten är inte samma sak som att ta över partnerns ansvar.
+          Om du också vill förstå hur du reagerar på närhet och osäkerhet kan du läsa vår <Link href="/anknytning" className="underline underline-offset-4">guide om anknytning i vuxna relationer</Link>. Anknytningsmönster och medberoende beskriver olika frågor; oro för kontakten är inte samma sak som att ta över partnerns ansvar. Läs också <Link href="/anknytningstest" className="underline underline-offset-4">om anknytningstestet</Link> och vilka dimensioner det undersöker.
         </p>
 
         <p style={paragraphStyle}>
