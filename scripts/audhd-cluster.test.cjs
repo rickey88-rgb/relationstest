@@ -52,7 +52,9 @@ for (const slug of slugs) {
     assert.ok(internalLinks.size >= 4, "contextual and related links must connect the article");
     for (const href of internalLinks) {
       const route = href.split(/[?#]/)[0];
-      assert.ok(fs.existsSync(path.join(root, "app", route.slice(1), "page.tsx")), `broken internal link: ${href}`);
+      const staticPage = path.join(root, "app", route.slice(1), "page.tsx");
+      const renderedPage = path.join(root, ".next/server/app", `${route.slice(1)}.html`);
+      assert.ok(fs.existsSync(staticPage) || fs.existsSync(renderedPage), `broken internal link: ${href}`);
     }
 
     const schemas = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]

@@ -253,6 +253,11 @@ export default function SilentTreatmentRelationPage() {
               </p>
 
               <p>
+                Om ni kan återuppta samtalet tryggt men ofta hamnar i samma oenighet,
+                läs om <Link href="/brak-i-relation" className="font-medium text-neutral-950 underline decoration-neutral-300 underline-offset-4 hover:decoration-neutral-700">återkommande bråk i en relation</Link>.
+              </p>
+
+              <p>
                 När silent treatment blir ett mönster kan tystnaden få en
                 funktion. Den kan skapa spänning och skuld och ett
                 sug efter att få tillbaka det normala. Och när du hamnar där blir det

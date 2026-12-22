@@ -51,6 +51,7 @@ export default function Page() {
           <h2 className="text-2xl font-semibold tracking-tight text-neutral-900">Konflikter är förenliga med trygghet</h2>
           <p>Ett par kan vara oense om pengar, släkt, sex eller vardagsansvar utan att oenigheten avgör hela relationens värde. Ett mer konkret fokus är vad som händer i konflikten. Går det att beskriva problemet? Får båda tala? Kan någon säga att ett ord blev sårande utan att behöva försvara sin rätt att känna så?</p>
           <p>Anta att ni bråkar om städningen. Samtalet kan handla om vad som inte blivit gjort och hur arbetet ska fördelas, eller glida över i påståenden om vem som är lat och omöjlig att älska. Att återföra samtalet till beteenden gör det lättare att komma vidare. Det betyder inte att känslorna måste vara små eller att ni behöver lösa allt vid ett tillfälle.</p>
+          <p>Vill du se fler konkreta exempel på hur respekt och tillit kan märkas i vardagen? Läs om <Link href="/grona-flaggor-relation" className="underline underline-offset-4">gröna flaggor i en relation</Link>.</p>
           <p>Om någon behöver en paus kan ni försöka komma överens om hur samtalet återupptas. Pausen har då ett syfte som går att förstå. Att låta en fråga försvinna varje gång den blir obekväm är något annat. Vid upprepade svårigheter med distans kan guiden om <Link href="/anknytning/undvikande-anknytning" className="underline underline-offset-4">undvikande anknytning</Link> ge fler perspektiv.</p>
         </section>
         <section className="mt-10 space-y-4 leading-7 text-neutral-700">

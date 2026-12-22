@@ -1,4 +1,5 @@
 
+import Link from "next/link";
 import { AnalyticsSettings } from "../_analytics/AnalyticsProvider";
 import Breadcrumbs from "./_components/Breadcrumbs";
 import { ToolCards } from "./_components/ToolCards";
@@ -51,6 +52,16 @@ export default function ToolsPage() {
           </div>
           <ToolCards tools={category.tools} />
         </section>)}
+
+        <section className={styles.relatedLinks} aria-labelledby="guides-heading">
+          <h2 id="guides-heading">Välj stöd utifrån din vardag</h2>
+          <p>Börja med en konkret situation. Guiderna hjälper dig att välja om det är ordningen, tiden eller själva starten som behöver bli tydligare.</p>
+          <ul className="mt-3">
+            <li><Link href="/adhd-i-vardagen">ADHD i vardagen och planering</Link></li>
+            <li><Link href="/exekutiva-funktioner">Exekutiva funktioner och igångsättning</Link></li>
+            <li><Link href="/autism-och-rutiner">Autism och rutiner</Link></li>
+          </ul>
+        </section>
 
         <div className={styles.detailGrid}>
           <ToolShare id="verktyg" title={toolsTitle} description={toolsDescription} path={toolsPath} />
