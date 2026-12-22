@@ -5,9 +5,10 @@ import Memory from "./Memory";
 import Analysis from "./Analysis";
 import Intro from "./Intro";
 import Paywall from "./Paywall";
+import TestLoading from "./TestLoading";
 import { ConnectionNotice, QuestionStage, TestHeader } from "./QuestionLayout";
 import { clearMemoryDraft } from "./memory-draft";
-import { iq2Transport } from "./transport";
+import { forgetIq2Attempt, hasIq2Attempt, iq2Transport, useDirectIq } from "./transport";
 import { recordIq2Metric } from "../../_analytics/testEvents";
 import { resetGa4IqStages } from "../../_analytics/ga4Web";
 import { rememberIqPurchase } from "../../_lib/testAccounts/directClient";
@@ -78,7 +79,11 @@ export default function Engine({preview=false,review=false,reviewActions}:{previ
     }catch{setError(pending.current?pendingMessage:connectionMessage);}
     finally{setLoaded(true);lock.current=false;setBusy(false);}
   },[accept,preview]);
-  useEffect(()=>{void reconnect();},[reconnect]);
+  useEffect(()=>{
+    // A new visitor has no server-side attempt to recover without a token.
+    if(useDirectIq(preview)&&!hasIq2Attempt()&&!savedPending()){setLoaded(true);return;}
+    void reconnect();
+  },[reconnect,preview]);
   useEffect(()=>{
     if(!state||state.finished)return;
     const tick=()=>{
@@ -148,15 +153,24 @@ export default function Engine({preview=false,review=false,reviewActions}:{previ
     try{const {response,value}=await iq2Transport({action:"checkout",consent:true},preview);if(!response.ok||!value.url||new URL(value.url).origin!=="https://checkout.stripe.com")throw Error();rememberIqPurchase(value);if(!preview&&state)recordIq2Metric(state.attemptId,"test_checkout");window.location.assign(value.url);}
     catch{setError("Betalningen är inte tillgänglig. Din analys finns kvar.");setBusy(false);lock.current=false;}
   }
+  function exitTest(){
+    if(!state||state.finished)return;
+    lock.current=true;
+    const unsent=pending.current??savedPending();
+    if(unsent?.attemptId===state.attemptId){clearPending(unsent);pending.current=null;}
+    if(state.question)clearMemoryDraft(state.attemptId,state.question.id);
+    forgetIq2Attempt(state.attemptId);
+    window.location.replace("/");
+  }
   const errorBox=error&&<ConnectionNotice message={error} busy={busy} onRetry={()=>void reconnect()}/>;
-  if(!loaded||!state&&pending.current)return <div data-iq2-flow className={s.root}><main className={s.intro}><p>{error?"Ditt testförsök väntar på anslutning.":"Hämtar ditt test…"}</p>{errorBox}</main></div>;
+  if(!loaded||!state&&pending.current)return <TestLoading waiting={!!error} error={errorBox}/>;
   if(!state)return <Intro preview={preview} review={review} consent={calibrationConsent} onConsent={setCalibrationConsent} onStart={start} busy={busy} error={errorBox}/>;
   if((state.finished||finalizing)&&!error&&analysisDone!==state.attemptId){let seen=false;try{seen=sessionStorage.getItem("iq2-analysis-seen")===state.attemptId;}catch{}if(!seen)return <div data-iq2-flow className={s.root}><Analysis done={completeAnalysis} ready={state.finished}/></div>;}
   if(state.finished)return <Paywall teaser={state.teaser} commerce={state.commerce} review={review} attemptId={state.attemptId} onCheckout={checkout} onRestart={start} busy={busy} error={errorBox} reviewActions={state.teaser?.eligible?reviewActions?.(state.attemptId,busy):undefined}/>;
   const question=state.question!;
   const disabled=busy||pending.current!==null||remaining<=0;
   return <div data-iq2-flow data-iq2-performance={review?performanceSample:undefined} className={`${s.root} ${u.testRoot}`}>
-    <TestHeader index={state.index} area={question.area} remaining={remaining}/>
+    <TestHeader index={state.index} area={question.area} remaining={remaining} onExit={exitTest}/>
     {question.memory?<Memory key={question.id} attemptId={state.attemptId} question={question} headingRef={heading} alreadyStarted={state.memoryStarted} disabled={disabled} begin={beginMemory} checkStart={checkMemoryStart} answer={answer} error={errorBox}/>:<QuestionStage question={question} headingRef={heading} selected={selected} disabled={disabled||selected!==null} onAnswer={answer} error={errorBox}/>}
   </div>;
 }

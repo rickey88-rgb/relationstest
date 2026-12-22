@@ -1,4 +1,4 @@
-import { memo, type ReactNode, type Ref } from "react";
+import { memo, useRef, type ReactNode, type Ref } from "react";
 import { LABELS, type Question } from "./types";
 import { timerPhase } from "./session";
 import Visual from "./Visual";
@@ -9,15 +9,27 @@ export function ConnectionNotice({message,busy=false,onRetry}:{message:string;bu
   return <div className={u.connectionError} role="alert"><p>{message}</p>{onRetry&&<button className={`${s.button} ${s.secondary}`} disabled={busy} onClick={onRetry}>Återanslut och spara</button>}</div>;
 }
 
-export function TestHeader({index,area,remaining}:{index:number;area:Question["area"];remaining:number}) {
+export function TestHeader({index,area,remaining,onExit}:{index:number;area:Question["area"];remaining:number;onExit?:()=>void}) {
+  const dialog=useRef<HTMLDialogElement>(null);
   const seconds=Math.ceil(Math.max(0,remaining)/1000);
   return <header className={u.testHeader} data-qa-header>
     <div className={u.headerInner}>
       <div><div className={u.questionCount}>Fråga {index+1} / 48</div><div className={u.areaLabel}>{LABELS[area]}</div></div>
       <div className={u.headerProgress} aria-hidden="true"><div className={u.progressTrack}><span style={{width:`${index/48*100}%`}}/></div><span>{Math.round(index/48*100)} %</span></div>
-      <div className={u.clock} data-phase={timerPhase(remaining)} role="timer" aria-label="Återstående testtid">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</div>
+      <div className={u.timerActions}>
+        <div className={u.clock} data-phase={timerPhase(remaining)} role="timer" aria-label="Återstående testtid">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</div>
+        {onExit&&<button type="button" className={u.exitButton} aria-label="Avsluta testet" aria-haspopup="dialog" onClick={()=>dialog.current?.showModal()}>×</button>}
+      </div>
     </div>
     <div className={u.mobileTrack} aria-hidden="true"><span style={{width:`${index/48*100}%`}}/></div>
+    {onExit&&<dialog ref={dialog} className={u.exitDialog} aria-labelledby="iq2-exit-heading" aria-describedby="iq2-exit-description">
+      <h2 id="iq2-exit-heading">Avsluta testet?</h2>
+      <p id="iq2-exit-description">Om du avslutar avbryts ditt pågående test. Testtiden fortsätter medan den här rutan är öppen.</p>
+      <div className={u.exitActions}>
+        <button type="button" className={s.button} onClick={()=>dialog.current?.close()}>Fortsätt testet</button>
+        <button type="button" className={`${s.button} ${s.secondary}`} onClick={onExit}>Avsluta och gå till startsidan</button>
+      </div>
+    </dialog>}
   </header>;
 }
 

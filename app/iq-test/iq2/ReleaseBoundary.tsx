@@ -2,6 +2,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect,useState,type ReactNode } from "react";
 import Engine from "./Engine";
+import TestLoading from "./TestLoading";
 import { parseState, STORAGE_KEY } from "../test/model";
 import { hasIq2Attempt } from "./transport";
 /** Old paid return URLs retain their original calculator and recovery flow. */
@@ -20,6 +21,6 @@ export default function ReleaseBoundary({enabled,children}:{enabled:boolean;chil
   }catch{setLegacy(false);}
  },[enabled,params]);
  if(!enabled)return children;
- if(legacy===null)return <p>Hämtar testet…</p>;
+ if(legacy===null)return <TestLoading/>;
  return legacy?children:<Engine/>;
 }
