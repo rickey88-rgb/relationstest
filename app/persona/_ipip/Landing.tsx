@@ -1,9 +1,11 @@
 import Image from "next/image";
+import Link from "next/link";
 import { offer,title,description } from "./settings";
 import Shell from "./Shell";
 import { Start } from "./Start";
 import Sample,{ Contents } from "./Sample";
 import s from "./persona.module.css";
+import { dimensionLinks, knowledgeLinks } from "../../../content/persona-big-five-factors";
 
 const faq=[
   ["Vad får jag utan att betala?","Efter alla 120 svar ser du dina fem dimensioner, en kort sammanfattning och en personlig insikt. Du behöver inget konto eller betalkort."],
@@ -19,20 +21,20 @@ const faq=[
 export default function PersonaLanding(){
   return <Shell>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({
-      "@context":"https://schema.org","@type":"WebPage",name:title,description,url:offer.url,inLanguage:"sv-SE",
+      "@context":"https://schema.org","@type":"WebPage","@id":offer.url,name:title,description,url:offer.url,inLanguage:"sv-SE",
       about:{"@type":"Thing",name:"Femfaktormodellen"},isPartOf:{"@type":"WebSite",name:"Relationsvarning",url:"https://www.relationsvarning.se/"}
     })}}/>
     <section className={s.hero}>
       <div>
         <p className={s.kicker}>Personlighetstest &nbsp; / &nbsp; Big Five</p>
-        <h1>Vem är du <br/><em>egentligen?</em></h1>
-        <p className={s.lead}>Upptäck vad som driver dig och vad andra lätt missar. I tio kapitel visar Persona Premium hur dina drag samspelar i relationer, på jobbet och under press.</p>
+        <h1 className={s.landingHeading}>Personlighetstest<br/><em>med Big Five.</em></h1>
+        <p className={s.lead}>Upptäck vad som driver dig med ett svenskt Big Five-test. Du får en kostnadsfri profil över fem dimensioner. I tio kapitel visar Persona Premium hur dina drag samspelar i relationer, på jobbet och under press.</p>
         <Start more/>
         <p className={s.fine}>Kostnadsfritt grundresultat. <span>Hela rapporten för <b>{offer.sek} kr</b>.</span></p>
       </div>
       <Image priority unoptimized src="/persona/profil.svg" width={640} height={610} alt="" className={s.art}/>
     </section>
-    <dl className={s.facts}>{[["120","påståenden"],["5","dimensioner"],["30","delområden"],[offer.minutes+" min","preliminär tid"]].map(([value,label])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <dl className={s.facts}>{[["120","påståenden"],["5","dimensioner"],["30","fasetter"],[offer.minutes+" min","preliminär tid"]].map(([value,label])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <section id="rapport" className={s.section}>
       <p className={s.kicker}>Ur Persona Premium</p>
       <h2>Först att ta ordet. <em>Sist att bestämma dig?</em></h2>
@@ -51,8 +53,16 @@ export default function PersonaLanding(){
       <div><p className={s.kicker}>Metoden</p><h2>Femfaktormodellen på svenska</h2></div>
       <div><p>Persona utgår från John A. Johnsons IPIP-NEO-120. Du tar ställning till korta påståenden om hur du brukar tänka, känna och agera. Varje svar bidrar till en av 30 fasetter.</p>
         <p>Sex fasetter bildar en dimension. Tillsammans beskriver de extraversion, öppenhet, samvetsgrannhet, tillmötesgående och emotionell reaktivitet.</p>
-        <p>Den svenska arbetsöversättningen är under granskning och har ännu inte validerats. Tolkningarna ger underlag för egen reflektion.</p>
-        <a className={s.textLink} href="https://doi.org/10.1016/j.jrp.2014.05.003" rel="noreferrer">Läs Johnsons originalstudie ↗</a></div>
+        <p>Den svenska arbetsöversättningen är ännu inte psykometriskt validerad och resultatet jämförs inte med svenska befolkningsnormer. Tolkningarna ger underlag för egen reflektion.</p>
+        <a className={s.textLink} href="https://doi.org/10.1016/j.jrp.2014.05.003" rel="noreferrer">Läs Johnsons originalstudie ↗</a>
+        <p><Link className={s.textLink} href="/persona-metodik">Så fungerar Personas metodik och poängsättning →</Link></p></div>
+    </section>
+    <section className={`${s.section} ${s.knowledge}`} aria-labelledby="knowledge-heading">
+      <p className={s.kicker}>Kunskap om personlighet</p>
+      <h2 id="knowledge-heading">Lär känna <em>Big Five.</em></h2>
+      <p className={s.lead}>Utforska femfaktormodellen, de fem dragen och de 30 delområdena. Guiderna hjälper dig att sätta din egen profil i ett vardagligt sammanhang.</p>
+      <Link href={knowledgeLinks.bigFive.href} className={s.textLink}>{knowledgeLinks.bigFive.label} →</Link>
+      <ul className={s.knowledgeGrid}>{[...dimensionLinks, knowledgeLinks.fasetter, knowledgeLinks.tolkning].map(link => <li key={link.href}><Link href={link.href}>{link.label}<span aria-hidden="true">→</span></Link></li>)}</ul>
     </section>
     <section id="fragor" className={s.faq}><h2>Vanliga frågor</h2>{faq.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}<Start/></section>
   </Shell>;

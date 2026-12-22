@@ -61,6 +61,7 @@ export default function MethodologyPage() {
       <p>Ämnena anknyter till forskning om relationer och anknytning samt myndigheters kunskap om kontroll och psykiskt våld. Artiklarna innehåller källor för relevanta sakfrågor. Gaslighting och manipulation beskrivs som beteendemönster; en enstaka oenighet visar inte vad någon avser eller vilken diagnos personen har.</p>
       <p>Anknytningsinnehållet använder begreppen anknytningsångest och anknytningsundvikande. Medberoende används för att diskutera bland annat överansvar, självuppoffring och gränser. Det är inte en formell psykiatrisk diagnos, och begreppet definieras olika i litteraturen.</p>
       <p>Relationsvarnings egna frågeformuleringar, viktningar och resultatnivåer ska inte likställas med ett publicerat, validerat instrument. Det finns ingen redovisad klinisk validering av dessa tester eller fullständig källkoppling för varje enskild fråga. Forskningsbakgrunden visar vilka ämnen vi anknyter till, inte att testernas träffsäkerhet har bevisats.</p>
+      <p>Persona har en separat metodbeskrivning för IPIP-NEO-120, den svenska arbetsöversättningen och beräkningsmodellen. Läs <Link href="/persona-metodik" className={textLink}>Personas metodik och begränsningar</Link>.</p>
     </GuideSection>
     <GuideSection title="Så sammanställs svaren">
       <p>Testerna använder fasta frågor, svarsalternativ och beräkningsregler. Svaren grupperas i delområden, delskalor eller domäner. När områden innehåller olika många frågor räknas de om till jämförbara nivåer, ofta på en skala från 0 till 100.</p>

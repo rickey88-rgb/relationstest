@@ -32,6 +32,7 @@ export default function NarcissismGuide() {
     <GuideSection title="Vad är narcissism?">
       <p>I personlighetsforskning används narcissism bland annat för att beskriva en upplevelse av egen särskildhet och berättigande: hur viktig den egna positionen känns och vad man förväntar sig av andra. Dragen kan finnas i olika grad och ta olika uttryck. Det är mer nyanserat än en uppdelning mellan människor som ”är narcissister” och alla andra.</p>
       <p>Att vara stolt över en prestation, vilja bli uppskattad eller reagera på orättvis kritik räcker inte för att beskriva någon som narcissistisk. När du läser om dragen är det hjälpsamt att fråga hur återkommande och låsta mönstren är och vilket utrymme andras behov får.</p>
+      <p>För en bredare förståelse av personlighetsdrag och hur de beskrivs på kontinuerliga skalor finns vår guide om <Link href="/big-five" className={textLink}>Big Five och femfaktormodellen</Link>. Den modellen kan inte fastställa narcissistiska drag eller en klinisk diagnos.</p>
       <p className="text-sm">Forskningsbakgrund: <a href={sources.spectrum} className={textLink}>Krizan och Herlaches modell av narcissism som ett spektrum</a>.</p>
     </GuideSection>
     <GuideSection title="Narcissistiska drag och narcissistisk personlighetsstörning">

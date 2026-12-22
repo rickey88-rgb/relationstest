@@ -26,6 +26,7 @@ export default function Page() {
           <h2 className="text-2xl font-semibold tracking-tight text-neutral-900">Vad trygg anknytning faktiskt innebär</h2>
           <p>I forskning om vuxna romantiska relationer beskrivs trygghet ofta som relativt låg anknytningsångest och lågt anknytningsundvikande. Det betyder mindre oro för avvisande och mindre obehag inför att förlita sig på någon. Ordet relativt är viktigt: trygghet är inte ett absolut tillstånd där alla svåra känslor försvinner.</p>
           <p>Trygg anknytning ska heller inte förväxlas med att alltid vara positiv eller lätt att leva med. En person kan känna sig säker på relationen och ändå behöva arbeta med hur den lyssnar, uttrycker ilska eller fördelar ansvar. Anknytning är ett perspektiv på nära relationer, inte ett helt kvalitetsmått på en människa.</p>
+          <p>För ett annat perspektiv på samspel, hänsyn och tillit kan du läsa om <Link href="/big-five/vanlighet" className="underline underline-offset-4">vänlighet och tillmötesgående i Big Five</Link>. Personlighets- och anknytningsdimensionerna beskriver olika saker.</p>
           <p className="text-sm leading-6 text-neutral-600">Forskningsbakgrund: <a href="https://labs.psychology.illinois.edu/~rcfraley/measures/measures.html" className="underline underline-offset-4">Fraley om dimensionell förståelse av anknytningsmönster</a>.</p>
         </section>
         <section className="mt-10 space-y-4 leading-7 text-neutral-700">

@@ -219,3 +219,13 @@
 }
 @media(prefers-reduced-motion:reduce){.root *{animation:none!important;transition:none!important}}
 @media print{.report{overflow:visible}.reading{break-inside:avoid}.reportBody section{break-before:page}.cover button,.examples>nav{display:none}}
+
+/* Landing-specific typography and article navigation. */
+.hero .landingHeading{font-size:clamp(34px,4.55vw,66px);line-height:1.04;overflow-wrap:normal;hyphens:auto}
+.knowledge{border-top:1px solid var(--line);padding-block:clamp(46px,6vw,82px)}
+.knowledge>.textLink{margin-top:20px}
+.knowledgeGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px;list-style:none;padding:0;margin:24px 0 0}
+.knowledgeGrid a{display:flex;justify-content:space-between;align-items:center;gap:12px;height:100%;min-height:64px;padding:14px 18px;border:1px solid var(--line);border-radius:15px;background:#fffdf9;font-weight:600;line-height:1.35}
+.knowledgeGrid a span{color:var(--accent);font-size:20px;font-weight:400}
+.knowledgeGrid a:hover{background:#e9efe8;border-color:#819d94}
+@media(max-width:760px){.hero .landingHeading{font-size:clamp(30px,8.35vw,58px)}.knowledgeGrid{grid-template-columns:1fr}}
