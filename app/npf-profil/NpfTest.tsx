@@ -9,6 +9,8 @@ import PostPurchaseRecommendation from "../_components/PostPurchaseRecommendatio
 import { useTestAccountCheckout } from "../_components/useTestAccountCheckout";
 import { npfLocalReview, products, type Product } from "./config";
 import { NpfFreeSummary, NpfProfileOffer } from "./customer";
+import NpfPreviewCard from "../_components/NpfPreviewCard";
+import { freeResultEdition, npfPreview, type FreeResultEdition } from "../_lib/npfPreview";
 import type { NpfPresentation } from "./presentation";
 
 const FullReport = dynamic(() => import("./NpfReport"));
@@ -37,6 +39,7 @@ export default function NpfTest({ product, test }: { product: Product; test: Tes
   const [answers, setAnswers] = useState(emptyAnswers);
   const [index, setIndex] = useState(0);
   const [hydrated, setHydrated] = useState(false);
+  const [edition, setEdition] = useState<FreeResultEdition>("preview-v1");
   const [editing, setEditing] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
   const [analysis, setAnalysis] = useState(false);
@@ -88,7 +91,9 @@ export default function NpfTest({ product, test }: { product: Product; test: Tes
       const token = location.hash.startsWith("#aterstall=") ? location.hash.slice("#aterstall=".length) : "";
       if (token || query.has("paid") || query.has("recovery") || cancelledCheckout) history.replaceState(null, "", location.pathname);
       try {
-        saved = parseState(localStorage.getItem(storageKey));
+        const rawState = localStorage.getItem(storageKey);
+        saved = parseState(rawState);
+        if (saved) setEdition(freeResultEdition(rawState, saved.answers));
         oldPurchase ||= saved?.unlocked === true || localStorage.getItem(storageKey + ":paid") === "true";
         if (saved) { setAnswers(saved.answers); setIndex(saved.index); }
         if (saved?.unlocked) localStorage.setItem(storageKey + ":paid", "true");
@@ -118,9 +123,9 @@ export default function NpfTest({ product, test }: { product: Product; test: Tes
   useEffect(() => {
     if (!hydrated || review) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ version, index, answers, unlocked: false }));
+      localStorage.setItem(storageKey, JSON.stringify({ version, index, answers, unlocked: false, freeResultEdition: edition }));
     } catch { setStorageUnavailable(true); }
-  }, [answers, index, review, version, storageKey, hydrated]);
+  }, [answers, index, review, version, storageKey, hydrated, edition]);
 
   useEffect(() => {
     if (!analysis) return;
@@ -201,6 +206,7 @@ export default function NpfTest({ product, test }: { product: Product; test: Tes
     if (report && npfLocalReview) void fetch(localEndpoint, { method: "DELETE" }).catch(() => undefined);
     setReport(null);
     setAnswers(emptyAnswers());
+    setEdition("preview-v1");
     setIndex(0);
     setAnalysis(false);
     setEditing(false);
@@ -236,7 +242,7 @@ export default function NpfTest({ product, test }: { product: Product; test: Tes
     {result && analysis && <section className={panel} data-flow="analysis" aria-busy="true"><h2 className="text-2xl font-semibold">Vi sammanställer ditt svarsmönster</h2><p role="status">Läser de första fem delområdena…</p></section>}
     {result && !analysis && <div {...resultMarker}>
       {checkoutCancelled && <p className={panel} role="status">Betalningen avbröts. Dina svar finns kvar.</p>}
-      <NpfFreeSummary index={freeIndex} indicator={overallLevel(freeIndex)} resultRef={resultRef} heading={heading} />
+      {edition === "legacy" ? <NpfFreeSummary index={freeIndex} indicator={overallLevel(freeIndex)} resultRef={resultRef} heading={heading} /> : <NpfPreviewCard preview={npfPreview(product, answers)} resultRef={resultRef} heading={heading} />}
       {recoveryAccess && <button className={button + " mt-5"} type="button" disabled={recoveryBusy} onClick={openRecoveredReport}>Öppna din köpta rapport</button>}
       {!historical && <NpfProfileOffer product={product} offerRef={offerRef} checkout={checkout} pending={checkoutBusy} unavailable={checkoutUnavailable} />}
       <div className="mt-6 flex flex-wrap gap-3"><button type="button" className={button} onClick={() => { wantsFocus.current = true; setEditing(true); setIndex(0); }}>Granska mina svar</button>

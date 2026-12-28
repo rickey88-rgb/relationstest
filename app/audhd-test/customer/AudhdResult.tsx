@@ -3,6 +3,8 @@
 import Link from "next/link";
 import type { Ref } from "react";
 import PaywallCheckoutCTA from "../../_components/PaywallCheckoutCTA";
+import NpfPreviewCard from "../../_components/NpfPreviewCard";
+import type { npfPreview } from "../../_lib/npfPreview";
 import { marketText, norwegian, type Market } from "../../_content/market";
 import { calculateDimensions, calculatePrimaryIndices, determineMainProfile, PRICE_SEK } from "../test/scoring";
 import { audhdCustomer } from "./config";
@@ -26,12 +28,13 @@ export function audhdFreeSummary(answers: number[], market: Market) {
 }
 
 export function AudhdFreeResult({ report, market, resultRef, heading }: {
-  report: ReturnType<typeof audhdFreeSummary>;
+  report: ReturnType<typeof audhdFreeSummary> | ReturnType<typeof npfPreview>;
   market: Market;
   resultRef: Ref<HTMLElement>;
   heading?: Ref<HTMLHeadingElement>;
 }) {
   const t = (sv: string, nb: string) => marketText(market, sv, nb);
+  if ("observation" in report) return <NpfPreviewCard preview={report} market={market} resultRef={resultRef} heading={heading} />;
   return <section data-flow="free-result" data-nosnippet ref={resultRef} aria-labelledby="result-heading" className="mt-8 space-y-4 rounded-2xl border border-[#CFD9E7] bg-white p-5 leading-7 text-[#0B192C] sm:p-7">
     <h2 id="result-heading" ref={heading} tabIndex={-1} className="text-2xl font-semibold outline-none sm:text-3xl">{t("Ditt kostnadsfria resultat", "Ditt gratisresultat")}</h2>
     <div className={styles.resultMarker}><p className={styles.eyebrow}>{t("Övergripande svarsmönster", "Overordnet svarmønster")}</p><strong>{report.indicator}</strong></div>
@@ -55,29 +58,30 @@ export function AudhdPremiumOffer({ market, offerRef, checkout, pending, unavail
     <header className={styles.offerHeader}>
       <p className={styles.eyebrow}>{t("AuDHD · Personlig premiumrapport", "AuDHD · Personlig premiumrapport")}</p>
       <h2 id="premium-heading">{t("Upptäck hela din personliga neuroprofil", "Oppdag hele din personlige nevroprofil")}</h2>
-      <p>{t("Se vilka drag som samspelar i dina svar, var olika behov krockar och vad du kan prova i vardagen.", "Se hvilke trekk som virker sammen i svarene dine, hvor ulike behov kolliderer, og hva du kan prøve i hverdagen.")}</p>
+      <p>{t("Förstå hur dina individuella svar hänger samman, var olika behov kan krocka och vilka strategier som kan passa dig.", "Forstå hvordan svarene dine henger sammen, hvor ulike behov kan kollidere, og hvilke strategier som kan passe deg.")}</p>
     </header>
-    <figure>
-      <div className={styles.offerMedia}>
-        <span><ReportImage market={market} name="signatur" alt={t("Neurosignatur för en fiktiv profil", "Nevrosignatur for en fiktiv profil")} /></span>
-        <span><ReportImage market={market} name="karta" alt={t("Neurokarta med åtta delområden för en fiktiv profil", "Nevrokart med åtte delområder for en fiktiv profil")} /></span>
-      </div>
-      <figcaption className="px-4 pt-3 text-center text-xs text-[#B8C9DF]">{t("Exempel från den fiktiva profilen Struktur och variation", "Eksempel fra den fiktive profilen Struktur og variasjon")}</figcaption>
-    </figure>
     <div className={styles.offerBody}>
       <ul>
+        <li>{t("Övergripande svarsmönster och personlig tolkning", "Overordnet svarmønster og personlig tolkning")}</li>
         <li>{t("Din neurosignatur, neurokarta, dubbelprofil och åtta individuella delresultat", "Din nevrosignatur, ditt nevrokart, dobbelprofilen og åtte individuelle delresultater")}</li>
         <li>{t("Interaktionskarta, sensorisk profil, maskering och vardagspåverkan", "Interaksjonskart, sanseprofil, maskering og påvirkning på hverdagen")}</li>
         <li>{t("Kombinationsanalyser och strategier med koppling till dina svar", "Kombinasjonsanalyser og strategier med kobling til svarene dine")}</li>
         <li>{t("Interaktiv digital rapport och nedladdningsbar PDF", "Interaktiv digital rapport og nedlastbar PDF")}</li>
       </ul>
-      <Link href={routes.demo}>{t("Utforska exempelrapporterna", "Utforsk eksempelrapportene")} ↗</Link>
       <div className={styles.offerPrice}><strong>{price}</strong><span>{t("Engångsbetalning · Ingen prenumeration · Tillgång direkt", "Engangsbetaling · Uten abonnement · Tilgang med én gang")}</span></div>
       {preview ? <p>{t("Köp är avstängt i förhandsvisningen.", "Kjøp er slått av i forhåndsvisningen.")}</p> : <>
         {market === "no" && <p className="mb-3 text-sm text-[#B8C9DF]"><Link href="/no/kjopsvilkar">Kjøpsvilkår</Link> · Prisen inkluderer eventuell mva.</p>}
-        <PaywallCheckoutCTA onClick={checkout} pending={pending} label={pending ? t("Öppnar betalningen…", "Åpner betaling…") : t(`Öppna min rapport · ${price}`, `Åpne rapporten min · ${price}`)} trustText={t("Säker betalning via Stripe", "Sikker betaling via Stripe")} />
+        <PaywallCheckoutCTA onClick={checkout} pending={pending} label={pending ? t("Öppnar betalningen…", "Åpner betaling…") : t(`Lås upp min neuroprofil · ${price}`, `Lås opp nevroprofilen min · ${price}`)} trustText={t("Säker betalning via Stripe", "Sikker betaling via Stripe")} />
       </>}
       {unavailable && <p className="mt-4 rounded-xl bg-[#f7e5cd] p-3 text-[#563923]" role="alert">{t("Köpet kunde inte starta. Ditt resultat finns kvar i den här webbläsaren.", "Kjøpet kunne ikke starte. Resultatet ditt er fortsatt tilgjengelig i denne nettleseren.")}</p>}
+      <p className="mt-4 text-sm"><Link href={routes.demo}>{t("Utforska exempelrapporterna", "Utforsk eksempelrapportene")} ↗</Link></p>
     </div>
+    <figure>
+      <div className={styles.offerMedia}>
+        <span><ReportImage market={market} name="signatur" alt={t("Neurosignatur för en fiktiv profil", "Nevrosignatur for en fiktiv profil")} /></span>
+        <span><ReportImage market={market} name="karta" alt={t("Neurokarta med åtta delområden för en fiktiv profil", "Nevrokart med åtte delområder for en fiktiv profil")} /></span>
+      </div>
+      <figcaption className="px-4 py-3 text-center text-xs text-[#B8C9DF]">{t("Exempel från den fiktiva profilen Struktur och variation", "Eksempel fra den fiktive profilen Struktur og variasjon")}</figcaption>
+    </figure>
   </section>;
 }

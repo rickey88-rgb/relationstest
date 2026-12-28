@@ -8,7 +8,7 @@ import { GuideSection, textLink } from "../_components/ContentGuide";
 import AudhdBookCard from "../_components/AudhdBookCard";
 
 const title = "AuDHD-test för vuxna – ADHD och autism samtidigt | Relationsvarning";
-const description = "Gör ett omfattande AuDHD-test för vuxna med 48 frågor om ADHD-drag, autismdrag och överlappande mönster. Få ett gratis personligt resultat direkt.";
+const description = "Gör ett omfattande AuDHD-test för vuxna med 48 frågor om ADHD-drag, autismdrag och överlappande mönster. Få en kostnadsfri personlig förhandsvisning.";
 export const metadata: Metadata = { title, description, ...getEditorialMetadata({ route: "/audhd-test", title, description, datePublished: "2026-09-26T10:00:00+02:00", dateModified: "2026-09-28T10:00:00+02:00" }) };
 
 const article = getEditorialArticleSchema({ route: "/audhd-test", title, description, datePublished: "2026-09-26T10:00:00+02:00", dateModified: "2026-09-28T10:00:00+02:00" });
@@ -62,7 +62,7 @@ export default function AudhdLanding() {
 
       <GuideSection title="Fördjupa dig med konkreta verktyg"><p className="max-w-3xl">Vill du ha praktiskt stöd för vardagen finns en bok med tio konkreta sätt att hantera när ADHD och autism drar åt olika håll.</p><div className="max-w-[370px]"><AudhdBookCard /></div></GuideSection>
 
-      <section data-rv="panel" className="mt-12 rounded-[28px] border border-[#CFD9E7] bg-[#FFFEFC] px-5 py-8 text-center sm:px-9 sm:py-10"><h2 className="text-3xl font-semibold tracking-tight text-neutral-950">Redo att se hur ditt mönster ser ut?</h2><p className="mx-auto mt-3 max-w-xl leading-7 text-neutral-700">Svara på 48 huvudfrågor och sex följdfrågor och få ditt kostnadsfria resultat direkt i webbläsaren.</p><div className="mt-6"><Link data-rv="button" href="/audhd-test/test" className={cta}>Starta gratis test</Link></div><p className="mt-3 text-sm font-semibold text-neutral-700">48 huvudfrågor + 6 följdfrågor</p></section>
+      <section data-rv="panel" className="mt-12 rounded-[28px] border border-[#CFD9E7] bg-[#FFFEFC] px-5 py-8 text-center sm:px-9 sm:py-10"><h2 className="text-3xl font-semibold tracking-tight text-neutral-950">Redo att se hur ditt mönster ser ut?</h2><p className="mx-auto mt-3 max-w-xl leading-7 text-neutral-700">Svara på 48 huvudfrågor och sex följdfrågor och få en kostnadsfri personlig förhandsvisning direkt i webbläsaren. Fullständig neuroprofil kostar 79 SEK som engångsköp.</p><div className="mt-6"><Link data-rv="button" href="/audhd-test/test" className={cta}>Starta testet</Link></div><p className="mt-3 text-sm font-semibold text-neutral-700">48 huvudfrågor + 6 följdfrågor</p></section>
     </div></article>
   </main></EditorialSurface>;
 }

@@ -8,7 +8,7 @@ import { GuideLinks, GuideSection, textLink } from "../_components/ContentGuide"
 import { EditorialArticleJsonLd, getEditorialArticleSchema, getEditorialMetadata } from "../_seo/editorialSeo";
 import adhdGuides from "../../content/adhd-guides.json";
 const title = "ADHD-test för vuxna – självtest med 30 frågor | Relationsvarning";
-const description = "Gör ett ADHD-test för vuxna på cirka fem minuter. Svara på 30 frågor och få ett gratis personligt resultat. Självskattningen kan inte ställa diagnos.";
+const description = "Gör ett ADHD-test för vuxna på cirka fem minuter. Svara på 30 frågor och få en kostnadsfri personlig förhandsvisning. Självskattningen kan inte ställa diagnos.";
 export const metadata: Metadata = {
   title,
   description,
@@ -105,8 +105,8 @@ export default function ADHDLanding() {
       <p>Funderar du på både ADHD och autism? Läs om <Link href="/adhd-autism" className={textLink}>skillnader och överlapp mellan ADHD och autism</Link> eller om <Link href="/audhd-test" className={textLink}>självtestet för kombinerade drag</Link>.</p>
       <p>Läs också om <Link href="/hogkanslig-eller-adhd" className={textLink}>högkänslighet och ADHD</Link> om du undrar vad starka intryck kan betyda i olika sammanhang.</p>
     </GuideSection>
-    <GuideSection title="Vanliga frågor om ADHD-testet">{faq.map(([question,answer]) => <div key={question} className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">{question}</h3><p>{answer}</p></div>)}<div className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">Vad kostar testet?</h3><p>Testet och grundresultatet är gratis. Den fullständiga rapporten kostar 79 SEK som engångsbetalning.</p></div></GuideSection>
-    <GuideSection title="Nyfiken på vad dina egna svar visar?"><p>Svara på 30 frågor och få en personlig sammanfattning direkt.</p><Link data-rv="button" href="/adhd-test/test" className={cta}>Starta gratis test</Link></GuideSection>
+    <GuideSection title="Vanliga frågor om ADHD-testet">{faq.map(([question,answer]) => <div key={question} className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">{question}</h3><p>{answer}</p></div>)}<div className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">Vad kostar testet?</h3><p>Testet och en personlig förhandsvisning är kostnadsfria. Den fullständiga neuroprofilen med övergripande svarsmönster kostar 79 SEK som engångsbetalning.</p></div></GuideSection>
+    <GuideSection title="Nyfiken på vad dina egna svar visar?"><p>Svara på 30 frågor och få en kostnadsfri personlig förhandsvisning.</p><Link data-rv="button" href="/adhd-test/test" className={cta}>Starta testet</Link></GuideSection>
     <GuideSection title="Läs mer om ADHD"><p>Utforska symtom, olika uttryck och situationer i vuxenlivet.</p><GuideLinks links={adhdGuides.map((guide) => ({ href: `/${guide.slug}`, label: guide.label }))} /></GuideSection>
     </div></article>
   </main></EditorialSurface>;
