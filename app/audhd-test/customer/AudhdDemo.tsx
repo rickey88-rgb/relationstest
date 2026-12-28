@@ -96,6 +96,6 @@ export default function AudhdDemo({ market, profiles }: { market: Market; profil
         <strong>{example.name}</strong><small>{t("Öppna digital rapport och PDF", "Åpne digital rapport og PDF")} <span aria-hidden="true">↗</span></small>
       </Link>)}</div>
     </section>
-    <div className={styles.actions}><Link href={routes.test} className={styles.primary}>{t("Starta gratis test", "Start gratis test")} <span aria-hidden="true">↗</span></Link></div>
+    <div className={styles.actions}><Link href={routes.test} className={styles.primary}>{t("Starta testet", "Start testen")} <span aria-hidden="true">↗</span></Link></div>
   </>;
 }

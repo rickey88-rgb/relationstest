@@ -13,7 +13,7 @@ export default function DemoPage({ product, profile }: { product: Product; profi
   return <main className={`${styles.demo} px-4 sm:px-6`}>{selected ? <>
     <nav className={styles.actions} aria-label="Exempelrapport">
       <Link href={previewUrl(product)} className={styles.secondary}>← Till metodvisningen</Link>
-      <Link href={products[product].path + "/test"} className={styles.primary}>Starta gratis test ↗</Link>
+      <Link href={products[product].path + "/test"} className={styles.primary}>Starta testet ↗</Link>
     </nav>
     <NpfReport report={selected.report} />
   </> : <Demo product={product} samples={samples} />}</main>;

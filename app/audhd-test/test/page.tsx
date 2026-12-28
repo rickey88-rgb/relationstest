@@ -17,6 +17,7 @@ import NorwegianBookOffer from "../../no/_components/NorwegianBookOffer";
 import type { AudhdPresentation } from "../report-v2/presentation";
 import { audhdCustomer, audhdLocalCheckout } from "../customer/config";
 import { AudhdFreeResult, AudhdPremiumOffer, audhdFreeSummary } from "../customer/AudhdResult";
+import { freeResultEdition, npfPreview, type FreeResultEdition } from "../../_lib/npfPreview";
 
 const card = "mt-7 space-y-5 rounded-[26px] border border-neutral-200 bg-white p-5 leading-7 shadow-sm sm:p-7";
 const btn = "inline-flex min-h-12 items-center justify-center rounded-xl px-5 py-3 font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neutral-900";
@@ -130,10 +131,11 @@ export default function AudhdTestPage() {
   const focusResult = useRef(false);
   const storageKey = isNorway ? STORAGE_KEY + "_no" : STORAGE_KEY;
   const [answers, setAnswers] = useState<number[]>(emptyAnswers); const [context, setContext] = useState<number[]>(emptyContextAnswers);
+  const [edition, setEdition] = useState<FreeResultEdition>("preview-v1");
   const [questionIndex, setQuestionIndex] = useState(0); const [contextIndex, setContextIndex] = useState(0); const [phase, setPhase] = useState<"questions" | "context" | "analysis" | "result">("questions");
   const [premium, setPremium] = useState<AudhdPresentation | null>(null); const [checkoutBusy, setCheckoutBusy] = useState(false); const [hydrated, setHydrated] = useState(false); const [transitioning, setTransitioning] = useState(false); const [analysisStep, setAnalysisStep] = useState(0); const [checkoutUnavailable, setCheckoutUnavailable] = useState(false); const [storageError, setStorageError] = useState(false); const [paymentRecoveryRequired, setPaymentRecoveryRequired] = useState(false); const [recoveryLinkInvalid, setRecoveryLinkInvalid] = useState(false); const [checkoutNotice, setCheckoutNotice] = useState(false); const [checkoutPendingVerification, setCheckoutPendingVerification] = useState(false); const [recoveryEmailSent, setRecoveryEmailSent] = useState(false); const [recoveryRestoreFailure, setRecoveryRestoreFailure] = useState<RecoveryRestoreFailure | null>(null); const [recoveryRetry, setRecoveryRetry] = useState(0);
   const lock = useRef(false); const checkoutPending = useRef(false); const standardAnalytics = useTestAnalytics(isNorway ? "audhd_test_no" : "audhd_test", questions.length + contextQuestions.length); const complete = answers.every(v => v >= 0) && context.every(v => v >= 0);
-  const report = useMemo(() => complete ? audhdFreeSummary(answers, market) : null, [answers, complete, market]);
+  const report = useMemo(() => complete ? (edition === "legacy" ? audhdFreeSummary(answers, market) : npfPreview("audhd", answers, market)) : null, [answers, complete, market, edition]);
   useEffect(() => {
     const allowRetry = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
@@ -218,6 +220,7 @@ export default function AudhdTestPage() {
             if (!saved) throw new Error("Legacy state could not be migrated");
           }
         }
+        if (saved) setEdition(freeResultEdition(rawState, saved.answers));
         if (recoveryReturn === "success" && !recoveryUnlocked) setRecoveryLinkInvalid(true);
         if (recoveryReturn === "invalid") setRecoveryLinkInvalid(true);
         if (paidReturn || checkoutCancelled || checkoutUnavailableReturn || checkoutPendingReturn || checkoutRecoveryReturn || recoveryReturn === "success" || recoveryReturn === "invalid") clearCheckoutQuery();
@@ -271,7 +274,7 @@ export default function AudhdTestPage() {
     void hydrate();
     return () => { disposed = true; };
   }, [standardAnalytics, recoveryRetry, storageKey, isNorway, market]);
-  useEffect(() => { if (!hydrated || recoveryRestoreFailure || showNpfPreview()) return; try { localStorage.setItem(storageKey, JSON.stringify({ reportVersion: REPORT_VERSION, answers, contextAnswers: context, questionIndex, contextIndex, unlocked: false })); } catch { setStorageError(true); } }, [answers, context, questionIndex, contextIndex, hydrated, recoveryRestoreFailure, storageKey]);
+  useEffect(() => { if (!hydrated || recoveryRestoreFailure || showNpfPreview()) return; try { localStorage.setItem(storageKey, JSON.stringify({ reportVersion: REPORT_VERSION, answers, contextAnswers: context, questionIndex, contextIndex, unlocked: false, freeResultEdition: edition })); } catch { setStorageError(true); } }, [answers, context, questionIndex, contextIndex, hydrated, recoveryRestoreFailure, storageKey, edition]);
   useEffect(() => { if (premium) standardAnalytics.resultView(); }, [premium, standardAnalytics]);
   useEffect(() => {
     if (phase !== "analysis" || !report) return;
@@ -324,7 +327,7 @@ export default function AudhdTestPage() {
       standardAnalytics.checkout(() => { window.location.assign(checkoutUrl); });
     } catch { checkoutPending.current = false; setCheckoutBusy(false); setCheckoutUnavailable(true); }
   }
-  function restart() { standardAnalytics.restart(); setAnswers(emptyAnswers()); setContext(emptyContextAnswers()); setQuestionIndex(0); setContextIndex(0); setPhase("questions"); setPremium(null); if (audhdLocalCheckout) void fetch(audhdApi("/api/audhd-dev-checkout", market), { method: "DELETE" }).catch(() => undefined); setCheckoutUnavailable(false); setRecoveryLinkInvalid(false); try { localStorage.removeItem(storageKey); } catch { setStorageError(true); } }
+  function restart() { standardAnalytics.restart(); setAnswers(emptyAnswers()); setEdition("preview-v1"); setContext(emptyContextAnswers()); setQuestionIndex(0); setContextIndex(0); setPhase("questions"); setPremium(null); if (audhdLocalCheckout) void fetch(audhdApi("/api/audhd-dev-checkout", market), { method: "DELETE" }).catch(() => undefined); setCheckoutUnavailable(false); setRecoveryLinkInvalid(false); try { localStorage.removeItem(storageKey); } catch { setStorageError(true); } }
   function retryRecoveryRestore() { setRecoveryRestoreFailure(null); setHydrated(false); setRecoveryRetry(value => value + 1); }
   if (!hydrated) return <p className="mt-8" role="status">{marketText(market, "Laddar testet…", "Laster inn testen…")}</p>;
   const storageNotice = storageError ? <p role="status" className="mt-6 rounded-xl border border-neutral-300 bg-[#F1E8E2] p-4 text-sm leading-6">{marketText(market, "Webbläsaren kan inte spara testet säkert. Du kan fortsätta här, men lämna inte sidan om du vill behålla svaren.", "Nettleseren kan ikke lagre testen lokalt. Du kan fortsette her. Hold siden åpen for å beholde svarene.")}</p> : null;

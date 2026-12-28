@@ -50,7 +50,7 @@ export function NpfResultExample({ test }: { test: NpfTest }) {
   const example = resultExample(test);
   return <figure className={styles.preview}>
     <figcaption>
-      <span className={styles.previewCaption}>Utdrag ur ett gratisresultat</span>
+      <span className={styles.previewCaption}>Utdrag ur en fullständig rapport</span>
       <span className={styles.previewDisclaimer}>Exempel med påhittade svar.</span>
     </figcaption>
     <p className={styles.previewTitle}>{npfTests[test].title}</p>
@@ -73,9 +73,9 @@ export function NpfLandingHero({ test }: { test: NpfTest }) {
       <p className={styles.eyebrow}>Kostnadsfritt självtest</p>
       <h1>{data.title}</h1>
       <p className={styles.intro}>{data.intro}</p>
-      <p className={styles.headline}>Ditt personliga grundresultat ingår.</p>
+      <p className={styles.headline}>Kostnadsfri personlig förhandsvisning. Fullständig rapport 79 SEK (engångsköp).</p>
       <div className={styles.actions}>
-        <NpfLandingLink href={`${data.path}/test`} source={data.path} action="test_start" className={styles.primary}>Starta gratis test <span aria-hidden="true">→</span></NpfLandingLink>
+        <NpfLandingLink href={`${data.path}/test`} source={data.path} action="test_start" className={styles.primary}>Starta testet <span aria-hidden="true">→</span></NpfLandingLink>
         <NpfLandingLink href={`/varfor-relationsvarning?test=${test}`} source={data.path} action="why_relationsvarning" className={styles.secondary}>Så fungerar resultatet</NpfLandingLink>
       </div>
       <p className={styles.small}>{data.timing} · Ingen registrering före teststart</p>

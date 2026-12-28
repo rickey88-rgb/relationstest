@@ -9,7 +9,7 @@ import { norwegianMetadata, site, StructuredData } from "../_components/norwegia
 import styles from "./page.module.css";
 
 const title = "AuDHD-test for voksne på norsk";
-const description = "Utforsk trekk knyttet til ADHD og autisme i en norsk selvtest med 48 spørsmål og 6 oppfølgingsspørsmål. Få en gratis oppsummering av svarene.";
+const description = "Utforsk trekk knyttet til ADHD og autisme i en norsk selvtest med 48 spørsmål og 6 oppfølgingsspørsmål. Få en gratis personlig forhåndsvisning.";
 export const metadata = norwegianMetadata(norwegian.test, title, description);
 
 const audience = [
@@ -29,7 +29,7 @@ export default function Page() {
       <section aria-labelledby="audience-title" className={styles.audience}>
         <h2 id="audience-title">Hvem passer testen for?</h2>
         <ul>{audience.map(item => <li key={item}>{item}</li>)}</ul>
-        <Link href={norwegian.questionnaire} className={styles.primary}>Start gratis selvtest <NpfStartArrow /></Link>
+        <Link href={norwegian.questionnaire} className={styles.primary}>Start testen <NpfStartArrow /></Link>
       </section>
       <section aria-labelledby="important-title" className={styles.important}>
         <h2 id="important-title">Viktig å vite</h2>

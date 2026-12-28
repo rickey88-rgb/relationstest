@@ -30,7 +30,7 @@ const resultBenefits = [
 ] as const;
 
 const faqs = [
-  ["Hva er gratis?", "Alle spørsmålene og det personlige grunnresultatet er gratis. Du får se begge hovedindeksene, alle åtte delområder og en forklaring på skårene."],
+  ["Hva er gratis?", "Alle spørsmålene og en personlig forhåndsvisning er gratis. Den fullstendige rapporten med begge hovedindeksene og alle åtte delområder koster 79 NOK (engangskjøp)."],
   ["Er resultatet nyttig hvis det bare er ett område jeg kjenner meg igjen i?", "Ja. De to indeksene beregnes hver for seg. Du kan sammenligne delområdene selv om du bare kjenner deg igjen i ett av dem."],
   ["Kan testen fortelle om jeg har ADHD eller autisme?", <>Testen beskriver mønstre i dine egne svar. En diagnose krever en faglig utredning. Rapporten kan hjelpe deg å finne konkrete erfaringer du vil fortelle fastlegen om. <Link className={styles.textLink} href="/no/audhd-utredning">Les om utredning i Norge</Link>.</>],
   ["Hvor får jeg rapporten etter betaling?", <>Rapporten åpnes i nettleseren når betalingen er bekreftet. Du kan lagre den som PDF. Du får også en lenke på e-post som kan brukes én gang i løpet av 72 timer. <Link className={styles.textLink} href="/no/kjopsvilkar">Se kjøpsvilkårene</Link>.</>],
@@ -40,7 +40,7 @@ const faqs = [
 
 function StartTest() {
   return <Link href={norwegian.questionnaire} className={styles.cta}>
-    Start gratis selvtest <span aria-hidden="true">→</span>
+    Start testen <span aria-hidden="true">→</span>
   </Link>;
 }
 
@@ -54,13 +54,13 @@ export default function AudhdPremium({ children }: { children: ReactNode }) {
           <p className={styles.heroIntro}>Du vil ha variasjon, men blir satt ut når andre endrer planen. Du kan fungere fint utad og være helt utslitt etterpå. AuDHD-selvtesten for voksne hjelper deg å se hvordan slike erfaringer henger sammen i din hverdag.</p>
           <div className={styles.actions}>
             <StartTest />
-            <a className={styles.textLink} href="#rapporteksempel">Se et eksempel på gratisresultatet <span aria-hidden="true">↓</span></a>
+            <a className={styles.textLink} href="#rapporteksempel">Se et eksempel på fullstendig rapport <span aria-hidden="true">↓</span></a>
           </div>
-          <p className={styles.heroFinePrint}>På bokmål · Uten registrering<br />Hele selvtesten og det personlige grunnresultatet er gratis.</p>
+          <p className={styles.heroFinePrint}>På bokmål · Uten registrering<br />Selvtesten og en personlig forhåndsvisning er gratis. Fullstendig rapport koster 79 NOK (engangskjøp).</p>
         </div>
         <figure className={styles.heroPreview}>
           <figcaption className={styles.sheetHeader}>
-            <span className={styles.eyebrow}>Utdrag fra gratisresultatet</span>
+            <span className={styles.eyebrow}>Utdrag fra fullstendig rapport</span>
             <span className={styles.sampleLabel}>Fiktive svar</span>
           </figcaption>
           <dl className={styles.indices}>
@@ -102,9 +102,9 @@ export default function AudhdPremium({ children }: { children: ReactNode }) {
     <section id="rapport" className={styles.report} aria-labelledby="report-title">
       <div className={`${styles.container} ${styles.section} ${styles.reportGrid}`}>
         <div className={styles.reportCopy}>
-          <p className={styles.eyebrow}>Ditt personlige grunnresultat</p>
+          <p className={styles.eyebrow}>Din fullstendige nevroprofil</p>
           <h2 id="report-title">Se hvordan svarene dine fordeler seg.</h2>
-          <p>Gratisresultatet viser to hovedindekser og åtte delområder. Du får også en forklaring på hvordan du kan lese skårene.</p>
+          <p>Den fullstendige rapporten viser to hovedindekser og åtte delområder. Du får også en forklaring på hvordan du kan lese skårene.</p>
           <ul className={styles.benefits}>{resultBenefits.map(([title, copy]) => <li key={title}>
             <h3>{title}</h3>
             <p>{copy}</p>
@@ -112,7 +112,7 @@ export default function AudhdPremium({ children }: { children: ReactNode }) {
         </div>
 
         <figure id="rapporteksempel" className={styles.reportPreview}>
-          <figcaption className={styles.eyebrow}>Gratisresultat · Fiktive svar</figcaption>
+          <figcaption className={styles.eyebrow}>Fullstendig rapport · Fiktive svar</figcaption>
           <div className={styles.mapSheet}>
             <p className={styles.profileTitle}>AuDHD-kart</p>
             <dl className={styles.areaList}>{dimensions.map(key => <div key={key}>
@@ -131,8 +131,8 @@ export default function AudhdPremium({ children }: { children: ReactNode }) {
 
     <section className={`${styles.container} ${styles.section}`} aria-labelledby="offer-title">
       <div className={styles.splitHeading}>
-        <h2 id="offer-title">Ta testen gratis</h2>
-        <p>Begynn med 48 hovedspørsmål og 6 korte oppfølgingsspørsmål. Du får grunnresultatet så snart du har svart på alle spørsmålene.</p>
+        <h2 id="offer-title">Start testen</h2>
+        <p>Begynn med 48 hovedspørsmål og 6 korte oppfølgingsspørsmål. Du får en gratis personlig forhåndsvisning så snart du har svart på alle spørsmålene.</p>
       </div>
       <div className={styles.offerGrid}>
         <div>
@@ -140,8 +140,8 @@ export default function AudhdPremium({ children }: { children: ReactNode }) {
           <p>Svar på spørsmål om fokus, sanseinntrykk, forutsigbarhet og situasjoner i hverdagen.</p>
         </div>
         <div>
-          <h3>Personlig grunnresultat</h3>
-          <p>Se alle delområdene og hvordan de henger sammen med de to hovedindeksene.</p>
+          <h3>Personlig forhåndsvisning</h3>
+          <p>Se en personlig observasjon basert på to av svarene dine. Alle delområder og hovedindekser inngår i rapporten til 79 NOK.</p>
         </div>
       </div>
       <div className={styles.actions}>
@@ -190,7 +190,7 @@ export default function AudhdPremium({ children }: { children: ReactNode }) {
 
     <section className={`${styles.container} ${styles.section} ${styles.close}`} aria-labelledby="start-title">
       <h2 id="start-title">Kjenner du deg igjen? Utforsk mønsteret ditt.</h2>
-      <p>Hele selvtesten og det personlige grunnresultatet er gratis.</p>
+      <p>Selvtesten og en personlig forhåndsvisning er gratis. Fullstendig rapport koster 79 NOK (engangskjøp).</p>
       <StartTest />
     </section>
 

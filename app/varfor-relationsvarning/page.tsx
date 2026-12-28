@@ -7,7 +7,7 @@ import NpfLandingLink from "../_components/NpfLandingLink";
 
 export const metadata: Metadata = {
   title: "Varför Relationsvarning? | Självinsikt på dina villkor",
-  description: "Se exempel på kostnadsfria resultat för ADHD-, autism- och AuDHD-testen och läs hur vi utvecklar och granskar dem.",
+  description: "Se exempel på fullständiga rapporter för ADHD-, autism- och AuDHD-testen och läs hur vi utvecklar och granskar dem.",
   alternates: { canonical: "https://www.relationsvarning.se/varfor-relationsvarning" },
 };
 
@@ -21,10 +21,10 @@ export default async function WhyRelationsvarning({ searchParams }: { searchPara
     <header className={styles.trustHero}>
       <p className={styles.eyebrow}>Varför Relationsvarning?</p>
       <h1>Vi vill bli Sveriges mest pålitliga plattform för självinsikt.</h1>
-      <p className={styles.headline}>Kostnadsfria självtest med individuella resultat</p>
+      <p className={styles.headline}>Kostnadsfria självtest med personlig förhandsvisning</p>
       <p className={styles.intro}>Se hur dina svar fördelar sig över olika områden inom ADHD, autism eller AuDHD. Vi beskriver hur varje test räknar fram sitt resultat och vad poängen betyder.</p>
       <div className={styles.actions}>
-        {selected ? <NpfLandingLink href={`${npfTests[selected].path}/test`} source="/varfor-relationsvarning" action="return_to_test" className={premiumButton}>Starta gratis test <span aria-hidden="true">→</span></NpfLandingLink> : <Link href="#valj-test" className={premiumButton}>Hitta rätt självtest <span aria-hidden="true">↓</span></Link>}
+        {selected ? <NpfLandingLink href={`${npfTests[selected].path}/test`} source="/varfor-relationsvarning" action="return_to_test" className={premiumButton}>Starta testet <span aria-hidden="true">→</span></NpfLandingLink> : <Link href="#valj-test" className={premiumButton}>Hitta rätt självtest <span aria-hidden="true">↓</span></Link>}
         <NpfLandingLink href="#rapportexempel" source="/varfor-relationsvarning" action="report_example" className={premiumSecondary}>Se exempel på resultat</NpfLandingLink>
       </div>
     </header>
@@ -33,7 +33,7 @@ export default async function WhyRelationsvarning({ searchParams }: { searchPara
     <div className={styles.featureGrid}>
       <section>
         <h2>Vad du får direkt</h2>
-        <p>När du svarat på alla frågor får du en översikt över dina poäng och en förklaring av vad dina svar visar.</p>
+        <p>När du svarat på alla frågor får du en kostnadsfri personlig förhandsvisning baserad på två av dina svar. Den fullständiga rapporten med övergripande svarsmönster och samtliga delområden kostar 79 SEK som engångsköp.</p>
       </section>
       <section>
         <h2>Så kan du använda resultatet</h2>
@@ -53,13 +53,13 @@ export default async function WhyRelationsvarning({ searchParams }: { searchPara
     </div>
 
     <section id="rapportexempel" className="mt-10 scroll-mt-6">
-      <h2 className="text-3xl font-semibold">Exempel på kostnadsfria resultat</h2>
+      <h2 className="text-3xl font-semibold">Exempel på fullständiga rapporter</h2>
       <div className={styles.examples}>{choices.map(key => <NpfResultExample key={key} test={key} />)}</div>
     </section>
 
     <section id="valj-test" className={`${styles.end} scroll-mt-6`}>
       <h2>{selected ? `Redo att börja med ${npfTests[selected].name}?` : "Välj en självskattning som passar dig"}</h2>
-      <p>Du kan börja direkt. Det personliga grundresultatet ingår.</p>
+      <p>Du kan börja direkt och få en kostnadsfri personlig förhandsvisning. Fullständig rapport kostar 79 SEK som engångsköp.</p>
       <div className={styles.actions}>{choices.map(key => <NpfLandingLink key={key} href={`${npfTests[key].path}/test`} source="/varfor-relationsvarning" action="return_to_test" className={key === selected ? premiumButton : premiumSecondary}>{npfTests[key].title}</NpfLandingLink>)}</div>
       {selected && <p><Link href={npfTests[selected].path} className={textLink}>Tillbaka till {npfTests[selected].title}</Link></p>}
     </section>

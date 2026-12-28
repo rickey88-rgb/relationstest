@@ -38,7 +38,7 @@ function environment({ query = "", recoveryUnlocked = false, secureRestore = nul
     useMemo: callback => { cursor += 1; return callback(); },
     useEffect: (callback, deps) => { const index = cursor++; const previous = slots[index]; if (!previous || !deps || deps.some((value, i) => !Object.is(value, previous.deps[i]))) { slots[index] = { deps, cleanup: previous?.cleanup }; pending.push(() => { slots[index].cleanup?.(); slots[index].cleanup = callback(); }); } },
   };
-  const load = createLoader({ react, "../../_components/MarketProvider": { useMarket: () => market }, "next/dynamic": { default: () => function CustomerReport() { return null; } }, "../../_components/PaywallCheckoutCTA": { default: () => null }, "./customer.module.css": { default: {} }, "../../_analytics/useTestAnalytics": { useTestAnalytics: () => standardTracking, useNpfResultMeasurement: () => ({ resultRef: () => {}, offerRef: () => {} }) } });
+  const load = createLoader({ react, "../../_components/MarketProvider": { useMarket: () => market }, "next/dynamic": { default: () => function CustomerReport() { return null; } }, "../../_components/PaywallCheckoutCTA": { default: () => null }, "./customer.module.css": { default: {} }, "../audhd-test/customer/customer.module.css": { default: {} }, "../../_analytics/useTestAnalytics": { useTestAnalytics: () => standardTracking, useNpfResultMeasurement: () => ({ resultRef: () => {}, offerRef: () => {} }) } });
   const Page = load(path.join(__dirname, "page.tsx")).default;
   function renderOnce() { dirty = false; cursor = 0; tree = Page(); }
   async function flush() { for (let loops = 0; loops < 80; loops += 1) { if (dirty) renderOnce(); pending.splice(0).forEach(callback => callback()); for (let tick = 0; tick < 12; tick += 1) await Promise.resolve(); if (!dirty && !pending.length && loops > 1) return; } throw new Error("render loop"); }
@@ -99,7 +99,8 @@ const isReportView = test => test.nodes().some(node => node.type?.name === "Cust
     assert.deepEqual(saved.contextAnswers, expectedContext);
     assert.equal(Object.hasOwn(saved, "report"), false, "local storage never contains a premium report");
     const publicSummary = flow.nodes().find(node => node.type?.name === "AudhdFreeResult").props.report;
-    assert.deepEqual(Object.keys(publicSummary).sort(), ["indicator", "summary"]);
+    assert.deepEqual(Object.keys(publicSummary).sort(), ["observation", "title"]);
+    assert.equal(saved.freeResultEdition, "preview-v1");
     flow.nodes().find(node => node.type?.name === "AudhdPremiumOffer").props.checkout();
     await flow.completeCheckout();
     const payload = JSON.parse(flow.requests.find(request => request.url === "/api/audhd-checkout/prepare").options.body);
@@ -143,6 +144,13 @@ const isReportView = test => test.nodes().some(node => node.type?.name === "Cust
   assert(test.text(test.tree).includes("Betalningen avbröts"));
   assert(test.nodes().some(node => node.type?.name === "AudhdPremiumOffer"));
   assert.equal(window.location.search, "");
+
+  for (const market of ["sv", "no"]) {
+    test = await ready({ market, stored: complete });
+    assert.deepEqual(Object.keys(test.nodes().find(node => node.type?.name === "AudhdFreeResult").props.report).sort(), ["indicator", "summary"]);
+    test = await ready({ market, stored: JSON.stringify({ ...completeState(false), freeResultEdition: "preview-v1" }) });
+    assert.deepEqual(Object.keys(test.nodes().find(node => node.type?.name === "AudhdFreeResult").props.report).sort(), ["observation", "title"]);
+  }
 
   test = await ready({ stored: complete });
   const cta = test.nodes().find(node => node.type?.name === "AudhdPremiumOffer");
