@@ -20,7 +20,7 @@ export default function AudhdDemoPage({ market, profile }: { market: Market; pro
     {selected ? <>
       <nav aria-label={t("Exempelrapport", "Eksempelrapport")} className={styles.actions}>
         <Link href={routes.demo} className={styles.secondary}>← {t("Till metodvisningen", "Til metodevisningen")}</Link>
-        <Link href={routes.test} className={styles.primary}>{t("Starta gratis test", "Start gratis test")} ↗</Link>
+        <Link href={routes.test} className={styles.primary}>{t("Starta testet", "Start testen")} ↗</Link>
       </nav>
       <AudhdReportV2 key={selected.example.slug} report={selected} />
     </> : <AudhdDemo market={market} profiles={samples} />}

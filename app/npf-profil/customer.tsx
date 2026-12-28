@@ -45,9 +45,9 @@ export function NpfProductLanding({ product }: { product: Product }) {
         <p className={styles.heroPromise}>{data.hero}</p>
         <p>{data.lead}</p>
         <div className={styles.actions}>
-          <NpfLandingLink href={test} source={data.path} action="test_start" className={styles.primary}>Starta gratis test <NpfStartArrow /></NpfLandingLink>
+          <NpfLandingLink href={test} source={data.path} action="test_start" className={styles.primary}>Starta testet <NpfStartArrow /></NpfLandingLink>
           <NpfLandingLink href={demo} source={data.path} action="why_relationsvarning" className={styles.secondary}>Inte övertygad? →</NpfLandingLink>
-        </div><small>För vuxna · 30 frågor · Gratis grundresultat</small>
+        </div><small>För vuxna · 30 frågor · Kostnadsfri personlig förhandsvisning · Fullständig rapport {cost(product)} SEK (engångsköp)</small>
       </div>
       <Link href={example} prefetch={false} className={styles.heroArt} aria-label={"Öppna den fiktiva profilen " + featured}>
         <div className={styles.heroGraphic}><NpfFigureImage product={product} name="signatur" alt={"Neurosignatur för " + featured} eager /></div>
@@ -105,19 +105,19 @@ export function NpfProfileOffer({ product, offerRef, checkout, pending, unavaila
   return <section data-flow="premium-offer" id="betalvagg" aria-labelledby="premium-heading" ref={offerRef} className={styles.offer} aria-busy={pending}>
     <header className={styles.offerHeader}><p className={styles.eyebrow}>{products[product].brand} · Personlig premiumrapport</p>
       <h2 id="premium-heading">Upptäck hela din personliga neuroprofil</h2>
-      <p>Se vilka situationer som framträder i dina svar och få en konkret plan att prova i vardagen.</p></header>
-    <figure><div className={styles.offerMedia}><span><NpfFigureImage product={product} name="signatur" alt="Fiktiv neurosignatur" /></span>
-      <span><NpfFigureImage product={product} name="karta" alt="Fiktiv neurokarta med sex delområden" /></span></div>
-      <figcaption className="px-4 pt-3 text-center text-xs text-[#B8C9DF]">Ur exempelprofilen {products[product].profiles[0][1]}</figcaption></figure>
+      <p>Förstå hur dina individuella svar hänger samman, vilka situationer som framträder och vilka strategier som kan passa dig.</p></header>
     <div className={styles.offerBody}>
-      <ul><li>Individuell neurosignatur, neurokarta och sex dimensionsprofiler</li>
+      <ul><li>Övergripande svarsmönster och personlig tolkning</li><li>Individuell neurosignatur, neurokarta och sex dimensionsprofiler</li>
         <li>{exhibits[product].map(([, title]) => title.toLocaleLowerCase("sv-SE")).join(" · ")}</li>
         <li>Personliga kombinationer och vardagsstrategier med koppling till dina svar</li><li>Interaktiv rapport och nedladdningsbar PDF</li></ul>
-      <Link href={previewUrl(product)}>Utforska tre exempelrapporter ↗</Link>
       <div className={styles.offerPrice}><strong>{cost(product)} SEK</strong><span>Engångsbetalning · Ingen prenumeration · Tillgång efter betalning</span></div>
-      <PaywallCheckoutCTA onClick={checkout} pending={pending} label={pending ? "Öppnar betalningen…" : `Öppna min rapport · ${cost(product)} SEK`} trustText="Säker betalning via Stripe" />
+      <PaywallCheckoutCTA onClick={checkout} pending={pending} label={pending ? "Öppnar betalningen…" : `Lås upp min neuroprofil · ${cost(product)} SEK`} trustText="Säker betalning via Stripe" />
       {unavailable && <p className="mt-3 rounded-xl bg-[#f7e5cd] p-3 text-[#563923]" role="alert">Betalningen kunde inte starta. Dina svar finns kvar.</p>}
+      <p className="mt-4 text-sm"><Link href={previewUrl(product)}>Utforska tre exempelrapporter ↗</Link></p>
       <p className="mt-4 text-sm"><Link href="/mina-sidor">Öppna eller återställ ett tidigare köp</Link></p>
     </div>
+    <figure><div className={styles.offerMedia}><span><NpfFigureImage product={product} name="signatur" alt="Fiktiv neurosignatur" /></span>
+      <span><NpfFigureImage product={product} name="karta" alt="Fiktiv neurokarta med sex delområden" /></span></div>
+      <figcaption className="px-4 py-3 text-center text-xs text-[#B8C9DF]">Ur exempelprofilen {products[product].profiles[0][1]}</figcaption></figure>
   </section>;
 }

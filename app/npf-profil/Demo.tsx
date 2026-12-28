@@ -54,6 +54,6 @@ export default function NpfDemo({ product, samples }: { product: Product; sample
         <span><NpfFigureImage name="karta" product={product} profile={item.slug} /></span><strong>{item.name}</strong><small>{item.summary}<br />Öppna digital rapport och PDF ↗</small>
       </Link>)}</div>
     </section>
-    <div className={styles.actions}><Link href={products[product].path + "/test"} className={styles.primary}>Starta gratis test ↗</Link></div>
+    <div className={styles.actions}><Link href={products[product].path + "/test"} className={styles.primary}>Starta testet ↗</Link></div>
   </>;
 }

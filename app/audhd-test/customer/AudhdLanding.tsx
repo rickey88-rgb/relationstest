@@ -31,10 +31,10 @@ export default function AudhdLanding({ market }: { market: Market }) {
         <p className={styles.heroPromise}>{t("Kan du ha både ADHD och autism?", "Kan du ha både ADHD og autisme?")}</p>
         <p>{t("Undrar du om du har drag av både ADHD och autism? Gör vårt omfattande AuDHD-test och upptäck hur dessa drag samspelar hos dig. Få en personlig neuroprofil och en djupare förståelse för dina styrkor, utmaningar och inre krockar.", "Lurer du på om du har trekk knyttet til både ADHD og autisme? Ta vår omfattende AuDHD-test og oppdag hvordan disse trekkene virker sammen hos deg. Få en personlig nevroprofil og en dypere forståelse av styrkene dine, utfordringene dine og indre konflikter.")}</p>
         <div className={styles.actions}>
-          <NpfLandingLink className={styles.primary} source={routes.landing} action="test_start" href={routes.test}>{t("Starta gratis test", "Start gratis test")} <NpfStartArrow /></NpfLandingLink>
+          <NpfLandingLink className={styles.primary} source={routes.landing} action="test_start" href={routes.test}>{t("Starta testet", "Start testen")} <NpfStartArrow /></NpfLandingLink>
           <NpfLandingLink className={styles.secondary} source={routes.landing} action="why_relationsvarning" href={routes.demo}>{t("Inte övertygad?", "Ikke overbevist?")} <span aria-hidden="true">→</span></NpfLandingLink>
         </div>
-        <small>{t("För vuxna · 48 huvudfrågor + 6 följdfrågor · Gratis grundresultat", "For voksne · 48 hovedspørsmål + 6 oppfølgingsspørsmål · Gratis grunnresultat")}</small>
+        <small>{t(`För vuxna · 48 huvudfrågor + 6 följdfrågor · Kostnadsfri personlig förhandsvisning · Fullständig rapport ${price} (engångsköp)`, `For voksne · 48 hovedspørsmål + 6 oppfølgingsspørsmål · Gratis personlig forhåndsvisning · Fullstendig rapport ${price} (engangskjøp)`)}</small>
       </div>
       <Link href={example} prefetch={false} className={styles.heroArt} aria-label={t("Öppna exempelrapporten Struktur och variation", "Åpne eksempelrapporten Struktur og variasjon")}>
         <div className={styles.heroGraphic}><ReportImage market={market} name="signatur" alt={t("Koncentriska former i grönt, lila och korall bildar profilens neurosignatur", "Konsentriske former i grønt, lilla og korall danner profilens nevrosignatur")} eager /></div>
