@@ -19,7 +19,7 @@ test("Playbook sandbox, signed download, mail retries and refunds", async () => 
     BOOK_DELIVERY_START_AT: String(now - 100), OVERTHINKING_BOOK_STORAGE_SECRET_KEY: random(),
     AUDHD_RECOVERY_EMAIL_FROM: "test@example.test", RESEND_API_KEY: random(), BOOK_ACCESS_TOKEN_SECRET: random(),
     STRIPE_WEBHOOK_SECRET: random(), DATABASE_URL: "postgres://local-only",
-    LEGAL_RESPONSIBLE_NAME: "Test", LEGAL_BUSINESS_ADDRESS: "Test", ADHD_PLAYBOOK_CHECKOUT_ENABLED: "true",
+    LEGAL_RESPONSIBLE_NAME: "Private Test Seller", LEGAL_BUSINESS_ADDRESS: "Test", ADHD_PLAYBOOK_CHECKOUT_ENABLED: "true",
     NEXT_PUBLIC_RV_TRAFFIC_CAMPAIGNS: JSON.stringify([{key:"testad", channel:"tiktok_promote"}]),
   });
   const session = { id, livemode: false, mode: "payment", status: "open", payment_status: "unpaid",
@@ -125,6 +125,11 @@ test("Playbook sandbox, signed download, mail retries and refunds", async () => 
     }
     assert.equal(attempts,1);
     assert.equal(mail.text.includes("199 kr") && mail.html.includes("ångerrätt"),true);
+    for (const body of [mail.text, mail.html]) {
+      assert.match(body, /Digital Service Inc · Relationsvarning/);
+      assert.doesNotMatch(body, /Private Test Seller/);
+      assert.match(body, /juridisk-information/);
+    }
     const link=mail.text.match(/https:\/\/preview\.example\.test\/api\/books\/delivery\/[^\s]+/)[0];
     assert.equal((await get(link,"")).status,303);
     assert.equal((await get(link+"x","")).status,403);

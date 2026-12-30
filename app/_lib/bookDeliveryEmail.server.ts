@@ -42,7 +42,8 @@ function deliveryMessage(book: CatalogBook, token: string, amount: number | null
   const terms: string[] = [];
   if (book.id === "adhd-playbook") {
     const seller = getLegalIdentity();
-    terms.push("Avtalsbekräftelse", [seller.name, seller.postalAddress, seller.email].join(" · "),
+    terms.push("Avtalsbekräftelse", ["Digital Service Inc", "Relationsvarning", seller.postalAddress, seller.email].join(" · "),
+      "Fullständiga säljaruppgifter: " + origin + "/juridisk-information",
       ...playbookTerms, "Ångra avtal när ångerrätt gäller " + origin + "/adhd-playbook#angra", "Ditt medgivande vid köpet", deliveryConsent);
   }
   const html = `<!doctype html><html lang="sv"><body style="margin:0;background:#eef5fa;color:#101b49;font:16px/1.55 Arial,sans-serif">
