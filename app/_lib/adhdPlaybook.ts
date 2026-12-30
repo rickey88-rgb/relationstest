@@ -7,7 +7,7 @@ export const PLAYBOOK = {
 } as const;
 
 export const playbookTerms = [
-  "ADHD PLAYBOOK är en digital PDF på svenska för personligt bruk. Du betalar 199 kr inklusive tillämplig moms en gång via Stripe. Inga extra avgifter eller abonnemang tillkommer.",
+  "ADHD PLAYBOOK är en digital PDF på svenska för personligt bruk. Du betalar 199 kr en gång via Stripe. Ingen moms tas ut. Inga extra avgifter eller abonnemang tillkommer.",
   "När betalningen har bekräftats får du tillgång på tacksidan och via mejl. Mejllänken gäller i 30 dagar. Spara filen på din enhet. Du behöver en kompatibel PDF-läsare för att fylla i, spara och skriva ut. Stödet varierar mellan appar.",
   "Du har normalt 14 dagars ångerrätt från avtalets ingående. När du uttryckligen begär direkt leverans och godtar att ångerrätten då upphör, förlorar du ångerrätten när leveransen påbörjas och du har fått din avtalsbekräftelse.",
   "För att ångra köpet när ångerrätt finns, få hjälp med leverans eller reklamera ett fel, mejla support@relationsvarning.se med köpdatum och mejladressen från köpet. Du kan använda Konsumentverkets ångerblankett. Vid giltig ånger betalar vi tillbaka med samma betalningssätt inom 14 dagar. Din lagstadgade reklamationsrätt gäller även efter leverans.",

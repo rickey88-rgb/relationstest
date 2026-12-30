@@ -39,7 +39,7 @@ const questions = [
   ["Får jag skriva ut övningarna?", "Ja, för eget bruk. Skriv ut en sida i taget eller hela boken. Du kan också spara en tom kopia om du vill göra om en övning senare."],
   ["Behöver jag en diagnos eller följa programmet?", "Nej. Du kan välja en enda övning utifrån något du känner igen. Programmet är frivilligt och du kan göra uppehåll när du vill."],
   ["Vad händer om mejlet saknas?", <>Kontrollera skräpposten och <a href="/mina-sidor?bok=bibliotek#bibliotek">Mitt bibliotek</a> med samma mejladress som vid köpet. Har du betalat, undvik att köpa igen. Mejla <a href="mailto:support@relationsvarning.se">support@relationsvarning.se</a> med köpdatum så hjälper vi dig.</>],
-  ["Är det ett engångsköp? Gäller ångerrätt?", "Du betalar 199 kr inklusive tillämplig moms en gång. Normalt har du 14 dagars ångerrätt. Före betalning godkänner du uttryckligen direktleverans och att ångerrätten upphör när leveransen påbörjas och du fått din avtalsbekräftelse. Du kan alltid reklamera fel."],
+  ["Är det ett engångsköp? Gäller ångerrätt?", "Du betalar 199 kr en gång. Ingen moms tas ut. Normalt har du 14 dagars ångerrätt. Före betalning godkänner du uttryckligen direktleverans och att ångerrätten upphör när leveransen påbörjas och du fått din avtalsbekräftelse. Du kan alltid reklamera fel."],
 ] as const;
 
 function Photo({ name, alt, hero = false }: { name: string; alt: string; hero?: boolean }) {

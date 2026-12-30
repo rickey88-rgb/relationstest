@@ -223,7 +223,7 @@ export async function verifiedBookPurchase(stripe: Stripe, session: Stripe.Check
     playbookMode() !== (checkout.live ? "live" : "test") ||
     item.price.id !== process.env.ADHD_PLAYBOOK_PRICE_ID?.trim() ||
     !idOf(item.price.product) || idOf(item.price.product) !== process.env.ADHD_PLAYBOOK_PRODUCT_ID?.trim() ||
-    item.price.tax_behavior !== "inclusive" || session.automatic_tax?.status !== "complete" ||
+    item.price.tax_behavior !== "inclusive" || session.automatic_tax?.enabled !== false || session.total_details?.amount_tax !== 0 ||
     session.metadata?.rv_book_price !== item.price.id || session.metadata.rv_consent !== consentVersion ||
     !/^[a-f0-9]{64}$/.test(session.metadata.rv_guest_hash ?? "")
   )) return false;
@@ -337,7 +337,7 @@ async function createBookSession(stripe: Stripe, price: string, live: boolean, o
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     ...(norwegianBook ? { locale: "nb", billing_address_collection: "required", adaptive_pricing: { enabled: false } } : {}),
-    ...(playbook ? { locale: "sv", automatic_tax: { enabled: true }, billing_address_collection: "required",
+    ...(playbook ? { locale: "sv", automatic_tax: { enabled: false }, billing_address_collection: "required",
       adaptive_pricing: { enabled: false } } : {}),
     ...(liteAutismOffer ? { adaptive_pricing: { enabled: false } } : {}),
     line_items: [{ price, quantity: 1, ...(liteAutism && manualTaxRate ? { tax_rates: [manualTaxRate] } : {}) }],

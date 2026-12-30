@@ -24,7 +24,7 @@ test("Playbook sandbox, signed download, mail retries and refunds", async () => 
   });
   const session = { id, livemode: false, mode: "payment", status: "open", payment_status: "unpaid",
     payment_link: null, amount_total: amount, currency, expires_at: now+1800,
-    customer_details:{email:"reader@example.test"}, url:"https://checkout.stripe.com/test", automatic_tax:{status:"complete"} };
+    customer_details:{email:"reader@example.test"}, url:"https://checkout.stripe.com/test", automatic_tax:{enabled:false}, total_details:{amount_tax:0} };
   const charge = {livemode:false, payment_intent:"pi_book", paid:true, captured:true, amount, currency,
     disputed:false, refunded:false, amount_refunded:0};
   const item = {price, quantity:1, amount_total:amount, currency};
@@ -34,7 +34,7 @@ test("Playbook sandbox, signed download, mail retries and refunds", async () => 
     checkout:{sessions:{
       create: async input => {
         assert.deepEqual(input.line_items, [{price:price.id, quantity:1}]);
-        assert.equal(input.automatic_tax.enabled, true);
+        assert.equal(input.automatic_tax.enabled, false);
         assert.equal(input.success_url, origin+"/adhd-playbook/tack");
         assert.equal(input.cancel_url, origin+"/adhd-playbook?avbrutet=1#kop");
         created++;

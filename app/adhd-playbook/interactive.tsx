@@ -15,7 +15,7 @@ function buy() {
 
 export function Buy({ primary = false }) {
   return <div className={s.buy}>
-    <p><strong>199 kr</strong> Engångsköp inkl. moms</p>
+    <p><strong>199 kr</strong> Engångsköp · Ingen moms</p>
     <button id={primary ? "primary-buy" : undefined} type="button" aria-haspopup="dialog" onClick={buy}>
       Skaffa din ADHD PLAYBOOK <span aria-hidden="true">→</span>
     </button>
@@ -101,7 +101,7 @@ export function Checkout({ available, seller, preview }: { preview: boolean; ava
       <button className={s.close} type="button" onClick={() => dialog.current?.close()} aria-label="Stäng kassan">×</button>
       <h2 id="order-name">ADHD PLAYBOOK</h2>
       <p>Interaktiv PDF · Svenska · 100 sidor</p>
-      <p><strong>199 kr</strong> inklusive tillämplig moms. Engångsköp.</p>
+      <p><strong>199 kr</strong> Engångsköp. Ingen moms tas ut.</p>
       {!available && <p className={s.info}>{preview ? "Kassan är stängd i den här förhandsvisningen." : "Kassan är tillfälligt stängd."} Du kan granska villkoren och bläddra i provsidorna.</p>}
       <details><summary>Köpvillkor och ångerrätt</summary>
         {seller && <p>{seller}</p>}
