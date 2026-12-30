@@ -55,3 +55,10 @@ Lokalt saknades följande tjänstekonfiguration. Värden i den befintliga produk
 Produktionsprodukten och engångspriset är skapade i Digital Services Stripe-konto. Vercels produktionsvariabler innehåller produkt- och prisidentifierarna, med kassan avstängd under verifiering. Kunden betalar 199 kr. Enligt verksamhetens besked att den inte är momsregistrerad tar Playbook-kassan inte ut moms. Övriga produkters skattelogik lämnas intakt.
 
 Stripe-anslutningen listar i nuläget endast produktionskontot. Förhandsvisningsmiljön saknar Stripe-testnyckel, webhook-signatur, databas-, privatlagrings- och mejlbehörighet. Vercel CLI kan läsa de offentliga fälten men inte de känsliga värden som finns lagrade för produktion. Supabase-inloggning behövs för att hantera originalfilen. Fullständigt provköp och extern leverans återstår före publicering.
+
+### Verifierad produktion 2026-12-30
+
+- Stripe: aktiv produkt/aktiv engångspris 19 900 öre SEK, inklusive eventuell skatt; ingen moms tas ut enligt uppgiven momsstatus. Identifierarna är registrerade i Vercel; checkoutflaggan är false.
+- Supabase: originalfilen uppladdad på v1/ADHD-Playbook.pdf. Databasmetadata bekräftar 9 528 109 byte, application/pdf och public=false. Anonym HTTP HEAD till den publika objektvägen gav 400.
+- Statistik: befintlig produktbegränsning utökad med Playbook-stegen. Databasen bekräftar Playbook-, Persona- och IQ-regler samt leverans- och rate-limit-tabellerna.
+- Produktionsbygge och 70 automatiska tester godkända efter momsanpassningen. En faktisk Stripe-testsession med extern mejl- och PDF-leverans återstår. Ingen produktionsrelease har aktiverats.
