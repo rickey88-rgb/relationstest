@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { PLAYBOOK as book, consentVersion, deliveryConsent, playbookTerms } from "../_lib/adhdPlaybook";
+import { directAuthClient } from "../_lib/testAccounts/directClient";
 import { bookCheckoutEvent, playbookBuyEvent } from "../_analytics/testEvents";
 import { statisticsPreference, productStatisticsPreference } from "../_analytics/analytics";
 import { siteTraffic } from "../_analytics/firstParty";
@@ -56,7 +57,34 @@ function traffic() {
   if (channel === "social" && url.searchParams.get("utm_medium") === "paid_social") return { channel: "tiktok_paid", campaign };
 }
 
-export function Checkout({ available, seller, preview }: { preview: boolean; available: boolean; seller: string | null }) {
+async function checkoutHeaders(limited: boolean): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (limited) {
+    try {
+      const { data } = await directAuthClient().auth.getSession();
+      if (data.session?.access_token) headers.Authorization = "Bearer " + data.session.access_token;
+    } catch { /* The cookie-backed account portal can also authenticate. */ }
+  }
+  return headers;
+}
+
+export function Checkout({ available, seller, preview, limited }: { preview: boolean; available: boolean; seller: string | null; limited: boolean }) {
+  const [pilotAccess, setPilotAccess] = useState(false);
+  const canBuy = available || pilotAccess;
+  useEffect(() => {
+    if (!limited) return;
+    let active = true;
+    const check = async () => {
+      try {
+        const response = await fetch(book.api + "?access=1", { headers: await checkoutHeaders(true), cache: "no-store" });
+        const result = await response.json();
+        if (active) setPilotAccess(response.ok && result.available === true);
+      } catch { if (active) setPilotAccess(false); }
+    };
+    void check();
+    window.addEventListener("pageshow", check);
+    return () => { active = false; window.removeEventListener("pageshow", check); };
+  }, [limited]);
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -76,13 +104,13 @@ export function Checkout({ available, seller, preview }: { preview: boolean; ava
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    if (!available || busy || !form.has("accept")) return;
+    if (!canBuy || busy || !form.has("accept")) return;
     setBusy(true);
     setError(false);
     try {
       const source = form.has("tracking") ? traffic() : undefined;
       const response = await fetch(book.api, {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: await checkoutHeaders(limited),
         body: JSON.stringify({ consent: consentVersion, tracking: !!source, ...source }),
       });
       if (!response.ok) throw new Error();
@@ -102,7 +130,7 @@ export function Checkout({ available, seller, preview }: { preview: boolean; ava
       <h2 id="order-name">ADHD PLAYBOOK</h2>
       <p>Interaktiv PDF · Svenska · 100 sidor</p>
       <p><strong>199 kr</strong> Engångsköp. Ingen moms tas ut.</p>
-      {!available && <p className={s.info}>{preview ? "Kassan är stängd i den här förhandsvisningen." : "Kassan är tillfälligt stängd."} Du kan granska villkoren och bläddra i provsidorna.</p>}
+      {!canBuy && <p className={s.info}>{preview ? "Kassan är stängd i den här förhandsvisningen." : "Kassan är tillfälligt stängd."} Du kan granska villkoren och bläddra i provsidorna. {limited && <>Har du åtkomst till provköpet? <a href="/mina-sidor">Logga in på Mina sidor</a> och gå tillbaka hit i samma flik.</>}</p>}
       <details><summary>Köpvillkor och ångerrätt</summary>
         {seller && <p>{seller}</p>}
         {playbookTerms.map(line => <p key={line}>{line}</p>)}
@@ -111,7 +139,7 @@ export function Checkout({ available, seller, preview }: { preview: boolean; ava
         <label><input type="checkbox" name="accept" required />{deliveryConsent}</label>
         {trackable && <label><input type="checkbox" name="tracking" />Jag tillåter att TikTok som källa och eventuell kampanj sparas på min betalning hos Stripe för uppföljning. Frivilligt.</label>}
         {error && <p role="alert">Kassan kunde inte öppnas. Försök igen eller kontakta <a href="mailto:support@relationsvarning.se">support@relationsvarning.se</a>.</p>}
-        <button className={s.pay} disabled={!available || busy}>{busy ? "Öppnar kassan…" : "Till Stripe · 199 kr →"}</button>
+        <button className={s.pay} disabled={!canBuy || busy}>{busy ? "Öppnar kassan…" : "Till Stripe · 199 kr →"}</button>
       </form>
       <p className={s.note}>Du slutför köpet hos Stripe. Länken till boken skickas till mejladressen du anger där.</p>
     </dialog>

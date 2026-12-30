@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { PLAYBOOK as book } from "../_lib/adhdPlaybook";
+import { playbookPublicSale } from "../_lib/playbookMode.server";
 import { bookCheckoutEnabled, playbookEdition } from "../_lib/overthinkingBook.server";
 import { getLegalIdentity } from "../_content/legalIdentity";
 import { Buy, Checkout, Reader, Sticky, Withdrawal } from "./interactive";
@@ -52,7 +53,9 @@ function Photo({ name, alt, hero = false }: { name: string; alt: string; hero?: 
 }
 
 export default function PlaybookPage() {
-  const available = bookCheckoutEnabled(playbookEdition);
+  const configured = bookCheckoutEnabled(playbookEdition);
+  const limited = !playbookPublicSale();
+  const available = configured && !limited;
   const seller = process.env.LEGAL_RESPONSIBLE_NAME?.trim() && process.env.LEGAL_BUSINESS_ADDRESS?.trim() ? getLegalIdentity() : null;
   const structured = {
     "@context": "https://schema.org", "@type": "Product", name: book.title, description: book.subtitle + " " + book.description,
@@ -143,6 +146,6 @@ export default function PlaybookPage() {
       <h2>Börja med en enda sida.</h2>
       <Buy /></div>
     </section>
-    <Checkout preview={process.env.VERCEL_ENV !== "production"} available={available} seller={seller ? [seller.name, seller.postalAddress, seller.email].join(" · ") : null} />
+    <Checkout preview={process.env.VERCEL_ENV !== "production"} available={available} limited={limited && configured} seller={seller ? [seller.name, seller.postalAddress, seller.email].join(" · ") : null} />
   </main>;
 }

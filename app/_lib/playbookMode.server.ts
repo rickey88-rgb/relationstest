@@ -9,3 +9,7 @@ export function playbookMode() {
   if (production && process.env.VERCEL_ENV === "production" && !sandbox && /^(sk|rk)_live_/.test(key)) return "live";
   return null;
 }
+
+export function playbookPublicSale() {
+  return process.env.VERCEL_ENV !== "production" || process.env.ADHD_PLAYBOOK_PUBLIC_SALE === "true";
+}

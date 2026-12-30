@@ -172,3 +172,31 @@ test("playbook statistics migration accepts the purchase funnel and restricts cl
     await assert.rejects(pg.exec("insert into rv_first_party.product_day values ('persona_test','book_buy_click');"));
   } finally {await pg.close();}
 });
+
+test("production checkout is restricted to the verified allowlisted account until public sale", async () => {
+  const {createHash}=require("node:crypto");
+  const origin="https://www.relationsvarning.se";
+  process.env.VERCEL_ENV="production";
+  process.env.AUTH_SITE_URL=origin;
+  process.env.ADHD_PLAYBOOK_PUBLIC_SALE="false";
+  process.env.ADHD_PLAYBOOK_TEST_EMAIL_SHA256=createHash("sha256").update("pilot@example.test").digest("hex");
+  let account=null, starts=0;
+  const route=createLoader({
+    "../../../_lib/overthinkingBook.server":{
+      bookAccount:async()=>account, bookCheckoutEnabled:()=>true,
+      guestBookCookieFrom:()=>null, playbookEdition:{cookie:"pilot"},
+      startGuestBookCheckout:async()=>{starts++;return {result:{kind:"guest_return"}};},
+    },
+  })(path.join(__dirname,"route.ts"));
+  const request=()=>new Request(origin+"/api/books/adhd-playbook",{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify({consent:"pdf-direct-v1"})});
+  assert.equal((await route.POST(request())).status,403);
+  account={verifiedEmail:"other@example.test"};
+  assert.equal((await route.POST(request())).status,403);
+  account={verifiedEmail:"pilot@example.test"};
+  assert.equal((await route.POST(request())).status,200);
+  assert.equal(starts,1);
+  process.env.ADHD_PLAYBOOK_PUBLIC_SALE="true";
+  account=null;
+  assert.equal((await route.POST(request())).status,200);
+  assert.equal(starts,2);
+});
