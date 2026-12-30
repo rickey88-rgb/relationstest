@@ -3,7 +3,9 @@ import { sendTransactionalRecoveryEmail } from "./audhdRecoveryEmail.server";
 import { applicationOrigin, validLoginEmail } from "./authConfig.server";
 import { BOOK_LIBRARY_PATH, bookDeliveryCover, bookFilePath, bookFiles, type CatalogBook } from "./bookCatalog";
 import { deliveryBookForProduct, findDeliveryBook, verifiedDeliveryOrder } from "./bookDelivery.server";
-import { bookEmailLifetime, isLiveBookSession, issueBookDeliveryToken } from "./bookDeliveryToken.server";
+import { playbookTerms, deliveryConsent } from "./adhdPlaybook";
+import { getLegalIdentity } from "../_content/legalIdentity";
+import { bookEmailLifetime, isDeliverySession, isLiveBookSession, issueBookDeliveryToken } from "./bookDeliveryToken.server";
 import { legacyCheckoutBook } from "./legacyBookLibrary.server";
 import { paymentDatabase } from "./paymentsDb.server";
 
@@ -37,6 +39,12 @@ function deliveryMessage(book: CatalogBook, token: string, amount: number | null
   const cover = new URL(bookDeliveryCover(book).src, origin).href;
   const library = new URL(BOOK_LIBRARY_PATH, origin).href;
   const reminder = "Dina länkar gäller i 30 dagar. Logga in med mejladressen från köpet för att öppna dina filer i Mitt bibliotek.";
+  const terms: string[] = [];
+  if (book.id === "adhd-playbook") {
+    const seller = getLegalIdentity();
+    terms.push("Avtalsbekräftelse", [seller.name, seller.postalAddress, seller.email].join(" · "),
+      ...playbookTerms, "Ångra avtal när ångerrätt gäller " + origin + "/adhd-playbook#angra", "Ditt medgivande vid köpet", deliveryConsent);
+  }
   const html = `<!doctype html><html lang="sv"><body style="margin:0;background:#eef5fa;color:#101b49;font:16px/1.55 Arial,sans-serif">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fffdfb;border-radius:20px">
@@ -47,6 +55,7 @@ function deliveryMessage(book: CatalogBook, token: string, amount: number | null
           <p style="color:#485476;margin:4px 0 20px">${escapeHtml(book.author)}</p>
           ${files.map(({ label, url }, index) => `<p style="margin:10px 0"><a href="${escapeHtml(url)}" style="display:inline-block;padding:11px 17px;border-radius:8px;text-decoration:none;font-weight:bold;background:${index === 0 ? "#101b49;color:#ffffff" : "#f9e5ee;color:#101b49"}">${escapeHtml(label)}</a></p>`).join("")}
           <p style="margin:20px 0 0;color:#485476">Dina länkar gäller i 30 dagar. Logga in med mejladressen från köpet för att öppna dina filer i <a href="${escapeHtml(library)}" style="color:#101b49">Mitt bibliotek</a>.</p>
+          ${terms.map(line => `<p style="text-align:left;font-size:14px">${escapeHtml(line)}</p>`).join("")}
           <p style="margin:20px 0 0">Trevlig läsning!<br>Relationsvarning</p>
         </td></tr>
       </table>
@@ -55,16 +64,18 @@ function deliveryMessage(book: CatalogBook, token: string, amount: number | null
   return {
     subject: `Din e-bok: ${book.title}`,
     text: ["Tack för ditt köp!", book.title, book.author, "", ...files.map(file => `${file.label}: ${file.url}`),
-      "", reminder, library, "", "Trevlig läsning!", "Relationsvarning"].join("\n"),
+      "", reminder, library, "", ...terms, "", "Trevlig läsning!", "Relationsvarning"].join("\n"),
     html,
   };
 }
 
 export async function deliverBookEmail(stripe: Stripe, event: Stripe.Event, product: string) {
   const activation = Number(process.env.BOOK_DELIVERY_START_AT);
-  if (!Number.isSafeInteger(activation) || activation <= 0 || !event.livemode || event.created < activation ||
+  if (!Number.isSafeInteger(activation) || activation <= 0 || (!event.livemode && product !== "adhd_playbook") || event.created < activation ||
     (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") ||
-    event.data.object.payment_status !== "paid" || !isLiveBookSession(event.data.object.id)) return;
+    event.data.object.payment_status !== "paid" || (product === "adhd_playbook"
+      ? !isDeliverySession("adhd-playbook", event.data.object.id) || event.livemode !== isLiveBookSession(event.data.object.id)
+      : !isLiveBookSession(event.data.object.id))) return;
   const mapped = deliveryBookForProduct(product);
   if (!mapped && product !== "unmapped") return;
   const session = await stripe.checkout.sessions.retrieve(event.data.object.id);

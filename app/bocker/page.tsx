@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import EditorialSurface from "../_components/EditorialSurface";
+import { PLAYBOOK } from "../_lib/adhdPlaybook";
 import { BOOK_CATALOG } from "../_lib/bookCatalog";
 import { LITE_AUTISM_BOOK } from "../_lib/liteAutismBook";
 import { bookCheckoutEnabled, liteAutismEdition } from "../_lib/overthinkingBook.server";
@@ -9,7 +10,7 @@ import styles from "./page.module.css";
 
 const url = "https://www.relationsvarning.se/bocker";
 const title = "Böcker om relationer, övertänkande, ADHD och autism";
-const description = "Bläddra bland Relationsvarnings svenska e-böcker. Läs om berättelser, guider och arbetsblad och öppna gratis förhandsvisningar. Böckerna kostar 149 kr styck.";
+const description = "Bläddra bland Relationsvarnings svenska e-böcker. Läs om berättelser, guider och arbetsblad och öppna gratis förhandsvisningar. Upptäck nya ADHD PLAYBOOK.";
 
 export const metadata: Metadata = {
   title, description, alternates: { canonical: url },
@@ -25,8 +26,18 @@ export default function BookstorePage() {
           <h1>Böcker</h1>
           <p>Digitala berättelser och guider för vardagen. Läs om varje bok, titta på förhandsvisningen och välj var du vill börja.</p>
         </header>
+        <Link className={styles.featured} href={PLAYBOOK.path}>
+          <Image src={PLAYBOOK.cover} width={760} height={633} alt="" unoptimized loading="eager" />
+          <div>
+            <strong>Nyhet</strong>
+            <h2>{PLAYBOOK.title}</h2>
+            <p>{PLAYBOOK.description}</p>
+            <b>199 kr · Engångsköp</b>
+            <span>Utforska ADHD PLAYBOOK →</span>
+          </div>
+        </Link>
         <ul className={styles.grid}>
-          {BOOK_CATALOG.filter(book => book.id !== LITE_AUTISM_BOOK.id || liteAutismForSale).map(book => (
+          {BOOK_CATALOG.filter(book => book.id !== PLAYBOOK.id && (book.id !== LITE_AUTISM_BOOK.id || liteAutismForSale)).map(book => (
             <li key={book.id}>
               <Link href={book.path} className={styles.card}>
                 <div className={styles.cover}>

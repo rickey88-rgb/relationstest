@@ -6,6 +6,7 @@ import { bookCheckoutEvent } from "../_analytics/testEvents";
 import { directAuthClient } from "../_lib/testAccounts/directClient";
 import { OVERTHINKING_BOOK as book } from "../_lib/overthinkingBook";
 import { STEINLER_BOOK } from "../_lib/steinlerBook";
+import { PLAYBOOK } from "../_lib/adhdPlaybook";
 import { LITE_AUTISM_BOOK } from "../_lib/liteAutismBook";
 import { BOOK_CATALOG, LEGACY_BOOK_LIBRARY_API, THINKING_CATALOG_BOOK, bookFilePath, bookFiles, type BookFile, type CatalogBook } from "../_lib/bookCatalog";
 
@@ -181,13 +182,14 @@ export function BookLibrary({ direct, returning = false }: { direct: boolean; re
       }
     }
     async function refresh() {
-      const [legacy, thinking, steinler, liteAutism] = await Promise.all([
-        read(LEGACY_BOOK_LIBRARY_API), read(book.api), read(STEINLER_BOOK.api), read(LITE_AUTISM_BOOK.api),
+      const [legacy, thinking, steinler, liteAutism, playbook] = await Promise.all([
+        read(LEGACY_BOOK_LIBRARY_API), read(book.api), read(STEINLER_BOOK.api), read(LITE_AUTISM_BOOK.api), read(PLAYBOOK.api),
       ]);
       const legacyIds: readonly unknown[] = Array.isArray(legacy?.owned) ? legacy.owned : [];
       const state = thinking?.state;
       if (!controller.signal.aborted) setResult({
         owned: BOOK_CATALOG.filter(entry => {
+          if (entry.id === PLAYBOOK.id) return playbook?.state === "ready";
           if (entry.id === LITE_AUTISM_BOOK.id) return liteAutism?.state === "ready";
           if (entry.id === STEINLER_BOOK.id) return steinler?.state === "ready";
           if (entry.id === THINKING_CATALOG_BOOK.id) return state === "ready";
@@ -195,7 +197,8 @@ export function BookLibrary({ direct, returning = false }: { direct: boolean; re
         }),
         pending: state === "pending",
         unavailable: !Array.isArray(legacy?.owned) || !["none", "pending", "ready"].includes(state) ||
-          !["none", "ready"].includes(steinler?.state) || !["none", "ready"].includes(liteAutism?.state),
+          !["none", "ready"].includes(steinler?.state) || !["none", "ready"].includes(liteAutism?.state) ||
+          !["none", "ready"].includes(playbook?.state),
       });
     }
     void refresh();

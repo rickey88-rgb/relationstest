@@ -7,6 +7,7 @@ type SwedishBook = typeof BOOK_CATALOG[number];
 const orderedBooks = [THINKING_CATALOG_BOOK, ...BOOK_CATALOG.filter(({ id }) => id !== THINKING_CATALOG_BOOK.id)];
 
 const editorial: Record<SwedishBook["id"], { description: string; reasons: [string, string, string] }> = {
+  "adhd-playbook": { description: "En interaktiv manual för vardagen.", reasons: ["100 sidor", "60 övningar", "Frivilligt program i 30 dagar"] },
   "du-tanker-sonder-dig-sjalv": {
     description: "En praktisk guide för dig som fastnar i oro, ältande och samma tankar om och om igen.",
     reasons: ["En 14-dagarsplan, steg för steg", "Sju verktyg när tankarna snurrar", "Åtta ifyllbara skrivblad"],
@@ -38,6 +39,7 @@ function isOnSale({ id }: SwedishBook) {
     case "du-tanker-sonder-dig-sjalv": return bookCheckoutEnabled();
     case "lite-autism-har-val-ingen-dott-av": return bookCheckoutEnabled(liteAutismEdition);
     case "nar-du-borjar-tvivla-pa-dig-sjalv": return bookCheckoutEnabled(steinlerEdition);
+    case "adhd-playbook": return false; // Featured separately, outside the weekly rotation.
     case "adhd-deluxe": return ADHD_DELUXE_SALE_ENABLED;
     case "autism-bok": return AUTISM_BOOK_SALE_ENABLED;
     case "audhd-bok": return true; // The existing product page always offers the standard Payment Link.

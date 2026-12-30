@@ -1,6 +1,8 @@
 import type { Market } from "../../../_content/market";
 import Stripe from "stripe";
 import { NextRequest, NextResponse } from "next/server";
+import { verifiedDeliveryOrder } from "../../../_lib/bookDelivery.server";
+import { PLAYBOOK } from "../../../_lib/adhdPlaybook";
 import { recordVerifiedStripePayment } from "../../../_lib/paymentsDb.server";
 import { processStripeWebhookEvent, StripeWebhookProcessingError } from "../../../_lib/stripeWebhook.server";
 import { loadAudhdRecoveryCandidateAnswers, revokeAudhdCheckoutAccessForPaymentIntent } from "../../../_lib/audhdCheckoutAttemptsDb.server";
@@ -90,6 +92,7 @@ export async function POST(request: NextRequest) {
     const processed = await processStripeWebhookEvent(event, {
       retrieveSession: (sessionId) => stripe.checkout.sessions.retrieve(sessionId),
       listLineItems: (sessionId) => stripe.checkout.sessions.listLineItems(sessionId, { limit: 100, expand: ["data.price.product"] }),
+      verifyPlaybook: session => verifiedDeliveryOrder(stripe, session, PLAYBOOK),
       recordPayment: recordVerifiedStripePayment,
     });
     if (processed.kind === "recorded") {

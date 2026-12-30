@@ -132,11 +132,12 @@ export function AggregateTests({ report }: { report: Report }) {
     </tbody></table></div>
     <p className={styles.note}>Slutförande är uppmätta slutföranden per uppmätt start. Ej slutfört är skillnaden mellan starter och slutföranden, delad med starter. Andelarna jämför räknare från avslutade veckor där båda stegen når visningsgränsen och nämnaren är minst 20 sammanlagt. Händelser kan komma från olika personer eller veckor.</p>
     <h3>Böcker</h3>
-    <div className={styles.scrollTable}><table><thead><tr><th>Produkt</th><th>Period</th><th>Landningar</th><th>Kassasteg</th><th>Verifierade köp</th></tr></thead>
+    <div className={styles.scrollTable}><table><thead><tr><th>Produkt</th><th>Period</th><th>Landningar</th><th>Köpklick</th><th>Kassasteg</th><th>Verifierade köp</th></tr></thead>
       <tbody>{books.flatMap(([key, product]) => ([["Vald period", report.period], ["Jämförelse", report.comparison]] as const).map(([label, period]) => {
         const stats = productPeriod(report, rows ?? [], key, period);
         return <tr key={key + label}><th scope="row">{product.name}</th><td>{label}</td>
           <td>{display(stats.counts.get("product_landing_view") ?? null)}</td>
+          <td>{key === "adhd_playbook" ? display(stats.counts.get("book_buy_click") ?? null) : "–"}</td>
           <td>{display(stats.counts.get("book_checkout_start") ?? null)}</td>
           <td>{display(stats.verified)}</td></tr>;
       }))}</tbody></table></div>

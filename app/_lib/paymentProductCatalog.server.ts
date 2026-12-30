@@ -25,6 +25,7 @@ export const PAYMENT_PRODUCT_KEYS = [
   "overthinking_book",
   "steinler_book",
   "lite_autism_book",
+  "adhd_playbook",
 ] as const;
 
 export type PaymentProductKey = (typeof PAYMENT_PRODUCT_KEYS)[number];
@@ -95,6 +96,7 @@ export function paymentProductCatalog(): Catalog {
   // Keep the shared map intact. A conflicting or invalid new price must not
   // stop webhooks or change access for any existing product.
   const bookPrices = [
+    ["adhd_playbook", process.env.ADHD_PLAYBOOK_PRICE_ID?.trim() ?? ""],
     ["overthinking_book", process.env.OVERTHINKING_BOOK_PRICE_ID?.trim() ?? ""],
     ["steinler_book", process.env.STEINLER_BOOK_PRICE_ID?.trim() ?? ""],
     ["lite_autism_book", process.env.LITE_AUTISM_BOOK_PRICE_ID?.trim() ?? ""],

@@ -10,6 +10,8 @@ import { directPortalEnabled } from "./testAccounts/directPublic";
 import { OVERTHINKING_BOOK } from "./overthinkingBook";
 import { STEINLER_BOOK } from "./steinlerBook";
 import { LITE_AUTISM_ANALYSIS_PRICE, LITE_AUTISM_BOOK, liteAutismBookAmount } from "./liteAutismBook";
+import { PLAYBOOK, consentVersion } from "./adhdPlaybook";
+import { playbookMode } from "./playbookMode.server";
 import { type BookAttribution } from "./liteAutismProof.server";
 import { ownedBookCheckouts, recordBookCheckout, type BookCheckout } from "./overthinkingBookStore.server";
 import { capturedBookPayment, stripeObjectId as idOf } from "./bookPayment.server";
@@ -40,6 +42,18 @@ export const steinlerEdition = {
   pdfSha256: "fc23bfd59287773f441bb25a7b992f337228d42863cfefae1fd656910ede0c0f",
 };
 
+export const playbookEdition = {
+  book: PLAYBOOK,
+  priceEnv: "ADHD_PLAYBOOK_PRICE_ID",
+  enabledEnv: "ADHD_PLAYBOOK_CHECKOUT_ENABLED",
+  cookie: "rv_adhd_playbook_guest",
+  checkoutKey: "adhd-playbook",
+  pdfSize: 9528109,
+  pdfSha256: "6262c4ae4b36dfe141bfafa7cf678da5795f376087073a9e5cb528db3571b078",
+};
+
+type PlaybookOrder = { consent: typeof consentVersion; channel?: "tiktok_organic" | "tiktok_promote" | "tiktok_paid"; campaign?: string };
+
 export const liteAutismEdition = {
   book: LITE_AUTISM_BOOK,
   priceEnv: "LITE_AUTISM_BOOK_PRICE_ID",
@@ -69,7 +83,7 @@ function editionAmount(edition: Edition, priceId?: string) {
   return edition === norwegianBookEdition ? norwegianBookAmount(priceId) : edition.book.amountOre;
 }
 
-export type Edition = typeof norwegianBookEdition | typeof overthinkingEdition | typeof steinlerEdition | typeof liteAutismEdition;
+export type Edition = typeof norwegianBookEdition | typeof overthinkingEdition | typeof steinlerEdition | typeof liteAutismEdition | typeof playbookEdition;
 const book = OVERTHINKING_BOOK;
 
 function guestProof(value: string | null) {
@@ -87,6 +101,7 @@ function proofHash(secret: string) {
 }
 
 function stripeMode(edition: Edition = overthinkingEdition) {
+  if (edition === playbookEdition && !playbookMode()) throw new Error("Playbook mode unavailable");
   if (edition === norwegianBookEdition) return norwayStripeEnvironment();
   const key = process.env.STRIPE_SECRET_KEY?.trim() ?? "";
   const live = /^(sk|rk)_live_/.test(key);
@@ -141,6 +156,15 @@ export function bookCheckoutEnabled(edition: Edition = overthinkingEdition) {
   const available = edition === overthinkingEdition ? bookLibraryEnabled() : guestEditionAvailable(edition);
   if (process.env[edition.enabledEnv] !== "true" || !available) return false;
   try {
+    if (edition === playbookEdition) {
+      const activation = Number(process.env.BOOK_DELIVERY_START_AT);
+      if (!Number.isSafeInteger(activation) || activation <= 0 || activation > Date.now() / 1000 ||
+          !/^prod_[A-Za-z0-9]+$/.test(process.env.ADHD_PLAYBOOK_PRODUCT_ID?.trim() ?? "") ||
+          !process.env.DATABASE_URL?.trim() || !process.env.STRIPE_WEBHOOK_SECRET?.trim() ||
+          !process.env.LEGAL_RESPONSIBLE_NAME?.trim() || !process.env.LEGAL_BUSINESS_ADDRESS?.trim() ||
+          !process.env.RESEND_API_KEY?.trim() || !process.env.AUDHD_RECOVERY_EMAIL_FROM?.trim() ||
+          (process.env.BOOK_ACCESS_TOKEN_SECRET?.trim().length ?? 0) < 32) return false;
+    }
     if (edition === liteAutismEdition && (
       !/^prod_[A-Za-z0-9]+$/.test(process.env.LITE_AUTISM_BOOK_PRODUCT_ID?.trim() ?? "") ||
       !process.env.RESEND_API_KEY?.trim() || !process.env.AUDHD_RECOVERY_EMAIL_FROM?.trim() ||
@@ -195,6 +219,14 @@ export async function verifiedBookPurchase(stripe: Stripe, session: Stripe.Check
     !item.price?.id || (checkout.priceId !== undefined && item.price.id !== checkout.priceId) ||
     item.amount_total !== amount || item.currency !== currency ||
     identifyPaymentProduct({ priceIds: [item.price.id], paymentLinkId: null }) !== book.product) return false;
+  if (edition === playbookEdition && (
+    playbookMode() !== (checkout.live ? "live" : "test") ||
+    item.price.id !== process.env.ADHD_PLAYBOOK_PRICE_ID?.trim() ||
+    !idOf(item.price.product) || idOf(item.price.product) !== process.env.ADHD_PLAYBOOK_PRODUCT_ID?.trim() ||
+    item.price.tax_behavior !== "inclusive" || session.automatic_tax?.status !== "complete" ||
+    session.metadata?.rv_book_price !== item.price.id || session.metadata.rv_consent !== consentVersion ||
+    !/^[a-f0-9]{64}$/.test(session.metadata.rv_guest_hash ?? "")
+  )) return false;
   if (edition === liteAutismEdition && (!item.price || !idOf(item.price.product) ||
       idOf(item.price.product) !== process.env.LITE_AUTISM_BOOK_PRODUCT_ID?.trim())) return false;
 
@@ -244,7 +276,7 @@ async function hasGuestPurchase(stripe: Stripe, live: boolean, verifiedEmail: st
 }
 
 export async function guestEditionOwned(account: BookAccount, edition: Edition) {
-  const { key, live } = stripeMode();
+  const { key, live } = stripeMode(edition === playbookEdition ? edition : overthinkingEdition);
   return hasGuestPurchase(stripeClient(key), live, account.verifiedEmail, edition);
 }
 
@@ -275,7 +307,7 @@ export async function startBookCheckout({ userId, verifiedEmail }: BookAccount) 
 }
 
 async function createBookSession(stripe: Stripe, price: string, live: boolean, origin: string,
-  context: { key: string; successPath: string; guestHash?: string; attribution?: BookAttribution | null }, edition: Edition = overthinkingEdition) {
+  context: { key: string; successPath: string; guestHash?: string; attribution?: BookAttribution | null; order?: PlaybookOrder }, edition: Edition = overthinkingEdition) {
   const { book } = edition;
   const configuredPrice = await stripe.prices.retrieve(price);
   const norwegianBook = edition === norwegianBookEdition;
@@ -283,6 +315,12 @@ async function createBookSession(stripe: Stripe, price: string, live: boolean, o
     || configuredPrice.type !== "one_time" || configuredPrice.currency !== editionCurrency(edition) || configuredPrice.unit_amount !== editionAmount(edition, price)) {
     throw new Error("Book price mismatch");
   }
+  const playbook = edition === playbookEdition;
+  if (playbook && (context.order?.consent !== consentVersion || !context.guestHash ||
+      price !== process.env.ADHD_PLAYBOOK_PRICE_ID?.trim() ||
+      idOf(configuredPrice.product) !== process.env.ADHD_PLAYBOOK_PRODUCT_ID?.trim() ||
+      configuredPrice.tax_behavior !== "inclusive")) throw new Error("Invalid playbook checkout");
+  if (playbook) await readBookPdf(playbookEdition);
   const liteAutism = edition === liteAutismEdition;
   const liteAutismOffer = liteAutism && liteAutismBookAmount(price) === LITE_AUTISM_ANALYSIS_PRICE * 100;
   const manualTaxRate = process.env.LITE_AUTISM_BOOK_TAX_RATE_ID?.trim();
@@ -294,16 +332,20 @@ async function createBookSession(stripe: Stripe, price: string, live: boolean, o
       (live && configuredPrice.tax_behavior !== "inclusive"))) throw new Error("Norwegian book product or tax mismatch");
   const cancelPath = norwegianBook
     ? book.path + (price === process.env.NORWAY_BOOK_OFFER_PRICE_ID?.trim() ? "?tilbud=1#kjop" : "#kjop")
-    : liteAutismOffer ? "/autism-test/test" : book.path + "#kop";
+    : playbook ? book.path + "?avbrutet=1#kop" : liteAutismOffer ? "/autism-test/test" : book.path + "#kop";
   const keyHash = proofHash(context.key);
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     ...(norwegianBook ? { locale: "nb", billing_address_collection: "required", adaptive_pricing: { enabled: false } } : {}),
+    ...(playbook ? { locale: "sv", automatic_tax: { enabled: true }, billing_address_collection: "required",
+      adaptive_pricing: { enabled: false } } : {}),
     ...(liteAutismOffer ? { adaptive_pricing: { enabled: false } } : {}),
     line_items: [{ price, quantity: 1, ...(liteAutism && manualTaxRate ? { tax_rates: [manualTaxRate] } : {}) }],
     ...(liteAutism && !manualTaxRate ? { automatic_tax: { enabled: true } } : {}),
     metadata: {
       rv_product: book.product,
+      ...(playbook ? { rv_consent: consentVersion } : {}),
+      ...(playbook && context.order?.channel ? { rv_channel: context.order.channel, rv_campaign: context.order.campaign ?? "" } : {}),
       ...(context.guestHash ? { rv_guest_hash: context.guestHash, rv_book_price: price } : {}),
     },
     success_url: origin + context.successPath,
@@ -326,7 +368,8 @@ async function inspectGuestPurchase(stripe: Stripe, live: boolean, cookie: strin
   return { session, checkout };
 }
 
-export async function startGuestBookCheckout(cookie: string | null, edition: Edition = overthinkingEdition, attribution?: BookAttribution | null, overridePrice?: string) {
+export async function startGuestBookCheckout(cookie: string | null, edition: Edition = overthinkingEdition, attribution?: BookAttribution | null, overridePrice?: string, order?: PlaybookOrder) {
+  if (edition === playbookEdition && (order?.consent !== consentVersion || !bookCheckoutEnabled(edition))) throw new Error("Playbook unavailable");
   const { book } = edition;
   const { key, live, origin } = stripeMode(edition);
   const price = priceForCheckout(edition, overridePrice);
@@ -334,7 +377,12 @@ export async function startGuestBookCheckout(cookie: string | null, edition: Edi
   const previous = await inspectGuestPurchase(stripe, live, cookie, edition);
   if (previous) {
     if (previous.session.status === "open" && previous.checkout.expiresAt > new Date()) {
-      if (previous.checkout.priceId === price || (edition !== norwegianBookEdition && edition !== liteAutismEdition)) {
+      const reuse = edition === playbookEdition
+        ? previous.checkout.priceId === price && previous.session.metadata?.rv_consent === consentVersion &&
+          previous.session.metadata.rv_channel === order?.channel &&
+          (previous.session.metadata.rv_campaign || undefined) === order?.campaign
+        : previous.checkout.priceId === price || (edition !== norwegianBookEdition && edition !== liteAutismEdition);
+      if (reuse) {
         return { result: { kind: "checkout" as const, url: stripeCheckoutUrl(previous.session.url) } };
       }
       await stripe.checkout.sessions.expire(previous.session.id);
@@ -348,7 +396,7 @@ export async function startGuestBookCheckout(cookie: string | null, edition: Edi
   const secret = randomBytes(32).toString("base64url");
   const guestHash = proofHash(secret);
   const session = await createBookSession(stripe, price, live, origin, {
-    key: guestHash, guestHash, successPath: book.path + (edition === norwegianBookEdition ? "/takk" : "/tack"), attribution,
+    key: guestHash, guestHash, successPath: book.path + (edition === norwegianBookEdition ? "/takk" : "/tack"), attribution, order,
   }, edition);
   return { result: { kind: "checkout" as const, url: stripeCheckoutUrl(session.url) }, cookie: `${secret}.${session.id}` };
 }
@@ -392,15 +440,18 @@ export async function liteAutismEmailPurchaseReady(sessionId: string) {
 }
 
 // Return a short Storage URL because the approved PDF exceeds Vercel's response-size limit.
-export async function signLiteAutismDownload() {
+export function signLiteAutismDownload() { return signBookDownload(liteAutismEdition); }
+
+export async function signBookDownload(edition: typeof liteAutismEdition | typeof playbookEdition) {
+  const path = "v1/" + edition.book.filename;
   const { url, key } = storageConfig();
   const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
   const storage = supabase.storage.from(liteAutismStorage.bucket);
-  const { data: file, error: fileError } = await storage.info(liteAutismStorage.path);
-  if (fileError || !file || file.size !== liteAutismEdition.pdfSize || file.contentType !== "application/pdf") {
+  const { data: file, error: fileError } = await storage.info(path);
+  if (fileError || !file || file.size !== edition.pdfSize || file.contentType !== "application/pdf") {
     throw new Error("Book PDF unavailable");
   }
-  const { data, error } = await storage.createSignedUrl(liteAutismStorage.path, 180, { download: LITE_AUTISM_BOOK.filename });
+  const { data, error } = await storage.createSignedUrl(path, 180, { download: edition.book.filename });
   if (error || !data?.signedUrl) throw new Error("Book download unavailable");
   const target = new URL(data.signedUrl);
   if (target.origin !== url || !target.pathname.startsWith("/storage/v1/object/sign/") || !target.searchParams.get("token")) {

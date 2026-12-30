@@ -162,3 +162,5 @@ vite.config.ts.timestamp-*
 .env*
 
 /supabase/functions/customer-tests/_generated-dashboard/
+
+/output/pdf/adhd-playbook/

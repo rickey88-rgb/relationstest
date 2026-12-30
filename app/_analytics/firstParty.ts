@@ -7,7 +7,7 @@ export const progressMetrics = [[25, "test_progress_25"], [50, "test_progress_50
 const testMetrics = ["test_start", "test_complete", "free_result_view", "premium_offer_view", "paywall_view",
   "test_checkout", ...progressMetrics.map(([, event]) => event)] as const;
 const personaMetrics = ["persona_start_click", "persona_more_click", "persona_share_preview", "persona_share_save", "persona_share_native"] as const;
-export const productMetrics = [...personaMetrics, "product_landing_view", ...testMetrics, "book_checkout_start", "iq2_qualified"] as const;
+export const productMetrics = [...personaMetrics, "product_landing_view", ...testMetrics, "book_buy_click", "book_checkout_start", "iq2_qualified"] as const;
 export type ProductMetric = typeof productMetrics[number];
 const npfStatisticsProducts = ["adhd_test", "autism_test", "audhd_test", "audhd_test_no"] as const;
 export type NpfStatisticsProduct = typeof npfStatisticsProducts[number];
@@ -28,6 +28,7 @@ export const siteLandingGroups = [...landingGroups, "book_pages", "tools", "othe
 export type SiteLandingGroup = typeof siteLandingGroups[number];
 
 const bookProducts = {
+  "/adhd-playbook": "adhd_playbook",
   "/adhd-deluxe": "adhd_deluxe", "/audhd-bok": "audhd_bok", "/autism-bok": "autism_bok",
   "/du-tanker-sonder-dig-sjalv": "overthinking_book", "/lite-autism-har-val-ingen-dott-av": "lite_autism_book",
   "/nar-du-borjar-tvivla-pa-dig-sjalv": "steinler_book", "/no/hjernen-i-kryssild": "hjernen_i_kryssild",
@@ -44,6 +45,7 @@ testLandingProducts.set("/roda-flaggor-relation-test", "red_flags_quickcheck");
 export function isProductMetricFor(product: string, metric: unknown): metric is ProductMetric {
   if(product==="iq2_test")return metric==="product_landing_view"||metric==="iq2_qualified"||testMetrics.some(event=>event===metric&&event!=="free_result_view"&&event!=="premium_offer_view");
   if (product === "persona_test" && (metric === "free_result_view" || personaMetrics.some(m => m === metric))) return true;
+  if (metric === "book_buy_click") return product === "adhd_playbook";
   if (bookProductIds.has(product)) return metric === "product_landing_view" || metric === "book_checkout_start";
   if (Object.hasOwn(freeTestProducts, product)) {
     return metric === "product_landing_view" || metric === "free_result_view" || metric === "test_start"

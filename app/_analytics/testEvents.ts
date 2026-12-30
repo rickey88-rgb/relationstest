@@ -97,6 +97,10 @@ export function internalCheckoutEvent(product: string) {
   recordProductMetric(product, "test_checkout");
 }
 
+export function playbookBuyEvent() {
+  recordProductMetric("adhd_playbook", "book_buy_click");
+}
+
 export function bookCheckoutEvent(product: string) {
   recordProductMetric(product, "book_checkout_start");
 }

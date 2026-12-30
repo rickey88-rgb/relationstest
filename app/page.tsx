@@ -143,13 +143,13 @@ export default async function Landing() {
             <h1 id="home-heading">Förstå dig själv. Förstå dina relationer.</h1>
             <p className={styles.heroIntro}>Utforska självtester, guider och böcker om ADHD, autism, AuDHD, relationer och psykisk hälsa. Våra självtester är anonyma och ger direkt resultat.</p>
 
-            <nav className={styles.quickStart} aria-label="Hitta rätt test direkt">
+            <nav className={styles.quickStart} aria-label="Hitta rätt direkt">
               <p>Hitta rätt direkt</p>
               <div>
                 <QuickLink href="/adhd-test" label="ADHD-test" />
                 <QuickLink href="/autism-test" label="Autismtest" />
                 <QuickLink href="/audhd-test" label="AuDHD-test" />
-                <QuickLink href="/persona" label="PERSONA" />
+                <QuickLink href="/bocker" label="Böcker" />
               </div>
             </nav>
             <HomeScrollLink targetId="relationship-tests" className={styles.allTestsLink}>Utforska fler tester <span aria-hidden="true">→</span></HomeScrollLink>
@@ -162,7 +162,7 @@ export default async function Landing() {
               </span>
               <span className={styles.booksShortcutText}>
                 <strong>Upptäck våra böcker</strong>
-                <small>Fyra e-böcker om ADHD, autism, AuDHD och övertänkande</small>
+                <small>Nyhet · ADHD PLAYBOOK med 60 praktiska övningar</small>
               </span>
               <span className={styles.booksShortcutArrow} aria-hidden="true">→</span>
             </Link>

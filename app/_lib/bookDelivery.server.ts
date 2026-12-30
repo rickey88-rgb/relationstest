@@ -2,18 +2,19 @@ import { NextResponse, type NextRequest } from "next/server";
 import Stripe from "stripe";
 import { BOOK_ACCESS_COOKIE, ADHD_DELUXE_BOOK_ACCESS_COOKIE, AUTISM_BOOK_ACCESS_COOKIE, bookAccessCookieOptions, verifyBookAccessToken } from "./bookAccess.server";
 import { BOOK_CATALOG, BOOK_LIBRARY_PATH, bookFiles, type BookId, type CatalogBook, type LegacyBookId } from "./bookCatalog";
-import { isLiveBookSession, issueBookDeliveryToken, readBookDeliveryToken } from "./bookDeliveryToken.server";
+import { playbookMode } from "./playbookMode.server";
+import { isDeliverySession, isLiveBookSession, issueBookDeliveryToken, readBookDeliveryToken } from "./bookDeliveryToken.server";
 import { legacyCheckoutState, ownedLegacyBooks, signedLegacyBookDownload } from "./legacyBookLibrary.server";
 import { verifyBookEmailLink } from "./liteAutismProof.server";
 import {
   bookAccount, bookLibraryState, guestBookCookieFrom, guestBookPurchaseReady, guestEditionOwned,
-  liteAutismEdition, norwegianBookEdition, overthinkingEdition, readBookPdf, signLiteAutismDownload, steinlerEdition,
+  playbookEdition, liteAutismEdition, norwegianBookEdition, overthinkingEdition, readBookPdf, signBookDownload, steinlerEdition,
   verifiedBookPurchase,
 } from "./overthinkingBook.server";
 
 import { NORWEGIAN_BOOK } from "./norwegianBook";
 
-const editions = [liteAutismEdition, overthinkingEdition, steinlerEdition, norwegianBookEdition];
+const editions = [playbookEdition, liteAutismEdition, overthinkingEdition, steinlerEdition, norwegianBookEdition];
 const cookieNames: Record<LegacyBookId, string> = {
   "audhd-bok": BOOK_ACCESS_COOKIE,
   "autism-bok": AUTISM_BOOK_ACCESS_COOKIE,
@@ -35,16 +36,16 @@ function editionFor(book: CatalogBook) {
   return editions.find(edition => edition.book.path === book.path);
 }
 
-function deliveryStripe() {
+function deliveryStripe(id?: BookId) {
   const key = process.env.STRIPE_SECRET_KEY?.trim();
-  if (!key || !/^(sk|rk)_live_/.test(key)) throw new Error("Book delivery Stripe is unavailable");
+  if (!key || (id === "adhd-playbook" ? !playbookMode() : !/^(sk|rk)_live_/.test(key))) throw new Error("Book delivery Stripe is unavailable");
   return new Stripe(key, { timeout: 10000, maxNetworkRetries: 1 });
 }
 
 export async function verifiedDeliveryOrder(stripe: Stripe, session: Stripe.Checkout.Session, book: CatalogBook) {
   const edition = editionFor(book);
   return edition
-    ? verifiedBookPurchase(stripe, session, { sessionId: session.id, live: true, priceId: session.metadata?.rv_book_price }, edition)
+    ? verifiedBookPurchase(stripe, session, { sessionId: session.id, live: edition !== playbookEdition || playbookMode() === "live", priceId: session.metadata?.rv_book_price }, edition)
     : await legacyCheckoutState(stripe, session, book.id as LegacyBookId) === "ready";
 }
 
@@ -115,8 +116,8 @@ export async function bookPackageDownload(request: Request, bookId: string, lega
       const token = params.get("email");
       const sessionId = readBookDeliveryToken(book.id, "email", token) ??
         (edition === liteAutismEdition ? verifyBookEmailLink(token) : null);
-      if (!isLiveBookSession(sessionId)) return responseStatus(403);
-      const stripe = deliveryStripe();
+      if (!isDeliverySession(book.id, sessionId)) return responseStatus(403);
+      const stripe = deliveryStripe(book.id);
       const session = await stripe.checkout.sessions.retrieve(sessionId);
       if (session.id !== sessionId || !await verifiedDeliveryOrder(stripe, session, book)) return responseStatus(403);
     } else if (guestAccess) {
@@ -136,8 +137,8 @@ export async function bookPackageDownload(request: Request, bookId: string, lega
       if (!owned) return responseStatus(403);
     }
 
-    if (!edition || edition === liteAutismEdition) {
-      const url = edition ? await signLiteAutismDownload() :
+    if (!edition || edition === liteAutismEdition || edition === playbookEdition) {
+      const url = edition ? await signBookDownload(edition) :
         await signedLegacyBookDownload(book.id as LegacyBookId, file.id, emailAccess || guestAccess);
       return emailAccess || guestAccess
         ? new Response(null, { status: legacyFile !== undefined ? 302 : 303, headers: { ...bookDeliveryHeaders, Location: url } })

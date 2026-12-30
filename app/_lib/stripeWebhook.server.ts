@@ -34,6 +34,7 @@ async function atStage<T>(stage: StripeWebhookFailureStage, work: () => Promise<
 type StripeDependencies = {
   retrieveSession: (sessionId: string) => Promise<Stripe.Checkout.Session>;
   listLineItems: (sessionId: string) => Promise<Stripe.ApiList<Stripe.LineItem>>;
+  verifyPlaybook?: (session: Stripe.Checkout.Session) => Promise<boolean>;
   recordPayment: (payment: VerifiedStripePayment) => Promise<{ duplicate: boolean }>;
 };
 
@@ -79,6 +80,10 @@ export async function processStripeWebhookEvent(event: Stripe.Event, dependencie
   const paymentLinkId = idOf(session.payment_link);
   const productKey = await atStage("product_map", () => identifyPaymentProduct({ priceIds: lineItems.map((item) => item.priceId), paymentLinkId }));
   const isPaid = session.status === "complete" && session.payment_status === "paid";
+  if (isPaid && (productKey === "adhd_playbook" || session.metadata?.rv_product === "adhd_playbook")) {
+    if (session.id !== sessionId || event.livemode !== session.livemode || productKey !== "adhd_playbook" ||
+        !await dependencies.verifyPlaybook?.(session)) throw new Error("Unverified playbook purchase");
+  }
   const payment = {
     eventId: event.id,
     eventType: event.type,

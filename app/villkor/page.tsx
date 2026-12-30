@@ -1,3 +1,5 @@
+import { playbookTerms } from "../_lib/adhdPlaybook";
+import Link from "next/link";
 import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Villkor | Relationsvarning",
@@ -80,11 +82,16 @@ export default function VillkorPage() {
       </p>
 
       <nav aria-label="Sidnavigation" style={{ marginTop: 24, fontSize: 13 }}>
-        <a href="/" style={{ textDecoration: "underline" }}>Till startsidan</a>
+        <Link href="/" style={{ textDecoration: "underline" }}>Till startsidan</Link>
         {" · "}
         <a href="/integritet" style={{ textDecoration: "underline" }}>Integritetspolicy</a>
       </nav>
 
+      <section id="adhd-playbook">
+        <h2 style={{ marginTop: 22, fontSize: 20 }}>Köpvillkor för ADHD PLAYBOOK</h2>
+        {playbookTerms.map(text => <p key={text} style={{ marginTop: 12 }}>{text}</p>)}
+        <a href="/adhd-playbook#angra" style={{ textDecoration: "underline" }}>Ångra avtal om ADHD PLAYBOOK</a>
+      </section>
       <p style={{ marginTop: 26, fontSize: 12, opacity: 0.7 }}>
         Senast uppdaterad: {new Date().toISOString().slice(0, 10)}
       </p>

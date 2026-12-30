@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { playbookMode } from "./playbookMode.server";
 import type { BookId } from "./bookCatalog";
 
 export const bookEmailLifetime = 30 * 24 * 60 * 60;
@@ -9,6 +10,12 @@ export function isLiveBookSession(value: string | null): value is string {
   return Boolean(value && sessionPattern.test(value));
 }
 
+export function isDeliverySession(book: BookId, session: string | null): session is string {
+  if (book !== "adhd-playbook") return isLiveBookSession(session);
+  const mode = playbookMode();
+  return mode === "test" ? /^cs_test_[A-Za-z0-9]+$/.test(session ?? "") : mode === "live" && isLiveBookSession(session);
+}
+
 function signature(payload: string, book: BookId, purpose: Purpose) {
   const secret = process.env.BOOK_ACCESS_TOKEN_SECRET?.trim();
   if (!secret || secret.length < 32) throw new Error("Book delivery signing is unavailable");
@@ -16,7 +23,7 @@ function signature(payload: string, book: BookId, purpose: Purpose) {
 }
 
 export function issueBookDeliveryToken(book: BookId, purpose: Purpose, session: string, expires: number) {
-  if (!isLiveBookSession(session) || !Number.isSafeInteger(expires)) throw new Error("Invalid book delivery");
+  if (!isDeliverySession(book, session) || !Number.isSafeInteger(expires)) throw new Error("Invalid book delivery");
   const payload = Buffer.from(`${session}:${expires}`).toString("base64url");
   return payload + "." + signature(payload, book, purpose).toString("base64url");
 }
@@ -29,5 +36,5 @@ export function readBookDeliveryToken(book: BookId, purpose: Purpose, token: str
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
   const [session, expiration] = Buffer.from(payload, "base64url").toString().split(":");
   const expires = Number(expiration);
-  return isLiveBookSession(session) && Number.isSafeInteger(expires) && expires > now ? session : null;
+  return isDeliverySession(book, session) && Number.isSafeInteger(expires) && expires > now ? session : null;
 }
