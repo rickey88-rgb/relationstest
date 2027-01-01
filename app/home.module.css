@@ -57,14 +57,42 @@
 .quickLink:hover .quickArrow { background: rgba(255, 255, 255, .8); transform: translateX(1px); }
 .allTestsLink { align-items: center; color: var(--rv-rose); display: flex; font-size: .9rem; font-weight: 600; gap: 8px; justify-content: center; margin: 22px auto 0; width: fit-content; text-decoration: underline; text-decoration-color: #C69B60; text-underline-offset: 5px; }
 .allTestsLink:hover { color: #172E49; text-decoration-color: currentColor; }
-.booksShortcut { align-items: center; background: rgba(255, 255, 255, .72); border: 1px solid var(--rv-border); border-radius: 16px; box-shadow: 0 2px 8px rgba(23, 38, 61, .04); color: var(--rv-text); display: grid; gap: 11px; grid-template-columns: 34px minmax(0, 1fr) 24px; margin-top: 20px; max-width: 420px; padding: 10px 13px 10px 10px; text-decoration: none; }
-.booksShortcut:hover { background: #FFFFFF; border-color: #C69B60; color: var(--rv-text); transform: translateY(-1px); }
-.booksShortcutIcon { align-items: center; background: #F0E4D1; border: 1px solid #DEC8A5; border-radius: 10px; color: #7B5A2E; display: inline-flex; height: 34px; justify-content: center; width: 34px; }
-.booksShortcutIcon svg { height: 19px; width: 19px; }
-.booksShortcutText { display: grid; gap: 1px; min-width: 0; }
-.booksShortcutText strong { font-size: .82rem; font-weight: 600; letter-spacing: -.01em; }
-.booksShortcutText small { color: var(--rv-muted); font-size: .72rem; line-height: 1.35; }
-.booksShortcutArrow { color: var(--rv-rose); font: 400 1.1rem/1 Georgia, serif; text-align: center; }
+
+.personaCard {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2%;
+  max-width: 640px;
+  margin-top: 20px;
+  padding: 8px 3% 8px 1%;
+  background: linear-gradient(110deg, #f8ebd6, #fbf9f3 34%, #eef5ef);
+  border: 1px solid #c9d6cb;
+  border-radius: 18px;
+  box-shadow: 0 3px 10px rgba(21, 59, 62, .06);
+  color: #153b3e;
+  text-decoration: none;
+}
+.personaCard:hover { border-color: #176558; box-shadow: 0 5px 16px rgba(21, 59, 62, .12); }
+.personaCard img { width: clamp(56px, 21cqi, 104px); height: auto; }
+.personaCopy { display: grid; gap: 4px; font-family: Arial, Helvetica, sans-serif; }
+.personaLabel { display: flex; align-items: center; gap: 8px; color: #176558; font-size: .68rem; font-weight: 700; letter-spacing: .17em; }
+.personaLabel::before { content: ""; width: 22px; height: 1px; background: #ab7135; }
+.personaCopy strong { font: 400 clamp(1.15rem, 6.4cqi, 1.85rem)/1.1 Georgia, serif; letter-spacing: -.04em; text-wrap: balance; }
+.personaCopy em { color: #176558; }
+.personaCopy small { color: #435e5d; font-size: clamp(.78rem, 3cqi, .9rem); line-height: 1.35; text-wrap: balance; }
+.personaArrow {
+  display: grid;
+  place-items: center;
+  width: clamp(26px, 8cqi, 36px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #153b3e;
+  color: #fbf9f3;
+  font: 400 1.2rem/1 Georgia, serif;
+}
+.personaCard:hover .personaArrow { background: #176558; }
 
 .weeklyBook {
   display: grid;
@@ -252,9 +280,7 @@
   .quickLink { font-size: .85rem; min-height: 62px; padding-inline: 13px; }
   .quickArrow { flex-basis: 27px; height: 27px; width: 27px; }
   .allTestsLink { margin-top: 20px; }
-  .booksShortcut { gap: 10px; margin-top: 18px; max-width: none; }
-  .booksShortcutText strong { font-size: .8rem; }
-  .booksShortcutText small { font-size: .69rem; }
+  .personaCard { margin-top: 18px; }
 
   .section { padding-block: 38px; }
   .testDirectory { border-radius: 24px; padding: 36px 20px; }
