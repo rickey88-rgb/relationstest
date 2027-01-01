@@ -10,7 +10,10 @@ const { factors, dimensionLinks } = load(path.join(root, "content/persona-big-fi
 const { bigFiveGuide, bigFiveSubguides, personaMethodGuide } = load(path.join(root, "content/persona-big-five-guides.ts"));
 const { questions } = load(path.join(root, "app/persona/_ipip/bank.ts"));
 const { buildReport } = load(path.join(root, "app/persona/_ipip/report.ts"));
-const guides = [bigFiveGuide, ...bigFiveSubguides, personaMethodGuide];
+const modelGuides = [bigFiveGuide, ...bigFiveSubguides, personaMethodGuide];
+const newGuides = Object.values(load(path.join(root, "content/persona-exploration-guides.ts")));
+const quizzes = Object.values(load(path.join(root, "content/persona-quick-tests.ts")));
+const guides = [...modelGuides, ...newGuides];
 const htmlFor = (route) => fs.readFileSync(path.join(root, ".next/server/app", `${route.slice(1)}.html`), "utf8");
 const hrefs = (html) => [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1]);
 const body = html => html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
@@ -40,7 +43,7 @@ test("Persona landing preserves free-result and premium-price messaging and link
   assert.match(visible, /79 kr/);
   assert.match(html, /<link[^>]+rel="canonical"[^>]+href="https:\/\/www\.relationsvarning\.se\/persona"/);
   assert.ok(hrefs(visible).includes("/persona/test"));
-  for (const guide of guides) assert.ok(hrefs(visible).includes(guide.route), guide.route);
+  for (const guide of [...modelGuides, ...quizzes]) assert.ok(hrefs(visible).includes(guide.route), guide.route);
   assert.ok(schemas(html).some(x => x["@type"] === "WebPage" && x.url === site + "/persona"));
 });
 
@@ -70,10 +73,34 @@ for (const guide of guides) {
   });
 }
 
+test("New guides and quick tests are reachable through visible links from the cluster", () => {
+  const visited = new Set(["/persona", "/big-five"]);
+  const pages = [...guides, ...quizzes];
+  for (const route of visited) {
+    const links = hrefs(body(htmlFor(route)));
+    for (const page of pages) if (links.includes(page.route)) visited.add(page.route);
+  }
+  for (const page of pages) assert.ok(visited.has(page.route), page.route);
+  for (const field of ["title", "description", "h1"]) assert.equal(new Set(pages.map(page => page[field])).size, pages.length);
+  for (const quiz of quizzes) {
+    const html = htmlFor(quiz.route), visible = body(html), links = hrefs(visible);
+    assert.equal([...visible.matchAll(/<h1\b/g)].length, 1);
+    assert.ok(visible.includes(quiz.h1));
+    assert.ok(html.includes(`<title>${quiz.title}</title>`));
+    assert.ok(html.includes(`name="description" content="${quiz.description}"`));
+    assert.ok(html.includes(`rel="canonical" href="${site + quiz.route}"`));
+    assert.match(html, /<meta name="robots" content="index, follow"/);
+    assert.match(visible, /inte ett validerat psykometriskt instrument/);
+    assert.ok(links.includes("/persona"));
+    for (const link of quiz.related) assert.ok(links.includes(link.href));
+  }
+  for (const route of ["/sund-relation", "/brak-i-relation"]) assert.ok(hrefs(body(htmlFor(route))).includes("/persona"));
+});
+
 test("Public cluster is in the sitemap; private and earlier Persona routes stay excluded", () => {
   const sitemap = fs.readFileSync(path.join(root, "public/sitemap-0.xml"), "utf8");
   const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
-  for (const route of ["/persona", ...guides.map(guide => guide.route)]) assert.equal(urls.filter(url => url === site + route).length, 1, route);
+  for (const route of ["/persona", ...[...guides, ...quizzes].map(guide => guide.route)]) assert.equal(urls.filter(url => url === site + route).length, 1, route);
   assert.ok(!urls.some(url => /^https:\/\/www\.relationsvarning\.se\/persona(?:-v[\d.]+)?\//.test(url)));
   assert.ok(!urls.some(url => /^https:\/\/www\.relationsvarning\.se\/mina-sidor(?:\/|$)/.test(url)));
   assert.equal(new Set(guides.map(guide => guide.title)).size, guides.length);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { marketText, type Market } from "../_content/market";
-import { automaticStatisticsPrompt, clearVisitActivity, firstPartyEnabled, landingProduct } from "./firstParty";
+import { automaticStatisticsPrompt, clearVisitActivity, firstPartyEnabled, landingProduct, updatePersonaSource } from "./firstParty";
 import {
   clearLegacyStatistics, CONSENT_EVENT, CONSENT_KEY, pageView, PRODUCT_CONSENT_KEY,
   productStatisticsPreference, setConsent, setProductStatisticsConsent, SETTINGS_EVENT, statisticsPreference, type Consent,
@@ -39,7 +39,10 @@ export default function Analytics({ market = "sv", externalMode }: { market?: Ma
       if (siteChoice !== "granted") clearVisitActivity();
       const productChoice = productStatisticsPreference();
       setProducts(productChoice);
-      if (productChoice !== "granted") clearProductMetricMemory();
+      if (productChoice !== "granted") {
+        clearProductMetricMemory();
+        updatePersonaSource("");
+      }
       if (externalMode === "client") {
         const externalChoice = ga4WebChoice();
         if (siteChoice !== "granted" || !ga4WebTrafficGranted()) stopGa4Web();
@@ -71,7 +74,10 @@ export default function Analytics({ market = "sv", externalMode }: { market?: Ma
   useEffect(() => {
     if (!firstPartyEnabled || !pathname) return;
     const product = landingProduct(pathname);
-    if (landing.current.path !== pathname) landing.current = { path: pathname, recorded: false };
+    if (landing.current.path !== pathname) {
+      updatePersonaSource(pathname, landing.current.recorded && productStatisticsPreference() === "granted" ? landing.current.path : undefined);
+      landing.current = { path: pathname, recorded: false };
+    }
     const observe = () => {
       if (productStatisticsPreference() !== "granted") landing.current.recorded = false;
       if (document.visibilityState !== "visible") return;

@@ -6,13 +6,16 @@ import { EditorialArticleJsonLd, getEditorialArticleSchema, getEditorialMetadata
 import { knowledgeLinks, type KnowledgeGuide } from "../../content/persona-big-five-factors";
 
 const siteUrl = "https://www.relationsvarning.se";
-const published = "2026-12-22";
+function articleDates(data: KnowledgeGuide) {
+  const datePublished = data.published ?? "2026-12-22";
+  return { datePublished, dateModified: data.modified ?? datePublished };
+}
 
 export function personaKnowledgeMetadata(data: KnowledgeGuide): Metadata {
   return {
     title: data.title,
     description: data.description,
-    ...getEditorialMetadata({ route: data.route, title: data.title, description: data.description, datePublished: published, dateModified: published }),
+    ...getEditorialMetadata({ route: data.route, title: data.title, description: data.description, ...articleDates(data) }),
     robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
   };
 }
@@ -31,7 +34,7 @@ export default function PersonaKnowledgeGuide({ data }: { data: KnowledgeGuide }
     ],
   };
   const articleSchema = {
-    ...getEditorialArticleSchema({ route: data.route, title: data.h1, description: data.description, datePublished: published, dateModified: published }),
+    ...getEditorialArticleSchema({ route: data.route, title: data.h1, description: data.description, ...articleDates(data) }),
     inLanguage: "sv-SE",
   };
 
@@ -49,12 +52,12 @@ export default function PersonaKnowledgeGuide({ data }: { data: KnowledgeGuide }
       </GuideSection>)}
       <section data-rv="panel" className="mt-12 rounded-2xl border border-[#cadad1] bg-[#eff5f0] p-5 sm:p-7">
         <h2 className="text-2xl font-semibold tracking-tight text-neutral-950">Utforska dina egna drag med Persona</h2>
-        <p className="mt-3 leading-7 text-neutral-700">Svara på 120 påståenden. Grundresultatet med de fem dimensionerna är gratis och den frivilliga premiumrapporten med 30 fasetter kostar 79 kr. Den svenska arbetsöversättningen är ännu inte validerad; testet är för egen reflektion.</p>
+        <p className="mt-3 leading-7 text-neutral-700">Svara på 120 påståenden. Grundresultatet med de fem dimensionerna är gratis och den frivilliga premiumrapporten med 30 fasetter kostar 79 kr. Testet är till för egen reflektion. Den svenska arbetsöversättningen är ännu inte validerad.</p>
         <Link data-rv="button" className="mt-5 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#153b3e] px-5 py-3 text-center font-semibold text-white hover:bg-[#176558] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#176558]" href="/persona">Läs om Persona – Big Five-testet</Link>
       </section>
       <GuideSection title="Fortsätt utforska personlighet"><GuideLinks links={data.related} /></GuideSection>
       <GuideSection title="Källor och vidare läsning">
-        <p>De publicerade studierna och IPIP:s originalmaterial är underlag för beskrivningarna av modellen. Vardagsexemplen är redaktionella illustrationer. Personas svenska testversion omfattas inte av studiernas validering.</p>
+        <p>Källorna nedan ger bakgrund till guiden. Vardagsexempel och övningar är redaktionella. Källorna validerar varken snabbtesterna eller den svenska versionen av Persona.</p>
         <ul className="space-y-3 text-sm">{data.sources.map(source => <li key={source.href}><a className={textLink} href={source.href}>{source.label}</a></li>)}</ul>
       </GuideSection>
     </ContentGuide>

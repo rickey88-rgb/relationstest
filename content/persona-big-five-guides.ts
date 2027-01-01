@@ -1,13 +1,16 @@
 import { dimensionLinks, factors, factorGuide, knowledgeLinks, research, type KnowledgeGuide } from "./persona-big-five-factors";
+import { explore } from "./persona-explore";
 
 export const bigFiveGuide: KnowledgeGuide = {
   route: "/big-five",
-  title: "Big Five – femfaktormodellen och personlighetens fem drag",
-  description: "Vad är Big Five? Förstå femfaktormodellen, OCEAN, fem personlighetsdimensioner och hur drag och fasetter kan hjälpa dig att förstå dig själv.",
-  h1: "Big Five – femfaktormodellen för personlighet",
+  modified: "2027-01-02",
+  title: "Big Five-test på svenska – så fungerar femfaktormodellen",
+  description: "Gör ett Big Five-test med gratis grundresultat eller läs om femfaktormodellen. Se vad de fem skalorna mäter och hur de hänger ihop med 30 fasetter.",
+  h1: "Big Five-test och femfaktormodellen",
   breadcrumb: "Big Five",
   intro: "Big Five, eller femfaktormodellen, är ett etablerat sätt att beskriva individuella skillnader i personlighet. De fem dimensionerna öppenhet, samvetsgrannhet, extraversion, tillmötesgående och emotionell reaktivitet handlar om hur människor brukar tänka, känna och agera. Tillsammans beskriver de en profil med många möjliga kombinationer.",
   sections: [
+    { title: "Gör ett Big Five-test på svenska", paragraphs: ["I Persona tar du ställning till 120 påståenden. Du ser dina fem skalor, en sammanfattning och en personlig insikt gratis, utan konto. Vill du läsa om samspelet mellan 30 fasetter kan du köpa premiumrapporten för 79 kr som engångsköp. Den svenska versionen är avsedd för egen reflektion och är ännu inte validerad."], links: [{ href: "/persona", label: "Till Big Five-testet Persona" }] },
     { title: "Vad är de fem personlighetsdragen?", paragraphs: ["På engelska förkortas dimensionerna ibland OCEAN: Openness, Conscientiousness, Extraversion, Agreeableness och Neuroticism. I Persona används de svenska benämningarna i översikten nedan. Neuroticism betecknar här emotionell reaktivitet; emotionell stabilitet beskriver den motsatta skalriktningen."], items: [
       { label: "Öppenhet (O)", body: "Intresse för nya erfarenheter, fantasi, estetiska intryck och idéer. Två personer kan vara lika nyfikna men föredra helt olika vardagsrutiner." },
       { label: "Samvetsgrannhet (C)", body: "Hur du brukar planera, organisera, ta ansvar och fullfölja åtaganden. Ordning och prestation är olika delar av samma dimension." },
@@ -20,7 +23,7 @@ export const bigFiveGuide: KnowledgeGuide = {
     { title: "Är personligheten fast genom hela livet?", paragraphs: ["Personlighetsdrag sammanfattar relativt återkommande mönster. De kan ändå uttryckas olika beroende på miljö, roll, relation, erfarenhet och aktuella krav. I Fleesons vardagsstudier från 2001 varierade deltagarnas beteenden inom samma drag betydligt mellan situationer, samtidigt som de skilde sig åt i typiska beteenden. En sammanställning av longitudinell forskning av Roberts och kollegor (2006) visade även genomsnittliga förändringar i flera drag under livet. Det gör resultatet till en ögonblicksbild av självrapporterade tendenser, inte en permanent identitet."] },
     { title: "Vad kan ett Big Five-resultat hjälpa dig att förstå?", paragraphs: ["En profil kan ge ord för skillnader som du känner igen. Vid en konflikt kan du till exempel undersöka om behov av planering, egen tid eller förtroende har plats i samtalet. På jobbet kan du reflektera över om det hjälper dig att få skriftliga underlag, prata igenom idéer eller avsätta tid för både planering och återhämtning.", "Inga av dessa drag visar i sig om någon är en god partner, begåvad, frisk eller lämplig för en anställning. Persona är en frivillig självskattning för egen reflektion. Den svenska arbetsöversättningen är inte psykometriskt validerad och resultatet jämförs inte med svenska befolkningsnormer. För viktiga beslut behövs andra underlag och vid behov professionell bedömning."], links: [knowledgeLinks.metodik] },
   ],
-  related: [knowledgeLinks.fasetter, knowledgeLinks.tolkning, knowledgeLinks.metodik],
+  related: [knowledgeLinks.fasetter, knowledgeLinks.tolkning, knowledgeLinks.metodik, explore.traits, explore.models, explore.profile],
   sources: [research.goldberg, research.johnson, research.soto, research.fleeson, research.roberts, research.ki],
 };
 

@@ -8,6 +8,8 @@ export type KnowledgeSection = {
   links?: KnowledgeLink[];
 };
 export type KnowledgeGuide = {
+  published?: string;
+  modified?: string;
   route: `/${string}`;
   title: string;
   description: string;

@@ -1,4 +1,5 @@
 import { testConfig } from "./config";
+import { explore } from "../../content/persona-explore";
 
 export const firstPartyEnabled = process.env.NEXT_PUBLIC_RV_FIRST_PARTY_ANALYTICS === "1";
 export const siteConsentVersion = "internal-site-v4";
@@ -17,6 +18,12 @@ export const freeTestProducts = {
   red_flags_quickcheck: "Röda flaggor i en relation",
 } as const;
 export type FreeResultProduct = NpfStatisticsProduct | keyof typeof freeTestProducts;
+
+export const personaQuickSources = [
+  { route: explore.social.href, name: "Introvert eller extrovert", quiz: "quick_social", referral: "persona_from_social" },
+  { route: explore.profile.href, name: "Personlighetsprofil", quiz: "quick_profile", referral: "persona_from_profile" },
+  { route: explore.strengths.href, name: "Personliga styrkor", quiz: "quick_strengths", referral: "persona_from_strengths" },
+] as const;
 
 export const landingGroups = ["home_sv", "home_no", "book_index", "unknown"] as const;
 export type LandingGroup = typeof landingGroups[number];
@@ -41,8 +48,16 @@ testLandingProducts.set("/persona-v61", "persona_test");
 testLandingProducts.set("/traumabindning-i-relation", "trauma_bond_test");
 testLandingProducts.set("/ar-min-relation-sund", "healthy_relationship_test");
 testLandingProducts.set("/roda-flaggor-relation-test", "red_flags_quickcheck");
+for (const source of personaQuickSources) testLandingProducts.set(source.route, source.quiz);
 
 export function isProductMetricFor(product: string, metric: unknown): metric is ProductMetric {
+  if (personaQuickSources.some(source => source.quiz === product)) {
+    return metric === "product_landing_view" || metric === "test_start" || metric === "test_complete"
+      || progressMetrics.some(([, event]) => event === metric);
+  }
+  if (personaQuickSources.some(source => source.referral === product)) {
+    return metric === "product_landing_view" || metric === "test_start" || metric === "test_complete" || metric === "test_checkout";
+  }
   if(product==="iq2_test")return metric==="product_landing_view"||metric==="iq2_qualified"||testMetrics.some(event=>event===metric&&event!=="free_result_view"&&event!=="premium_offer_view");
   if (product === "persona_test" && (metric === "free_result_view" || personaMetrics.some(m => m === metric))) return true;
   if (metric === "book_buy_click") return product === "adhd_playbook";
@@ -94,7 +109,7 @@ const quietTime = 30 * 60 * 1000;
 const siteActivityKey = "rv_internal_tab_v4";
 const excludedPathParts = new Set(["api", "mina-sidor", "kontrollcenter", "checkout", "tack", "takk", "betalning",
   "bekrafta", "avsluta", "logga-in", "login", "admin", "preview", "uppdrag-granskning-adhd"]);
-const inlineQuestionnaires = new Set(["/ar-min-relation-sund", "/roda-flaggor-relation-test", "/persona-v61"]);
+const inlineQuestionnaires = new Set(["/ar-min-relation-sund", "/roda-flaggor-relation-test", "/persona-v61", ...personaQuickSources.map(source => source.route)]);
 const socialHosts = new Set(["facebook.com", "www.facebook.com", "l.facebook.com", "instagram.com", "l.instagram.com", "www.instagram.com", "tiktok.com", "www.tiktok.com"]);
 
 function pathKey(path: string) { return path.replace(/\/$/, "") || "/"; }
@@ -211,9 +226,27 @@ export function recordSiteView(path: string) {
   void collect({ event: "site_view", ...visit }, siteConsentVersion).catch(() => {});
 }
 
-export async function sendProductMetric(product: string, event: ProductMetric) {
+// A direct transition in this tab only. Never persist a referrer or attach it
+// to a user, an answer, a URL or a checkout. Consent is managed by AnalyticsProvider.
+let personaReferral: string | undefined;
+export function updatePersonaSource(path: string, previousConsentedLanding?: string) {
+  if (path === "/persona/test") return;
+  personaReferral = path === "/persona"
+    ? personaQuickSources.find(item => item.route === previousConsentedLanding)?.referral
+    : undefined;
+}
+
+async function sendCounter(product: string, event: ProductMetric) {
   try { return (await collect({ event, product }, productConsentVersion)).status === 204; }
   catch { return false; }
+}
+
+export function sendProductMetric(product: string, event: ProductMetric) {
+  // Dispatch both counters before a possible navigation to checkout.
+  if (product === "persona_test" && personaReferral && isProductMetricFor(personaReferral, event)) {
+    void sendCounter(personaReferral, event);
+  }
+  return sendCounter(product, event);
 }
 
 export function clearVisitActivity() {

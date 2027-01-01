@@ -6,6 +6,7 @@ import { Start } from "./Start";
 import Sample,{ Contents } from "./Sample";
 import s from "./persona.module.css";
 import { dimensionLinks, knowledgeLinks } from "../../../content/persona-big-five-factors";
+import { explore } from "../../../content/persona-explore";
 
 const faq=[
   ["Vad får jag utan att betala?","Efter alla 120 svar ser du dina fem dimensioner, en kort sammanfattning och en personlig insikt. Du behöver inget konto eller betalkort."],
@@ -28,9 +29,9 @@ export default function PersonaLanding(){
       <div>
         <p className={s.kicker}>Personlighetstest &nbsp; / &nbsp; Big Five</p>
         <h1 className={s.landingHeading}>Personlighetstest<br/><em>med Big Five.</em></h1>
-        <p className={s.lead}>Upptäck vad som driver dig med ett svenskt Big Five-test. Du får en kostnadsfri profil över fem dimensioner. I tio kapitel visar Persona Premium hur dina drag samspelar i relationer, på jobbet och under press.</p>
+        <p className={s.lead}>Hur tar du kontakt, fattar beslut och reagerar under press? Svara på 120 påståenden på svenska. Du får se dina fem personlighetsdrag, en kort sammanfattning och en personlig insikt gratis.</p>
         <Start more/>
-        <p className={s.fine}>Kostnadsfritt grundresultat. <span>Hela rapporten för <b>{offer.sek} kr</b>.</span></p>
+        <p className={s.fine}>Kostnadsfritt grundresultat. <span>Valfri premiumrapport med 30 fasetter för <b>{offer.sek} kr</b> (engångsköp).</span></p>
       </div>
       <Image priority unoptimized src="/persona/profil.svg" width={640} height={610} alt="" className={s.art}/>
     </section>
@@ -63,6 +64,13 @@ export default function PersonaLanding(){
       <p className={s.lead}>Utforska femfaktormodellen, de fem dragen och de 30 delområdena. Guiderna hjälper dig att sätta din egen profil i ett vardagligt sammanhang.</p>
       <Link href={knowledgeLinks.bigFive.href} className={s.textLink}>{knowledgeLinks.bigFive.label} →</Link>
       <ul className={s.knowledgeGrid}>{[...dimensionLinks, knowledgeLinks.fasetter, knowledgeLinks.tolkning].map(link => <li key={link.href}><Link href={link.href}>{link.label}<span aria-hidden="true">→</span></Link></li>)}</ul>
+    </section>
+    <section className={s.section} aria-labelledby="short-tests">
+      <p className={s.kicker}>Tre gratis snabbtester</p>
+      <h2 id="short-tests">Börja med <em>en fråga.</em></h2>
+      <p className={s.lead}>Välj det du är nyfiken på. Varje snabbtest ger dig tre saker att fundera på efter tolv svar. De är fristående reflektionsövningar med egna frågor.</p>
+      <ul className={s.knowledgeGrid}>{[explore.social, explore.profile, explore.strengths].map(link => <li key={link.href}><Link href={link.href}>{link.label}<span aria-hidden="true">→</span></Link></li>)}</ul>
+      <Link href={explore.self.href} className={s.textLink}>Pröva en övning i självkännedom →</Link>
     </section>
     <section id="fragor" className={s.faq}><h2>Vanliga frågor</h2>{faq.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}<Start/></section>
   </Shell>;

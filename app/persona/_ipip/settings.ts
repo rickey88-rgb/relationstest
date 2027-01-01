@@ -6,5 +6,5 @@ export const chapters = [
   "Stress och återhämtning", "Personlig utveckling", "Kombinationer och kontraster",
 ] as const;
 
-export const title="Personlighetstest på svenska – Big Five, gratis grundresultat";
-export const description="Gör Persona, ett Big Five-personlighetstest på svenska med 120 påståenden, fem dimensioner och 30 fasetter. Gratis grundresultat; frivillig premiumrapport för 79 kr.";
+export const title="Personlighetstest på svenska – gratis grundresultat | Persona";
+export const description="Gör Personas personlighetstest med 120 frågor om hur du tänker, känner och agerar. Se fem Big Five-drag gratis. Välj till en premiumrapport för 79 kr.";

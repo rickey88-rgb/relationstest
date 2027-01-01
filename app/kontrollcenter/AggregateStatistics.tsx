@@ -1,6 +1,6 @@
 "use client";
 
-import type { ProductMetric } from "../_analytics/firstParty";
+import { personaQuickSources, type ProductMetric } from "../_analytics/firstParty";
 import { dateShift, inPeriod, type Period, type ProductWeek, type Report } from "./report";
 import styles from "./controlcenter.module.css";
 
@@ -131,6 +131,21 @@ export function AggregateTests({ report }: { report: Report }) {
       }))}
     </tbody></table></div>
     <p className={styles.note}>Slutförande är uppmätta slutföranden per uppmätt start. Ej slutfört är skillnaden mellan starter och slutföranden, delad med starter. Andelarna jämför räknare från avslutade veckor där båda stegen når visningsgränsen och nämnaren är minst 20 sammanlagt. Händelser kan komma från olika personer eller veckor.</p>
+    <h3>Från snabbtest till Persona</h3>
+    <div className={styles.scrollTable}><table><thead><tr>
+      <th>Snabbtest</th><th>Period</th><th>Landningar</th><th>Starter</th><th>Gratisresultat</th>
+      <th>Till Persona</th><th>Persona startat</th><th>Persona slutfört</th><th>Öppnad kassa</th>
+    </tr></thead><tbody>
+      {personaQuickSources.flatMap(source => ([["Vald period", report.period], ["Jämförelse", report.comparison]] as const).map(([label, period]) => {
+        const quick = productPeriod(report, rows ?? [], source.quiz, period).counts;
+        const persona = productPeriod(report, rows ?? [], source.referral, period).counts;
+        return <tr key={source.quiz + label}><th scope="row">{source.name}</th><td>{label}</td>
+          {[quick.get("product_landing_view"), quick.get("test_start"), quick.get("test_complete"),
+            persona.get("product_landing_view"), persona.get("test_start"), persona.get("test_complete"), persona.get("test_checkout")]
+            .map((count, index) => <td key={index}>{display(count ?? null)}</td>)}</tr>;
+      }))}
+    </tbody></table></div>
+    <p className={styles.note}>Direkta övergångar med samtycke i samma flik. Personas steg ingår redan i totalsiffrorna ovan. Omladdning eller besök på en annan sida avslutar uppföljningen. Verifierade köp redovisas enbart för hela produkten.</p>
     <h3>Böcker</h3>
     <div className={styles.scrollTable}><table><thead><tr><th>Produkt</th><th>Period</th><th>Landningar</th><th>Köpklick</th><th>Kassasteg</th><th>Verifierade köp</th></tr></thead>
       <tbody>{books.flatMap(([key, product]) => ([["Vald period", report.period], ["Jämförelse", report.comparison]] as const).map(([label, period]) => {
