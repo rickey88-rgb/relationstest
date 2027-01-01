@@ -70,7 +70,7 @@ export default function ADHDLanding() {
     <nav aria-label="Brödsmulor" className="text-sm text-neutral-600"><Link href="/" className={textLink + " inline-flex min-h-11 items-center"}>Relationsvarning</Link><span aria-hidden="true"> / </span><span aria-current="page">ADHD-test</span></nav>
     <article><NpfProductLanding product="adhd" />
     <div className={premiumEditorial}>
-    <GuideSection title="Så fungerar självskattningen">
+    <GuideSection title="ADHD-självtest för vuxna – så fungerar självskattningen">
       <p id="metodik">Med 30 frågor om vuxenlivet får du en profil som visar hur fokus, organisering, impulser, rastlöshet och igångsättning ser ut i dina egna svar. Du utgår från de senaste sex månaderna, med en avslutande fråga om tidigare i livet. Den fullständiga analysen jämför områdena och hjälper dig att sätta dem i ett vardagssammanhang.</p>
       <p><strong>Exempel på återkoppling</strong><br />Om uppmärksamhet sticker ut i dina svar kan återkopplingen handla om fokus och distraktion. Den beskriver dina svar och kan inte avgöra varför du har svårt att hålla fokus.</p>
       <p>I vår interna granskning gick vi igenom frågornas relevans, täckning och begriplighet med stöd av COSMIN:s metodik. Vi kontrollerade med automatiserade testfall att uppgifter om svårigheter i flera delar av livet följer ditt svar på just den frågan, även när andra svar om vardagen ligger högt.</p>
@@ -89,6 +89,11 @@ export default function ADHDLanding() {
     <GuideSection title="Vad frågorna handlar om"><div className="grid gap-3 sm:grid-cols-2">{cards.map(([name,description]) => <div data-rv="card" key={name} className="min-w-0 rounded-2xl border border-neutral-200 bg-neutral-50 p-5"><h3 className="font-semibold text-neutral-900">{name}</h3><p className="mt-2">{description}</p></div>)}</div><Link data-rv="button" href="/adhd-test/test" className={cta}>Gör ADHD-testet</Link></GuideSection>
     <GuideSection title="När det är svårt att komma igång"><p>Att ofta skjuta upp något eller ha svårt att starta kan ha flera förklaringar. <Link href="/prokrastinering" className={textLink}>Läs om prokrastinering</Link> och om hur undvikande, känslor och igångsättning kan hänga ihop.</p><p>Du kan också läsa om <Link href="/exekutiva-funktioner" className={textLink}>exekutiva funktioner</Link>, som är ett bredare begrepp för bland annat planering, arbetsminne och självreglering.</p></GuideSection>
 
+    <GuideSection title="Vad skiljer ett självtest från screening för ADHD hos vuxna?">
+      <p><strong>Självskattning</strong> betyder att du själv beskriver hur ofta något händer. I vårt ADHD-självtest kan du till exempel se om du oftare tappar tråden i samtal än har svårt att vänta på din tur. Du kan använda det som utgångspunkt för att beskriva en vanlig dag.</p>
+      <p><strong>Klinisk screening</strong> hjälper vården att avgöra vad som behöver undersökas vidare. Även här kan du få fylla i ett formulär själv, exempelvis <a className={textLink} href="https://kunskapsstodforvardgivare.se/download/18.79c9432717c118a78b448c67/1633863684923/ASRS-Anvisning.pdf">screeningversionen av ASRS (Region Stockholm, PDF)</a>. Vårdpersonal väger in dina svar tillsammans med det du berättar om hur du fungerar. Poängen i vårt test har ingen klinisk screeninggräns.</p>
+      <p><strong>En diagnostisk utredning</strong> går längre. Vården undersöker hur du fungerade som barn, vilka svårigheter du har i dag och vad mer som kan förklara dem. Läs om <a className={textLink} href="https://vardochinsats.se/adhd/kartlaeggning-och-utredning/diagnostisk-utredning-vuxna/">utredning av ADHD hos vuxna i Nationella vård- och insatsprogram</a>.</p>
+    </GuideSection>
     <GuideSection title="Hur vet man om man kan ha ADHD som vuxen?">
       <p>Frågan ”har jag ADHD?” blir mer meningsfull när den kopplas till återkommande mönster än till en enskild svår dag. ADHD-symtom hos vuxna kan handla om att tappa koncentrationen, få svårt att organisera uppgifter eller komma igång trots att man vill. Tidsuppfattning, impulsiva handlingar och en inre rastlöshet kan också vara relevanta delar av bilden.</p>
       <p>I en bedömning är det viktigt hur länge svårigheterna funnits och om de påverkar flera delar av livet, till exempel arbete, studier, hem och relationer. En klinisk utredning undersöker också barndomen. Sista frågan i självtestet ger en återblick, men fastställer inte när svårigheterna började.</p>
@@ -107,7 +112,11 @@ export default function ADHDLanding() {
     </GuideSection>
     <GuideSection title="Vanliga frågor om ADHD-testet">{faq.map(([question,answer]) => <div key={question} className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">{question}</h3><p>{answer}</p></div>)}<div className="space-y-2 border-t border-neutral-200 pt-4"><h3 className="text-lg font-semibold text-neutral-900">Vad kostar testet?</h3><p>Testet och en personlig förhandsvisning är kostnadsfria. Den fullständiga neuroprofilen med övergripande svarsmönster kostar 79 SEK som engångsbetalning.</p></div></GuideSection>
     <GuideSection title="Nyfiken på vad dina egna svar visar?"><p>Svara på 30 frågor och få en kostnadsfri personlig förhandsvisning.</p><Link data-rv="button" href="/adhd-test/test" className={cta}>Starta testet</Link></GuideSection>
-    <GuideSection title="Läs mer om ADHD"><p>Utforska symtom, olika uttryck och situationer i vuxenlivet.</p><GuideLinks links={adhdGuides.map((guide) => ({ href: `/${guide.slug}`, label: guide.label }))} /></GuideSection>
+    <GuideSection title="Läs mer om ADHD">
+      <p>Utforska symtom, olika uttryck och situationer i vuxenlivet.</p>
+      <GuideLinks links={adhdGuides.map((guide) => ({ href: `/${guide.slug}`, label: guide.label }))} />
+      <p>Vill du pröva en övning för att komma igång eller planera din tid? Bläddra i provsidorna i <Link href="/adhd-playbook" className={textLink}>ADHD PLAYBOOK</Link>.</p>
+    </GuideSection>
     </div></article>
   </main></EditorialSurface>;
 }

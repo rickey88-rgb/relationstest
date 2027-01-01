@@ -128,6 +128,7 @@ export default function PlaybookPage() {
       <Image unoptimized src="/adhd-playbook/maskot.webp" width={800} height={533} alt="" />
       <div><h2>Är det här för mig?</h2>
         <p>För dig som har ADHD, funderar på om du har det eller känner igen dig i vardagen här. Du kan använda boken själv eller visa en sida för någon som du vill ska förstå dig bättre.</p>
+        <p>Vill du först få en bild av hur fokus, tid och planering fungerar för dig? Prova vårt <a href="/adhd-test" className="underline underline-offset-4">ADHD-test för vuxna</a> som stöd för egen reflektion.</p>
         <p className={s.note}>Materialet är avsett för kunskap, självreflektion och praktiskt stöd. Det ersätter inte diagnostik, medicinsk bedömning eller behandling och har inte genomgått en oberoende medicinsk expertgranskning.</p></div>
     </section>
     <section className={s.offer} id="kop">
