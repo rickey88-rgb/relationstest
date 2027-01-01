@@ -55,7 +55,7 @@ export default async function ToolPage({ params }: RouteProps) {
       <div className={styles.container}>
         <Breadcrumbs tool={tool} />
         <header className={styles.toolHeader}>
-          <h1>{tool.name}</h1>
+          <h1>{"heading" in tool ? tool.heading : tool.name}</h1>
           <p>{tool.summary}</p>
         </header>
 
@@ -65,7 +65,7 @@ export default async function ToolPage({ params }: RouteProps) {
 
         <div className={styles.detailGrid}>
           <section className={styles.infoPanel} aria-labelledby="examples-heading">
-            <h2 id="examples-heading">Prova i vardagen</h2>
+            <h2 id="examples-heading">{"examplesHeading" in tool ? tool.examplesHeading : "Prova i vardagen"}</h2>
             {tool.examples.map((example) => <div className={styles.example} key={example.title}>
               <h3>{example.title}</h3>
               <p>{example.text}</p>
@@ -78,6 +78,14 @@ export default async function ToolPage({ params }: RouteProps) {
             ))}</div>
           </section>
         </div>
+
+        {"playbookPrompt" in tool && <section className={styles.infoPanel} aria-labelledby="planning-support">
+          <h2 id="planning-support">Mer stöd för vardagen</h2>
+          <div className={styles.example}>
+            <p>{tool.playbookPrompt} <Link className="underline underline-offset-4" href="/adhd-playbook">ADHD PLAYBOOK</Link>.</p>
+            <p>Om du ofta har svårt att hålla fokus och planera i flera delar av livet kan du använda <Link className="underline underline-offset-4" href="/adhd-test">ADHD-testet för vuxna</Link> för egen reflektion.</p>
+          </div>
+        </section>}
 
         <div className={styles.detailGrid}>
           <ToolShare id={tool.id} title={planner ? `${tool.name} med gratis mallar` : `${tool.name} med svenskt röststöd`} description={tool.description} path={path} />

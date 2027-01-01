@@ -11,6 +11,8 @@ const sources = {
   assessment: { href: "https://vardochinsats.se/adhd/kartlaeggning-och-utredning/diagnostisk-utredning-vuxna/", label: "Nationella vård- och insatsprogram – diagnostisk utredning av vuxna" },
   fatigue: { href: "https://www.1177.se/liv--halsa/psykisk-halsa/har-du-svart-att-sova/trotthet/", label: "1177 – orsaker till trötthet och när du bör söka vård" },
   emotions: { href: "https://pubmed.ncbi.nlm.nih.gov/32164655/", label: "Beheshti med flera (2020) – metaanalys om känsloreglering hos vuxna med ADHD" },
+  timePerception: { href: "https://pubmed.ncbi.nlm.nih.gov/36833791/", label: "Forskningsöversikt om tidsuppfattning hos vuxna med ADHD (2023)" },
+  cognitiveSupport: { href: "https://www.1177.se/undersokning-behandling/hjalpmedel/hjalpmedel-for-kognition-och-kommunikation/hjalpmedel-for-kognitivt-stod/", label: "1177 – hjälpmedel för kognitivt stöd, tid och planering" },
 };
 
 function getGuide(slug: string) {
